@@ -301,6 +301,11 @@ feed from Peto Web instead of signing builds.
     defaults to `~/.peto-agent` (an explicit `DSH_HOME` still wins), inherited by the Host. `apps/desktop/cli/dsh` and
     `dsh.cmd` set the same default for the command-line launcher. Tests: `tests/peto-home.spec.ts`,
     `tests/cli-launcher.spec.ts`. Development runs keep their own `DSH_HOME` and `--user-data-dir`.
+  - Default workspace folder (2026-12-01): `packages/api/workspace-controller/src/default-directory.ts` puts the
+    first-use workspace in `<Documents>/peto-agent/default-workspace` instead of `<Documents>/deepseek-harness/…`
+    (the owner saw Peto's terminal open in a `deepseek-harness` folder). Tests in that package and
+    `apps/web/tests/default-workspace.e2e.ts` follow; the package README pair names the new folder. An existing default
+    workspace is never moved, so installs that already made one keep `deepseek-harness`.
   - Nothing is migrated: data Peto Agent wrote to `~/.dsh` before this change stays there, so a first launch asks to
     sign in again. The `dsh://` scheme stays shared; it only focuses the window (`dsh://open`), and the app installed
     or launched last answers it.

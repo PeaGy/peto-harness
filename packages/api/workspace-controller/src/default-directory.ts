@@ -74,5 +74,6 @@ export async function defaultWorkspaceDirectory(
   }
   directory = validateDocumentsDirectory(directory, platform)
   signal.throwIfAborted()
-  return paths.join(directory, 'deepseek-harness', DEFAULT_WORKSPACE_DIRECTORY)
+  // Peto: the parent folder carries Peto Agent's name, not the engine's (`peto-agent`, like `~/.peto-agent`).
+  return paths.join(directory, 'peto-agent', DEFAULT_WORKSPACE_DIRECTORY)
 }
