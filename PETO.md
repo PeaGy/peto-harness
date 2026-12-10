@@ -354,6 +354,15 @@ feed from Peto Web instead of signing builds.
   - `packages/llm/llm-peto-account`: the gateway's `insufficient_quota` arrives from pi-ai as `QUOTA`; the adapter
     recodes it as `ACCOUNT_QUOTA` (on both `stream` and `prepareCall().stream`), like DeepSeek's account route, so the
     account notice owns it. Before this, running out showed only the generic "Request quota exhausted." toast.
+  - Usage limits (2026-12-10, for Peto Web's `usage-limits` branch): the gateway also answers a used-up 5-hour
+    session, week or shared cap with 429 `insufficient_quota`, `x-should-retry: false`, `Retry-After`, and `code`
+    `usage_session`, `usage_week` or `usage_global` plus `resets_at` (Unix seconds); `message` is Vietnamese with the
+    reset in Vietnam time. `parseUsageLimit` reads that body out of pi-ai's failure text and the adapter gives it
+    `USAGE_LIMIT_CODE` (`PETO_USAGE_LIMIT`), not `ACCOUNT_QUOTA`, whose notice would name the daily steps. The code is
+    in no retry or continuation set, and the chat's turn error row shows the message as written, plus the reset on the
+    machine's clock when its zone is not UTC+7. `search.ts` tells the model not to retry a search on 429
+    `insufficient_quota` and to relay the message; a busy gateway's 429 keeps the old wording. A usage bar in ph would
+    need a Peto Web endpoint that accepts the device token (`/api/usage` takes only the cookie); none exists yet.
   - Tests: `peto-account/tests/account.spec.ts` (shared read, older servers, failures), `llm-peto-account` provider
     spec (quota recoding), `ui-settings-account/tests/peto.client.spec.tsx` (card states, quota notice, onboarding,
     helpers). Lint fix in passing: `peto-account` `startSignIn` re-checks `closed` after an await (disable comment).

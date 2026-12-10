@@ -105,14 +105,18 @@ function boundedQuestion(question: string | undefined): string | undefined {
   return Array.from(collapsed).slice(0, QUESTION_MAX_CHARS).join('')
 }
 
-/** @returns the message of an OpenAI-shaped `{"error": {"message"}}` body, if any. */
-async function errorMessage(response: Response): Promise<string | undefined> {
+/** @returns the message and type of an OpenAI-shaped `{"error": {"message", "type"}}` body, if any. */
+async function errorDetail(response: Response): Promise<{ message?: string; type?: string }> {
   try {
     const body: unknown = await response.json()
     const error = isRecord(body) ? body.error : undefined
-    return isRecord(error) && typeof error.message === 'string' && error.message.length > 0 ? error.message : undefined
+    if (!isRecord(error)) return {}
+    return {
+      ...typeof error.message === 'string' && error.message.length > 0 ? { message: error.message } : {},
+      ...typeof error.type === 'string' ? { type: error.type } : {},
+    }
   } catch (_unreadable) {
-    return undefined
+    return {}
   }
 }
 
@@ -174,7 +178,13 @@ export class PetoSearchProvider implements WebSearchProvider {
       throw new Error('Peto Web rejected the sign-in used for this web search. Guide the user to sign in to Peto again.')
     }
     if (!response.ok) {
-      const detail = await errorMessage(response)
+      const { message: detail, type } = await errorDetail(response)
+      // Daily steps and the usage limits answer 429 `insufficient_quota` (a busy gateway answers 429 too, with another
+      // type): retrying cannot succeed before the reset the message names.
+      if (response.status === 429 && type === 'insufficient_quota' && detail !== undefined) {
+        throw new Error('Peto web search is unavailable: the account\'s Peto usage limit is reached. Do not retry the '
+          + `search; tell the user this message as written: ${detail}`)
+      }
       throw new Error(`Peto web search failed (HTTP ${String(response.status)})${detail === undefined ? '' : `: ${detail}`}`)
     }
     return mapPetoSearch(await response.json())

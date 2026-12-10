@@ -102,15 +102,75 @@ class PetoAdapter extends PiAiAdapter {
 }
 
 /**
+ * Failure code of a Peto Web usage limit (5-hour session, week, or the shared cap of all accounts). It is outside the
+ * retry and continuation sets, and the chat shows its message as written, because the server's message already names
+ * the limit and its reset time; the daily-steps notice of {@link ACCOUNT_QUOTA_EXCEEDED_CODE} would name the wrong one.
+ */
+export const USAGE_LIMIT_CODE = 'PETO_USAGE_LIMIT'
+
+/** Gateway error codes of the usage limits, next to the daily steps' `insufficient_quota`. */
+const USAGE_LIMITS: ReadonlySet<string> = new Set(['usage_session', 'usage_week', 'usage_global'])
+
+/** The zone Peto Web writes reset times in; a machine elsewhere also gets its own clock time. */
+const SERVER_OFFSET = 'GMT+07:00'
+
+/**
+ * Read a usage-limit body out of a failure message. pi-ai renders the gateway's error object as JSON after its prefix,
+ * `peto API error (429): {"message": …, "code": "usage_week", "resets_at": …}`.
+ * @param failure - the provider failure text.
+ * @returns the server's message and reset instant, or undefined for any other failure.
+ */
+export function parseUsageLimit(failure: string): { readonly message: string; readonly resetsAt?: number } | undefined {
+  const start = failure.indexOf('{')
+  if (start < 0) return undefined
+  let body: unknown
+  try {
+    body = JSON.parse(failure.slice(start))
+  } catch {
+    return undefined
+  }
+  if (typeof body !== 'object' || body === null) return undefined
+  const error = 'error' in body && typeof body.error === 'object' && body.error !== null ? body.error : body
+  const { code, message, resets_at: resetsAt } = error as Record<string, unknown>
+  if (typeof code !== 'string' || !USAGE_LIMITS.has(code) || typeof message !== 'string' || message === '') return undefined
+  return typeof resetsAt === 'number' && Number.isFinite(resetsAt) ? { message, resetsAt } : { message }
+}
+
+/**
+ * @param limit - the server's message and reset instant.
+ * @param timeZone - the zone to show; undefined follows the machine.
+ * @returns the server's message, plus the reset time on this machine's clock when its zone differs from Peto Web's.
+ */
+export function usageLimitMessage(limit: { readonly message: string; readonly resetsAt?: number }, timeZone?: string): string {
+  if (limit.resetsAt === undefined) return limit.message
+  const at = new Date(limit.resetsAt * 1000)
+  const offset = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longOffset' })
+    .formatToParts(at).find(part => part.type === 'timeZoneName')?.value
+  if (offset === undefined || offset === SERVER_OFFSET) return limit.message
+  const local = new Intl.DateTimeFormat('vi-VN', {
+    timeZone, hour: '2-digit', minute: '2-digit', weekday: 'long', day: 'numeric', month: 'numeric', timeZoneName: 'short',
+  }).format(at)
+  return `${limit.message} Theo giờ máy bạn: ${local}.`
+}
+
+/**
  * Peto Web's `insufficient_quota` means the account's daily Peto Agent steps are used up: an account quota, which the
- * account feature explains with the reset time, as DeepSeek's account route does for its balance.
+ * account feature explains with the reset time, as DeepSeek's account route does for its balance. Its usage limits
+ * arrive with the same type and become {@link USAGE_LIMIT_CODE} carrying the server's message.
  * @param chunks - one streamed reply.
- * @returns the same chunks, with a provider quota failure recoded as the account quota.
+ * @returns the same chunks, with a provider quota failure recoded as the account quota or a usage limit.
  */
 async function * accountQuota(chunks: AsyncIterable<StreamChunk>): AsyncIterable<StreamChunk> {
   for await (const chunk of chunks) {
-    if (chunk.type !== 'finish' || chunk.reason.kind !== 'error' || chunk.reason.failure.code !== QUOTA_EXCEEDED_CODE) yield chunk
-    else yield { ...chunk, reason: { ...chunk.reason, failure: { ...chunk.reason.failure, code: ACCOUNT_QUOTA_EXCEEDED_CODE } } }
+    if (chunk.type !== 'finish' || chunk.reason.kind !== 'error' || chunk.reason.failure.code !== QUOTA_EXCEEDED_CODE) {
+      yield chunk
+      continue
+    }
+    const limit = parseUsageLimit(chunk.reason.failure.message)
+    const failure = limit === undefined
+      ? { ...chunk.reason.failure, code: ACCOUNT_QUOTA_EXCEEDED_CODE }
+      : { ...chunk.reason.failure, code: USAGE_LIMIT_CODE, message: usageLimitMessage(limit) }
+    yield { ...chunk, reason: { ...chunk.reason, failure } }
   }
 }
 

@@ -49,7 +49,7 @@ interface Gateway {
   baseURL: string
   listing: { status: number; body?: unknown }
   /** Error answer to `/responses`, in the gateway's OpenAI shape; absent streams {@link REPLY}. */
-  failure?: { status: number; body: unknown }
+  failure?: { status: number; headers?: Record<string, string>; body: unknown }
   requests: Array<{ path: string | undefined; authorization: string | undefined; encoding: string | undefined; body: unknown }>
 }
 
@@ -66,7 +66,7 @@ async function gateway(): Promise<Gateway> {
       res.writeHead(state.listing.status, { 'content-type': 'application/json' })
         .end(state.listing.body === undefined ? 'not json' : JSON.stringify(state.listing.body))
     } else if (req.method === 'POST' && req.url === '/api/agent/v1/responses' && state.failure !== undefined) {
-      res.writeHead(state.failure.status, { 'content-type': 'application/json', 'x-should-retry': 'false' })
+      res.writeHead(state.failure.status, { 'content-type': 'application/json', 'x-should-retry': 'false', ...state.failure.headers })
         .end(JSON.stringify(state.failure.body))
     } else if (req.method === 'POST' && req.url === '/api/agent/v1/responses') {
       res.writeHead(200, { 'content-type': 'text/event-stream' })
@@ -157,6 +157,42 @@ it('reports used-up daily steps as the account quota and leaves other failures a
     message: 'Phiên đã quá 10.000 mục.', type: 'invalid_request_error', code: 'context_length_exceeded', param: null,
   } } }
   expect((await assemble(ctx, 'peto')).finish).toMatchObject({ kind: 'error', failure: { code: 'CONTEXT_WINDOW_EXCEEDED' } })
+})
+
+it.each([
+  ['usage_session', 'Bạn đã dùng hết mức dùng của phiên 5 giờ. Mức dùng đặt lại lúc 18:20 hôm nay.'],
+  ['usage_week', 'Bạn đã dùng hết mức dùng tuần này. Mức dùng đặt lại lúc 13:00, Chủ nhật 13/12.'],
+  ['usage_global', 'Peto đã dùng hết mức dùng chung của mọi tài khoản. Mức dùng đặt lại lúc 08:00, thứ Hai 14/12.'],
+])('shows the server message of the %s usage limit once, without retrying', async (code, message) => {
+  const server = await gateway()
+  const { ctx } = await host(server)
+  server.failure = { status: 429, headers: { 'retry-after': '3600' }, body: { error: {
+    message, type: 'insufficient_quota', code, param: null, resets_at: 1797152400,
+  } } }
+  const { finish } = await assemble(ctx, 'peto')
+  expect(finish).toMatchObject({ kind: 'error', failure: { code: Peto.USAGE_LIMIT_CODE } })
+  // The machine's own clock time may follow, but the server's words come first and whole.
+  expect(finish?.kind === 'error' ? finish.failure.message : '').toMatch(new RegExp(`^${message.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
+  expect(server.requests.filter(row => row.path === '/api/agent/v1/responses')).toHaveLength(1)
+  // The route's retry policy does not resend it either.
+  const policy = ctx.llm.providerRetryPolicy(Peto.PROVIDER)
+  expect(policy.mode === 'normal' ? policy.retryableCodes : ['always']).not.toContain(Peto.USAGE_LIMIT_CODE)
+  expect(policy.mode).toBe('normal')
+})
+
+it('reads usage limits from the failure text and names the reset on clocks outside Peto Web\'s zone', () => {
+  const body = { message: 'Bạn đã dùng hết mức dùng tuần này. Mức dùng đặt lại lúc 13:00, Chủ nhật 13/12.', type: 'insufficient_quota',
+    code: 'usage_week', param: null, resets_at: 1797152400 }
+  const limit = Peto.parseUsageLimit(`peto API error (429): ${JSON.stringify(body)}`)
+  expect(limit).toEqual({ message: body.message, resetsAt: 1797152400 })
+  expect(Peto.parseUsageLimit(`429 ${JSON.stringify({ error: body })}`)).toEqual(limit)
+  expect(Peto.parseUsageLimit(`peto API error (429): ${JSON.stringify({ ...body, code: 'insufficient_quota' })}`)).toBeUndefined()
+  expect(Peto.parseUsageLimit('peto API error (429): not json {')).toBeUndefined()
+  expect(Peto.usageLimitMessage(limit!, 'Asia/Ho_Chi_Minh')).toBe(body.message)
+  expect(Peto.usageLimitMessage(limit!, 'Asia/Tokyo')).toBe(`${body.message} Theo giờ máy bạn: ${new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', weekday: 'long', day: 'numeric', month: 'numeric', timeZoneName: 'short',
+  }).format(new Date(1797152400 * 1000))}.`)
+  expect(Peto.usageLimitMessage({ message: body.message }, 'Asia/Tokyo')).toBe(body.message)
 })
 
 it('prepares a call against a listing loaded on demand', async () => {

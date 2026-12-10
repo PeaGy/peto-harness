@@ -119,6 +119,14 @@ it('reports a rejected token, server failures and malformed answers', async () =
   expect(rejected).toEqual([TOKEN])
   server.reply = { status: 429, body: { error: { message: 'Hôm nay tài khoản đã dùng hết 2000 bước Peto Agent.' } } }
   await expect(provider.search({ query: 'x' })).rejects.toThrow('HTTP 429): Hôm nay tài khoản đã dùng hết 2000 bước')
+  // A used-up usage limit tells the model not to retry and to relay the server's words; a busy gateway does not.
+  const week = 'Bạn đã dùng hết mức dùng tuần này. Mức dùng đặt lại lúc 13:00, Chủ nhật 13/12.'
+  server.reply = { status: 429, body: { error: {
+    message: week, type: 'insufficient_quota', code: 'usage_week', param: null, resets_at: 1797152400,
+  } } }
+  await expect(provider.search({ query: 'x' })).rejects.toThrow(`Do not retry the search; tell the user this message as written: ${week}`)
+  server.reply = { status: 429, body: { error: { message: 'Peto Agent đang bận.', type: 'rate_limit_error' } } }
+  await expect(provider.search({ query: 'x' })).rejects.toThrow('Peto web search failed (HTTP 429): Peto Agent đang bận.')
   server.reply = { status: 200, body: { results: [{ url: 'https://a.example/', title: 3, snippet: '' }] } }
   await expect(provider.search({ query: 'x' })).rejects.toThrow('invalid web search response')
   const controller = new AbortController()
