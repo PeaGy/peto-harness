@@ -4,9 +4,10 @@
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RunningPetoTetris } from '../src/client/chat/RunningPetoTetris.tsx'
-import { mountPetoTetris } from '../src/client/chat/peto-tetris.ts'
+import { mountPetoTetris, PetoTetrisAutoplay, petoTetrisFrame } from '../src/client/chat/peto-tetris.ts'
 
 afterEach(() => {
+  Reflect.deleteProperty(window, 'devicePixelRatio')
   cleanup()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -94,5 +95,67 @@ describe('mountPetoTetris', () => {
     expect(cells.some(cell => cell.fill.startsWith('rgb(') && !cell.fill.includes(' '))).toBe(true)
     stop()
     expect(cancel).toHaveBeenCalledOnce()
+  })
+})
+
+/** A repeatable Math.random, so the bot plays the same game on every run. */
+function seeded(seed: number): () => number {
+  let state = seed
+  return () => {
+    state = (state * 1664525 + 1013904223) % 4294967296
+    return state / 4294967296
+  }
+}
+
+describe('PetoTetrisAutoplay', () => {
+  it('flashes only full rows, and fades the pieces out on a lost game instead of flashing the board', () => {
+    vi.spyOn(Math, 'random').mockImplementation(seeded(7))
+    const engine = new PetoTetrisAutoplay()
+    let cleared = 0
+    let fading = 0
+    for (let i = 0; i < 20000; i++) {
+      engine.update(0.05)
+      const frame = petoTetrisFrame()
+      engine.render(frame)
+      const rows = new Set<number>()
+      frame.flash.forEach((value, k) => { if (value > 0) rows.add(Math.floor(k / 6)) })
+      for (const y of rows) for (let x = 0; x < 6; x++) expect(frame.cells[y * 6 + x], `row ${String(y)} flashes before it is full`).toBeGreaterThan(0)
+      if (rows.size > 0) cleared++
+      if (frame.fade < 1) {
+        fading++
+        expect(rows.size).toBe(0)
+        expect(frame.fade).toBeGreaterThanOrEqual(0)
+      }
+    }
+    // A 6×6 game both clears rows and loses often, so both scenes appear.
+    expect(cleared).toBeGreaterThan(0)
+    expect(fading).toBeGreaterThan(0)
+  })
+})
+
+describe('mountPetoTetris at a fractional scale', () => {
+  it('clears the whole rounded canvas in device pixels before drawing at the rounded scale', () => {
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 1.375 })
+    const calls: string[] = []
+    const { context } = fakeContext()
+    context.setTransform = vi.fn((...args: number[]) => { calls.push(`setTransform ${args.join(',')}`) })
+    context.clearRect = vi.fn((...args: number[]) => { calls.push(`clearRect ${args.join(',')}`) })
+    const callbacks: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => callbacks.push(callback))
+    vi.stubGlobal('cancelAnimationFrame', vi.fn())
+    const canvas = canvasWith(context)
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({ width: 20, height: 20 } as DOMRect)
+    const stop = mountPetoTetris(canvas, 'animate')
+    for (let ms = 0; ms < 100; ms += 16) callbacks.at(-1)!(ms)
+    // 20 CSS px at 137.5% rounds to 28 device px, drawn at 28 / 20 = 1.4.
+    expect(canvas.width).toBe(28)
+    expect(canvas.height).toBe(28)
+    const clears = calls.filter(call => call.startsWith('clearRect'))
+    expect(clears.length).toBeGreaterThanOrEqual(3)
+    expect(new Set(clears)).toEqual(new Set(['clearRect 0,0,28,28']))
+    const first = calls.indexOf('clearRect 0,0,28,28')
+    expect(calls[first - 1]).toBe('setTransform 1,0,0,1,0,0')
+    expect(calls[first + 1]).toBe('setTransform 1.4,0,0,1.4,0,0')
+    stop()
   })
 })

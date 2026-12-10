@@ -1,7 +1,7 @@
 /**
  * Peto: the running indicator of Peto Web's Chat ("Tetris" under Settings → Appearance → Working indicator), ported
- * in its self-playing form: a 6×6 board where a small bot drops Tetris pieces, clears full rows with a flash and
- * starts over when the board fills. It replaces DeepSeek's whale tail, which is DeepSeek's brand mark.
+ * in its self-playing form: a 6×6 board where a small bot drops Tetris pieces, clears full rows with a flash, and
+ * when the board fills fades its pieces out over 0.6 s and starts over. It replaces DeepSeek's whale tail, which is DeepSeek's brand mark.
  * @module @deepseek-ai/dsh-client-ui-chat/peto-tetris
  */
 
@@ -56,11 +56,22 @@ function removeRows(board: Uint8Array, rows: readonly number[]): void {
   keep.reverse().forEach((row, i) => { board.set(row, (N - 1 - i) * N) })
 }
 
-/** One frame: each cell's piece (0 empty), the falling piece's cells, and the flash of rows being cleared. */
-interface Frame { readonly cells: Uint8Array; readonly active: Uint8Array; readonly flash: Float32Array }
+/**
+ * One frame: each cell's piece (0 empty), the falling piece's cells, the flash of full rows being cleared, and `fade`
+ * (1 opaque; a lost game fades the pieces toward 0 instead of flashing the whole board like a row clear).
+ */
+export interface PetoTetrisFrame { readonly cells: Uint8Array; readonly active: Uint8Array; readonly flash: Float32Array; fade: number }
 
-/** The self-playing board of Peto Web's "autoplay" mode. */
-class Autoplay {
+/** Seconds a lost game takes to fade out before the board starts over. */
+const GAME_OVER = 0.6
+
+/** @returns an empty frame. */
+export const petoTetrisFrame = (): PetoTetrisFrame => ({
+  cells: new Uint8Array(N * N), active: new Uint8Array(N * N), flash: new Float32Array(N * N), fade: 1,
+})
+
+/** The self-playing board of Peto Web's "autoplay" mode; exported so tests can step it without a canvas. */
+export class PetoTetrisAutoplay {
   private readonly board = new Uint8Array(N * N)
   private piece: { t: number; c: Cells; x: number; y: number } | undefined
   private wait = 0
@@ -104,7 +115,7 @@ class Autoplay {
       }
     }
     if (best === undefined) {
-      this.over = 0.6
+      this.over = GAME_OVER
       this.piece = undefined
       return
     }
@@ -148,8 +159,10 @@ class Autoplay {
     else this.spawn()
   }
 
-  render(frame: Frame): void {
+  render(frame: PetoTetrisFrame): void {
     frame.cells.set(this.board)
+    // A lost game fades out, then the board clears; only full rows flash.
+    if (this.over > 0) frame.fade = this.over / GAME_OVER
     const piece = this.piece
     if (piece !== undefined) {
       for (const [x, y] of piece.c) {
@@ -162,7 +175,6 @@ class Autoplay {
       const on = Math.sin(this.clearing.t * 28) > 0
       for (const y of this.clearing.rows) for (let x = 0; x < N; x++) frame.flash[at(x, y)] = on ? 1 : 0.35
     }
-    if (this.over > 0) frame.flash.fill(0.4)
   }
 }
 
@@ -188,16 +200,22 @@ export function mountPetoTetris(canvas: HTMLCanvasElement, motion: PetoTetrisMot
   const context = canvas.getContext('2d')
   if (context === null) return () => {}
   const ctx = context
-  const engine = new Autoplay()
-  const frame: Frame = { cells: new Uint8Array(N * N), active: new Uint8Array(N * N), flash: new Float32Array(N * N) }
+  const engine = new PetoTetrisAutoplay()
+  const frame = petoTetrisFrame()
   let size = 0
+  let px = 1
+  let scale = 1
 
   function resize(): void {
     const box = canvas.getBoundingClientRect()
     const ratio = window.devicePixelRatio || 1
     size = Math.max(1, Math.min(box.width, box.height))
-    canvas.width = canvas.height = Math.max(1, Math.round(size * ratio))
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+    // The canvas rounds to device pixels (20 CSS px at 137.5% is 28, not 27.5). Drawing scales to the rounded size and
+    // each frame clears the whole canvas in device pixels: clearing only the CSS box left half a pixel at the right and
+    // bottom edges, where the faint empty cells piled up frame after frame into a dashed white line.
+    px = Math.max(1, Math.round(size * ratio))
+    scale = px / size
+    canvas.width = canvas.height = px
   }
 
   function draw(): void {
@@ -208,7 +226,9 @@ export function mountPetoTetris(canvas: HTMLCanvasElement, motion: PetoTetrisMot
     const gap = Math.max(0.5, cell * 0.16)
     const side = cell - gap
     const radius = Math.min(1.2, side * 0.25)
-    ctx.clearRect(0, 0, size, size)
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.clearRect(0, 0, px, px)
+    ctx.setTransform(scale, 0, 0, scale, 0, 0)
     for (let y = 0; y < N; y++) {
       for (let x = 0; x < N; x++) {
         const k = at(x, y)
@@ -228,7 +248,7 @@ export function mountPetoTetris(canvas: HTMLCanvasElement, motion: PetoTetrisMot
         } else {
           // The falling piece is a little stronger than the pieces already resting.
           ctx.fillStyle = rgb(colors, type)
-          ctx.globalAlpha = frame.active[k] === 1 ? 1 : 0.85
+          ctx.globalAlpha = (frame.active[k] === 1 ? 1 : 0.85) * frame.fade
         }
         ctx.beginPath()
         ctx.roundRect(x * cell + gap / 2, y * cell + gap / 2, side, side, radius)
@@ -266,6 +286,7 @@ export function mountPetoTetris(canvas: HTMLCanvasElement, motion: PetoTetrisMot
     frame.cells.fill(0)
     frame.active.fill(0)
     frame.flash.fill(0)
+    frame.fade = 1
     engine.render(frame)
     draw()
     handle = requestAnimationFrame(loop)

@@ -273,6 +273,10 @@ feed from Peto Web instead of signing builds.
     under forced colors. `RunningStatus.tsx` changes one import; upstream's whale files stay, unused, to keep merges
     simple. `tests/chat-view.client.spec.tsx` and `apps/web/tests/reasoning-preview.e2e.ts` check the board instead of
     the whale; new `tests/running-peto-tetris.client.spec.tsx`.
+    Follows Peto Web's 2026-12-11 Tetris fix: each frame clears the whole rounded canvas in device pixels and draws at
+    the rounded scale (clearing only the CSS box left a dashed white line at the right and bottom edges at 125% or
+    137.5%), and a lost game fades its pieces out over 0.6 s instead of flashing the whole board like a row clear. The
+    spec steps the bot with a seeded random and checks the clears at 137.5%.
   - First-run onboarding art (2026-11-27, owner approved): the eight `packages/client/ui-settings-account/src/client/
     assets/onboarding-{welcome,recharge}[-zh][-dark].webp` showed DeepSeek's whale, "deepseek HARNESS", a DeepSeek
     model and a DeepSeek wallet with Top up. They are redrawn as Peto scenes (Peto mark and "Peto Agent", model "Peto
