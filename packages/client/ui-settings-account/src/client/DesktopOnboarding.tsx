@@ -85,7 +85,7 @@ export function DesktopOnboarding({
     track?.('onboarding_page_click', { page_name: pageName, button_name, ...selected_content === undefined ? {} : { selected_content } })
   }
   const go = (next: 'welcome' | 'credit' | 'purpose' | 'process') => { void update({ step: next }) }
-  // Peto: Peto accounts are metered in daily steps, not credits.
+  // Peto: Peto accounts are metered in Peto Web usage, not credits.
   const peto = account.view?.links.manageUrl !== undefined
   const canRecharge = openPlatformPage !== undefined
   const recharge = () => {

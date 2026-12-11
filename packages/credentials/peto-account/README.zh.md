@@ -1,5 +1,5 @@
 ---
-description: "通过 Peto Agent 设备码登录 Peto Web，把设备令牌保存在本地凭据存储中，并读取账号的每日 Peto Agent 步数。"
+description: "通过 Peto Agent 设备码登录 Peto Web，把设备令牌保存在本地凭据存储中，并读取账号在 Peto Web 的用量。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-在应用中用设备码登录 Peto Web，无需 API Key。设备令牌保存在本机的凭据存储中，只发往配置的 Peto Web 服务器。登录后账号页显示 Peto 账号名称和今日的 Peto Agent 步数，Peto 模型路由和网页搜索都用该令牌鉴权。它以相同的服务名和 `account` Remote 方法取代 DeepSeek 的账号服务，因此账号页和欢迎窗口无需改动。
+在应用中用设备码登录 Peto Web，无需 API Key。设备令牌保存在本机的凭据存储中，只发往配置的 Peto Web 服务器。登录后账号页显示 Peto 账号名称和它在 Peto Web 的用量（5 小时会话和每周），Peto 模型路由和网页搜索都用该令牌鉴权。它以相同的服务名和 `account` Remote 方法取代 DeepSeek 的账号服务，因此账号页和欢迎窗口无需改动。
 
 ## 目录
 
@@ -29,7 +29,7 @@ kind: "package-reference"
 | 字段 | 默认值 | 含义 |
 |---|---|---|
 | `server` | 必填 | 提供设备码流程和网关的 Peto Web 源 |
-| `deviceName` | 主机名 | 此设备在 Peto Web「设置 → Peto Agent」中的名称 |
+| `deviceName` | 主机名 | 此设备在 Peto Web「设置 → 账号」中的名称 |
 | `allowLoopbackHttp` | `false` | 开发时允许回环地址的 `server` 使用纯 HTTP |
 | `requestTimeoutMs` | `30000` | 每个 Peto Web 请求的期限 |
 | `attemptTimeoutMs` | `600000` | 一次登录尝试的上限 |
@@ -47,9 +47,9 @@ kind: "package-reference"
 <details>
 <summary>实现细节——点击展开</summary>
 
-`getProfile` 和 `getBalance` 都读取 `GET /api/agent/me`；同一次刷新中的两个查询共用一个请求。资料以 `account` 名称作为名称、以设备 ID 作为账号 ID，读取失败时保留登录时保存的名称。Peto Web 按每日 Agent 步数计量而非钱包，因此就绪的余额不含钱包，只带一个可选的 `steps` 记录：已用步数和上限、来自 `steps_reset_at` 的重置时刻（较旧的服务器没有该字段）、今日 token 数，以及账号可用的每个模型每次请求的步数。读取失败或回答无法使用时，余额为失败。该读取返回 HTTP 401，或用已存令牌调用 `rejectToken`，都会删除授权记录并发出 `deepseek-account/session-expired` 和 `deepseek-account/signed-out`。
+`getProfile` 和 `getBalance` 都读取 `GET /api/agent/me`；同一次刷新中的两个查询共用一个请求。资料以 `account` 名称作为名称、以设备 ID 作为账号 ID，读取失败时保留登录时保存的名称。Peto Web 按用量计量而非钱包，因此就绪的余额不含钱包，只带一个可选的 `usage` 记录，来自 `/me` 的 `usage` 块：套餐、账号是否不限量、会话和每周的已用百分比及重置时刻（窗口尚未开始时没有）、本周开始时刻、当前限制的范围和重置时刻，以及今日 Peto Agent 的 token 数。读取失败或回答无法使用时，余额为失败，包括 2026-12-11 之前仍返回每日步数的服务器。该读取返回 HTTP 401，或用已存令牌调用 `rejectToken`，都会删除授权记录并发出 `deepseek-account/session-expired` 和 `deepseek-account/signed-out`。
 
-账号链接带有 `manageUrl`，即 `<server>/?settings=agent`，Peto Web 用它打开「设置 → Peto Agent」；账号页和额度提示据此显示 Peto 的布局。`signOut` 删除授权记录，发出 `deepseek-account/signed-out`，并在后台通过 `POST /api/agent/logout` 吊销设备。Peto Web 不发送账号通知：`getNotifications` 返回空批次，`getNotificationContent` 返回 null，`reportNotificationEvent` 返回 false，`getPlatformSession` 返回 null。Remote 方法沿用 DeepSeek 的参数名，因为客户端通过 DeepSeek 生成的 Remote 客户端按名称发送参数。
+账号链接带有 `usageUrl`，即 `<server>/?settings=muc-dung`（Peto Web「设置 → 用量」），以及 `manageUrl`，即 `<server>/?settings=tai-khoan`（「设置 → 账号」，设备列在那里）；账号页和额度提示据 `manageUrl` 显示 Peto 的布局。`signOut` 删除授权记录，发出 `deepseek-account/signed-out`，并在后台通过 `POST /api/agent/logout` 吊销设备。Peto Web 不发送账号通知：`getNotifications` 返回空批次，`getNotificationContent` 返回 null，`reportNotificationEvent` 返回 false，`getPlatformSession` 返回 null。Remote 方法沿用 DeepSeek 的参数名，因为客户端通过 DeepSeek 生成的 Remote 客户端按名称发送参数。
 
 </details>
 
@@ -68,8 +68,8 @@ kind: "package-reference"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **没有钱包或充值** — Peto Web 按每日步数计量，因此 DeepSeek Platform 的用量和充值页面没有内容可显示；账号页改为链接到 Peto Web。
-- **步数是快照** — 账号页显示的是上次刷新时 `/api/agent/me` 返回的内容，打开设置会触发刷新；之后消耗的步数在下次刷新时出现。
+- **没有钱包或充值** — Peto Web 按用量计量，因此 DeepSeek Platform 的用量和充值页面没有内容可显示；账号页改为链接到 Peto Web。
+- **用量是快照** — 账号页显示的是上次刷新时 `/api/agent/me` 返回的内容，打开设置会触发刷新；之后消耗的用量在下次刷新时出现。
 - **吊销尽力而为** — 登出时先删除本地授权记录；`POST /api/agent/logout` 失败时，该设备仍列在 Peto Web 中，直到用户在那里移除。
 
 <a id="dev-note"></a>

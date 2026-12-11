@@ -15,7 +15,7 @@ import { TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import {
   installAccountTaskCancellation, isRunningAccountTask, type AccountDetails, type AccountUserId, type AccountView,
   type AccountClientMetadata, type AccountNotification, type AccountNotificationBatch, type AccountNotificationEvent,
-  type AccountNotificationId, type AccountSteps, type AccountUpdate, type PlatformSession, type SignInAttemptId,
+  type AccountNotificationId, type AccountUpdate, type AccountUsage, type PlatformSession, type SignInAttemptId,
   type SignInAttemptView,
 } from '@deepseek-ai/dsh-deepseek-account'
 import { credentialKey } from '@deepseek-ai/dsh-credentials'
@@ -183,8 +183,11 @@ export class PetoAccount extends TypertRemoteService {
       status: stored === undefined ? 'signed-out' : 'credential-stored',
       // Credential removal can notify watchers before sign-out finishes clearing the attempt.
       attempt: stored === undefined && attempt?.phase === 'succeeded' ? null : attempt,
-      // Peto Web keeps usage and devices in Settings → Peto Agent, which `?settings=agent` opens.
-      links: { usageUrl: home, topUpUrl: home, manageUrl: new URL('/?settings=agent', this.origin).href },
+      // Peto Web keeps usage in Settings → Mức dùng and devices in Settings → Tài khoản (since 2026-12-11).
+      links: {
+        usageUrl: new URL('/?settings=muc-dung', this.origin).href, topUpUrl: home,
+        manageUrl: new URL('/?settings=tai-khoan', this.origin).href,
+      },
     }
   }
 
@@ -209,12 +212,12 @@ export class PetoAccount extends TypertRemoteService {
   }
 
   /**
-   * Read today's Peto Agent steps, which stand in for a wallet balance.
+   * Read the account's Peto Web usage, which stands in for a wallet balance.
    * @param _client - identity of the requesting UI; Peto Web does not use it.
-   * @returns the steps, or null if signed out or the credential changed during the read.
+   * @returns the usage, or null if signed out or the credential changed during the read.
    */
   async getBalance(_client: AccountClientMetadata): Promise<AccountDetails['balance'] | null> {
-    // Peto Web meters daily Agent steps instead of a wallet: a signed-in account has no wallets, only steps.
+    // Peto Web meters usage (a 5-hour session and a week) instead of a wallet: a signed-in account has no wallets.
     const lifetime = this.detailsLifetime
     const stored = await this.readCurrentGrant(lifetime)
     if (stored === null) return null
@@ -222,7 +225,7 @@ export class PetoAccount extends TypertRemoteService {
     if (read.kind === 'stale') return null
     const body = read.kind === 'ok' ? usage.safeParse(read.body) : undefined
     if (body?.success !== true) return { status: 'failed' }
-    return { status: 'ready', value: [], bonusWallets: [], steps: stepsOf(body.data) }
+    return { status: 'ready', value: [], bonusWallets: [], usage: usageOf(body.data) }
   }
 
   /**
@@ -618,18 +621,31 @@ export class PetoAccount extends TypertRemoteService {
 export default PetoAccount
 
 /**
- * Project the step fields of `/api/agent/me` onto the shared account balance.
- * @param body - validated step fields.
- * @returns today's steps; an unreadable reset time is left out.
+ * @param seconds - Unix seconds from Peto Web, or null while a window has not started.
+ * @returns the ISO instant, or undefined.
  */
-function stepsOf(body: z.infer<typeof usage>): AccountSteps {
-  const reset = body.steps_reset_at === undefined ? Number.NaN : Date.parse(body.steps_reset_at)
+function isoOf(seconds: number | null | undefined): string | undefined {
+  return seconds === null || seconds === undefined ? undefined : new Date(seconds * 1000).toISOString()
+}
+
+/**
+ * Project the usage fields of `/api/agent/me` onto the shared account balance.
+ * @param body - validated usage fields.
+ * @returns the account's usage; windows that have not started carry no reset time.
+ */
+function usageOf(body: z.infer<typeof usage>): AccountUsage {
+  const { plan, unlimited, session, week, blocked } = body.usage
+  const at = (key: 'resetsAt' | 'startedAt', seconds: number | null | undefined) => {
+    const iso = isoOf(seconds)
+    return iso === undefined ? {} : { [key]: iso }
+  }
   return {
-    used: Math.min(body.steps_used, body.steps_limit),
-    limit: body.steps_limit,
-    ...Number.isNaN(reset) ? {} : { resetsAt: new Date(reset).toISOString() },
+    plan,
+    unlimited,
+    session: { usedPercent: session.used_percent, ...at('resetsAt', session.resets_at) },
+    week: { usedPercent: week.used_percent, ...at('resetsAt', week.resets_at), ...at('startedAt', week.started_at) },
+    ...blocked === null || blocked === undefined ? {} : { blocked: { scope: blocked.scope, ...at('resetsAt', blocked.resets_at) } },
     tokens: body.tokens_used,
-    costs: body.models.map(model => ({ model: model.label, steps: model.step_cost })),
   }
 }
 

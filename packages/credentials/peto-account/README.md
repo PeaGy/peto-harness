@@ -1,5 +1,5 @@
 ---
-description: "Sign in to Peto Web with the Peto Agent device code, keep the device token in the local credential store, and read the account's daily Peto Agent steps."
+description: "Sign in to Peto Web with the Peto Agent device code, keep the device token in the local credential store, and read the account's Peto Web usage."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Sign in to Peto Web from the app with a device code, without an API key. The device token stays in this computer's credential store and goes only to the configured Peto Web server. The account page then shows the Peto account name and today's Peto Agent steps, and the Peto model route and web search authenticate with the token. It takes the place of DeepSeek's account service under the same service name and `account` Remote methods, so the account page and the Welcome window work unchanged.
+Sign in to Peto Web from the app with a device code, without an API key. The device token stays in this computer's credential store and goes only to the configured Peto Web server. The account page then shows the Peto account name and its Peto Web usage (a 5-hour session and a week), and the Peto model route and web search authenticate with the token. It takes the place of DeepSeek's account service under the same service name and `account` Remote methods, so the account page and the Welcome window work unchanged.
 
 ## Table of Contents
 
@@ -29,7 +29,7 @@ Mount it under the `deepseek-account` entry id with `server` set to the Peto Web
 | Field | Default | Meaning |
 |---|---|---|
 | `server` | required | Peto Web origin serving the device flow and the gateway |
-| `deviceName` | host name | Name of this device in Peto Web, Settings → Peto Agent |
+| `deviceName` | host name | Name of this device in Peto Web, Settings → Account |
 | `allowLoopbackHttp` | `false` | Accept plain HTTP on a loopback `server` for development |
 | `requestTimeoutMs` | `30000` | Deadline of each Peto Web request |
 | `attemptTimeoutMs` | `600000` | Upper bound of one sign-in attempt |
@@ -47,9 +47,9 @@ Mount it under the `deepseek-account` entry id with `server` set to the Peto Web
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-`getProfile` and `getBalance` both read `GET /api/agent/me`; the two queries of one refresh share a single request. The profile reports the `account` name with the device ID as the account ID, and a failed read keeps the name stored at sign-in. Peto Web meters daily Agent steps instead of a wallet, so the ready balance carries no wallets and an optional `steps` record: used and limit, the reset instant from `steps_reset_at` (absent from older servers), today's tokens, and the steps per request of each model the account may use. A failed or unusable answer is a failed balance. HTTP 401 on that read, or `rejectToken` with the stored token, deletes the grant and emits `deepseek-account/session-expired` and `deepseek-account/signed-out`.
+`getProfile` and `getBalance` both read `GET /api/agent/me`; the two queries of one refresh share a single request. The profile reports the `account` name with the device ID as the account ID, and a failed read keeps the name stored at sign-in. Peto Web meters usage instead of a wallet, so the ready balance carries no wallets and an optional `usage` record from `/me`'s `usage` block: the plan, whether the account is unlimited, the session and week as used percent with reset instants (absent while a window has not started), the week's start, the active block's scope and reset, and today's Peto Agent tokens. A failed or unusable answer is a failed balance, including a server from before 2026-12-11 that still answers daily steps. HTTP 401 on that read, or `rejectToken` with the stored token, deletes the grant and emits `deepseek-account/session-expired` and `deepseek-account/signed-out`.
 
-The account links carry `manageUrl`, `<server>/?settings=agent`, which Peto Web opens at Settings → Peto Agent; the account page and the quota notice key their Peto layout on it. `signOut` deletes the grant, emits `deepseek-account/signed-out` and revokes the device through `POST /api/agent/logout` in the background. Peto Web sends no account notifications: `getNotifications` returns an empty batch, `getNotificationContent` returns null, `reportNotificationEvent` returns false, and `getPlatformSession` returns null. The Remote methods keep DeepSeek's parameter names, because the Client calls them through DeepSeek's generated Remote client, which sends arguments by name.
+The account links carry `usageUrl`, `<server>/?settings=muc-dung` (Peto Web Settings → Mức dùng), and `manageUrl`, `<server>/?settings=tai-khoan` (Settings → Tài khoản, where devices are listed); the account page and the quota notice key their Peto layout on `manageUrl`. `signOut` deletes the grant, emits `deepseek-account/signed-out` and revokes the device through `POST /api/agent/logout` in the background. Peto Web sends no account notifications: `getNotifications` returns an empty batch, `getNotificationContent` returns null, `reportNotificationEvent` returns false, and `getPlatformSession` returns null. The Remote methods keep DeepSeek's parameter names, because the Client calls them through DeepSeek's generated Remote client, which sends arguments by name.
 
 </details>
 
@@ -68,8 +68,8 @@ No model request prefix changes.
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **No wallet or top-up** — Peto Web meters daily steps, so the DeepSeek Platform pages for usage and top-up have nothing to show; the account page links to Peto Web instead.
-- **Steps are a snapshot** — the account page shows what `/api/agent/me` returned at its last refresh, which opening Settings triggers; steps spent since then appear on the next refresh.
+- **No wallet or top-up** — Peto Web meters usage, so the DeepSeek Platform pages for usage and top-up have nothing to show; the account page links to Peto Web instead.
+- **Usage is a snapshot** — the account page shows what `/api/agent/me` returned at its last refresh, which opening Settings triggers; usage spent since then appears on the next refresh.
 - **Revocation is best effort** — sign-out deletes the local grant first; when `POST /api/agent/logout` fails, the device stays listed in Peto Web until the user removes it there.
 
 <a id="dev-note"></a>

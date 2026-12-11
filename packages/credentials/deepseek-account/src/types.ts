@@ -34,8 +34,8 @@ export interface AccountLinks {
   readonly usageUrl: string
   readonly topUpUrl: string
   /**
-   * Peto: the Peto Web page listing this account's devices and daily steps. Present only on Peto accounts, which are
-   * metered in daily steps ({@link AccountSteps}) instead of wallets.
+   * Peto: the Peto Web page listing this account's devices. Present only on Peto accounts, which are metered in Peto Web
+   * usage ({@link AccountUsage}) instead of wallets.
    */
   readonly manageUrl?: string
 }
@@ -68,21 +68,31 @@ export interface AccountWallet {
   readonly currency: 'CNY' | 'USD'
   readonly balance: string
 }
-/** Peto: one model the account may use and the steps one request to it costs at normal effort. */
-export interface AccountStepCost {
-  readonly model: string
-  readonly steps: number
-}
-/** Peto: today's Peto Agent usage, which stands in for a wallet balance on Peto accounts. */
-export interface AccountSteps {
-  readonly used: number
-  readonly limit: number
-  /** Instant the daily count restarts, absent from servers that do not report it. */
+/** Peto: one usage window, as a share of its allowance. */
+export interface AccountUsageWindow {
+  /** Share used, 0 to 100 (may pass 100 once the last request ran over). */
+  readonly usedPercent: number
+  /** Instant the window restarts; absent while no request has started it. */
   readonly resetsAt?: string
-  /** Input and output tokens counted today, the conversation resent at every step included. */
+}
+/**
+ * Peto: the account's Peto Web usage (a 5-hour session and a week, shared with Chat), which stands in for a wallet
+ * balance on Peto accounts. It replaced the daily step count on 2026-12-11.
+ */
+export interface AccountUsage {
+  /** Plan name as Peto Web shows it, e.g. Free, Plus or Owner. */
+  readonly plan: string
+  /** Owner accounts are never blocked. */
+  readonly unlimited: boolean
+  readonly session: AccountUsageWindow
+  readonly week: AccountUsageWindow & {
+    /** Instant the week started, for the "now" mark on the week bar. */
+    readonly startedAt?: string
+  }
+  /** Present while a limit blocks new requests. */
+  readonly blocked?: { readonly scope: 'session' | 'week' | 'global'; readonly resetsAt?: string }
+  /** Peto Agent input and output tokens counted today, the conversation resent at every step included. */
   readonly tokens: number
-  /** Cost per request for each model the account may use, in server order. */
-  readonly costs: readonly AccountStepCost[]
 }
 /** Independent query outcomes allow profile and balance failures to render separately. */
 export interface AccountDetails {
@@ -91,8 +101,8 @@ export interface AccountDetails {
     readonly status: 'ready'
     readonly value: readonly AccountWallet[]
     readonly bonusWallets: readonly AccountWallet[]
-    /** Peto: daily steps, present only on Peto accounts. */
-    readonly steps?: AccountSteps
+    /** Peto: Peto Web usage, present only on Peto accounts. */
+    readonly usage?: AccountUsage
   } | { readonly status: 'failed' }
 }
 

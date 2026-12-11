@@ -10,7 +10,7 @@ import { formatBalance } from './formatBalance.ts'
 import { AccountAvatar } from './AccountAvatar.tsx'
 import type { AccountAvatarSnapshot } from './account-avatar.ts'
 import { authorizeUrlWithTheme } from './authorize-url.ts'
-import { PetoSteps } from './PetoSteps.tsx'
+import { PetoUsage } from './PetoUsage.tsx'
 import css from './AccountSection.module.css'
 
 /** Safe account snapshot shared by the settings page and launcher. */
@@ -103,7 +103,7 @@ export function AccountSection({ t, useAccount, useTheme, start, cancel, openPla
   const active = attempt !== null && attempt !== undefined
     && ['initializing', 'waiting-browser', 'exchanging', 'committing'].includes(attempt.phase)
   const signedIn = state?.status === 'credential-stored'
-  // Peto: Peto accounts are metered in daily steps and managed on Peto Web.
+  // Peto: Peto accounts are metered in Peto Web usage and managed on Peto Web.
   const manageUrl = state?.links.manageUrl
   useEffect(() => () => { releasePage.current?.(); releasePage.current = undefined }, [])
   useEffect(() => {
@@ -145,8 +145,8 @@ export function AccountSection({ t, useAccount, useTheme, start, cancel, openPla
       : active ? t(attempt.phase === 'initializing' ? 'initializing' : attempt.phase === 'waiting-browser' ? 'waiting' : 'completing')
         : signedIn ? profile?.contact ?? t(details?.profile === undefined ? 'loading' : manageUrl !== undefined ? 'petoAccount' : 'profileUnavailable')
           : t('signInDescription')
-  const petoSteps = signedIn && manageUrl !== undefined
-    ? <PetoSteps balance={details?.balance} manageUrl={manageUrl} t={t} /> : null
+  const petoUsage = signedIn && manageUrl !== undefined
+    ? <PetoUsage balance={details?.balance} usageUrl={state.links.usageUrl} manageUrl={manageUrl} t={t} /> : null
   if (!signedIn && !active) return (
     <section className={css.signedOut} aria-label={t('nav')}>
       <div className={css.signedOutContent}>
@@ -185,7 +185,7 @@ export function AccountSection({ t, useAccount, useTheme, start, cancel, openPla
         <Button variant="outline" disabled={busy || attempt.phase === 'committing'}
           onClick={() => { void run(() => cancel(attempt.id)) }}>{t('cancel')}</Button>
       </div>}
-      {manageUrl !== undefined ? petoSteps : <div className={css.balanceCard}>
+      {manageUrl !== undefined ? petoUsage : <div className={css.balanceCard}>
         <div className={css.row}>
           <span>{t('balance')}</span>
           {signedIn && wallets !== undefined && wallets.length > 0

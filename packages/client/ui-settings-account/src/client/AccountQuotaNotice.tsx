@@ -5,7 +5,7 @@ import type { InjectFace, HostObservable, PropsLocale, PropsRuntime } from '@dee
 import type { QuotaNoticeOwnerProps } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { AccountSnapshot } from './AccountSection.tsx'
 import type { PlatformPageClaim, PlatformPages } from './platform-pages.ts'
-import { formatResetTime } from './peto-steps.ts'
+import { formatReset } from './peto-usage.ts'
 import css from './AccountSection.module.css'
 
 /** Injected share of the account route's frame-wide quota notice entry. */
@@ -33,9 +33,10 @@ export function AccountQuotaNotice({ matched, openPlatformPage, useAccount, useP
   const accountStatus = useAccount(snapshot => snapshot.view?.status)
   const accountFailed = useAccount(snapshot => snapshot.failed)
   const signedIn = accountStatus === 'credential-stored'
-  // Peto: a Peto account's quota is its daily steps, explained here instead of a top-up offer.
+  // Peto: a Peto account's quota is its Peto Web usage, explained here instead of a top-up offer.
   const manageUrl = useAccount(snapshot => snapshot.view?.links.manageUrl)
-  const steps = useAccount(snapshot => snapshot.details?.balance?.status === 'ready' ? snapshot.details.balance.steps : undefined)
+  const usageUrl = useAccount(snapshot => snapshot.view?.links.usageUrl)
+  const usage = useAccount(snapshot => snapshot.details?.balance?.status === 'ready' ? snapshot.details.balance.usage : undefined)
   const platformPage = usePlatformPage(current => current)
   const [opened, setOpened] = useState(false)
   const previousSignedIn = useRef(signedIn)
@@ -65,12 +66,11 @@ export function AccountQuotaNotice({ matched, openPlatformPage, useAccount, useP
   // failure ends that wait and leaves the generic warning available.
   if (accountStatus === undefined && !accountFailed && openPlatformPage !== undefined) return null
   if (signedIn && manageUrl !== undefined) {
-    const time = formatResetTime(steps?.resetsAt)
+    const time = formatReset(usage?.blocked?.resetsAt)
     return <Modal open title={t('petoQuotaTitle')} closeLabel={t('close')} onClose={dismiss}
-      description={steps !== undefined && time !== undefined
-        ? t('petoQuotaDescription', { limit: steps.limit, time }) : t('petoQuotaDescriptionMidnight')}
+      description={time !== undefined ? t('petoQuotaDescription', { time }) : t('petoQuotaDescriptionLater')}
       footer={<>
-        <a className={css.linkButton} href={manageUrl} target="_blank" rel="noopener noreferrer">{t('petoManage')}</a>
+        <a className={css.linkButton} href={usageUrl ?? manageUrl} target="_blank" rel="noopener noreferrer">{t('petoUsageOnWeb')}</a>
         <Button variant="primary" onClick={dismiss}>{t('close')}</Button>
       </>} />
   }

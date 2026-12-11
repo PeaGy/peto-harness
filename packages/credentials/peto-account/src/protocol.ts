@@ -49,13 +49,23 @@ export const issued = z.object({
 /** Display fields of `GET /api/agent/me`; other fields are discarded. */
 export const me = z.object({ account: z.string().min(1) })
 
-/** Daily step fields of `GET /api/agent/me`; Peto Web servers before 2026-11-06 omit `steps_reset_at`. */
+/** Unix seconds, or null while the window has not started. */
+const instant = z.number().nonnegative().nullable().optional()
+
+/**
+ * Usage fields of `GET /api/agent/me` (Peto Web since 2026-12-11, when the daily step count was removed): the
+ * account's 5-hour session and week as percentages, shared with Peto Web Chat. Servers before that answer `steps_*`
+ * instead, which no longer parses, so the card shows usage as unavailable until the server is updated.
+ */
 export const usage = z.object({
-  steps_used: z.number().int().nonnegative(),
-  steps_limit: z.number().int().positive(),
-  steps_reset_at: z.string().optional(),
+  usage: z.object({
+    plan: z.string().min(1),
+    unlimited: z.boolean(),
+    session: z.object({ used_percent: z.number().nonnegative(), resets_at: instant }),
+    week: z.object({ used_percent: z.number().nonnegative(), started_at: instant, resets_at: instant }),
+    blocked: z.object({ scope: z.enum(['session', 'week', 'global']), resets_at: instant }).nullable().optional(),
+  }),
   tokens_used: z.number().int().nonnegative(),
-  models: z.array(z.object({ label: z.string().min(1), step_cost: z.number().int().positive() })),
 })
 
 /**

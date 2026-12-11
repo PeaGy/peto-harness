@@ -365,11 +365,28 @@ feed from Peto Web instead of signing builds.
     `USAGE_LIMIT_CODE` (`PETO_USAGE_LIMIT`), not `ACCOUNT_QUOTA`, whose notice would name the daily steps. The code is
     in no retry or continuation set, and the chat's turn error row shows the message as written, plus the reset on the
     machine's clock when its zone is not UTC+7. `search.ts` tells the model not to retry a search on 429
-    `insufficient_quota` and to relay the message; a busy gateway's 429 keeps the old wording. A usage bar in ph would
-    need a Peto Web endpoint that accepts the device token (`/api/usage` takes only the cookie); none exists yet.
-  - Tests: `peto-account/tests/account.spec.ts` (shared read, older servers, failures), `llm-peto-account` provider
-    spec (quota recoding), `ui-settings-account/tests/peto.client.spec.tsx` (card states, quota notice, onboarding,
-    helpers). Lint fix in passing: `peto-account` `startSignIn` re-checks `closed` after an await (disable comment).
+    `insufficient_quota` and to relay the message; a busy gateway's 429 keeps the old wording. The usage bars read
+    `/api/agent/me`'s `usage` block (next bullet).
+  - Usage card (2026-12-11, owner's pick "A mới" in https://claude.ai/artifact/JjfEJPW1765DUtJULJJTUb). Peto Web
+    dropped the daily step cap the same day: Agent counts against the account's usage (a 5-hour session and a week,
+    shared with Chat), and `/api/agent/me` answers `usage` instead of `steps_*`. The steps bullets above describe the
+    card before this change:
+    - `deepseek-account/src/types.ts`: `AccountSteps`/`AccountStepCost` became `AccountUsage`/`AccountUsageWindow`
+      (plan, unlimited, session and week used percent with reset instants, week start, blocked scope and reset, today's
+      tokens); the ready balance carries `usage` instead of `steps`.
+    - `peto-account`: `protocol.usage` parses `/me`'s `usage` block (Unix seconds, `null` while a window has not
+      started) and `usageOf` projects it; a server still answering `steps_*` is a failed balance. Links: `usageUrl`
+      `?settings=muc-dung`, `manageUrl` `?settings=tai-khoan` (Peto Web moved its device list there).
+    - `ui-settings-account`: `PetoUsage.tsx` (+ `.module.css`, `peto-usage.ts`) replaces `PetoSteps`: a Usage card
+      with the plan chip, "Current session" and "This week" bars (reset in the viewer's zone, "Starts with your next
+      request" before a window starts, a "now" mark on the week bar, warn colour from 80%, error at 100%), the block
+      reason, an owner line without bars, today's Agent tokens and "Usage on Peto Web"; then a Devices card with "Manage
+      devices". `AccountQuotaNotice` says "Usage limit reached" with the block's reset and links the usage page;
+      onboarding explains the shared usage. Copy in `locales/peto.ts`, eight languages.
+    - The onboarding art (`onboarding-*.webp`) still draws the old steps card; redraw it with the next art change.
+  - Tests: `peto-account/tests/account.spec.ts` (shared read, unstarted windows, blocks, owners, older servers,
+    failures), `llm-peto-account` provider spec (quota recoding), `ui-settings-account/tests/peto.client.spec.tsx`
+    (usage card states, quota notice, onboarding, helpers). Lint fix in passing: `peto-account` `startSignIn` re-checks `closed` after an await (disable comment).
 - Web search (2026-11-06; the owner asked for it "as close to DeepSeek as possible"). DeepSeek Harness only shipped
   DeepSeek's providers (Search API, or a Messages call with native search), which need a DeepSeek sign-in or
   `DEEPSEEK_API_KEY`, so with a Peto account `web_search` was hidden and Peto could only open a URL it was given.

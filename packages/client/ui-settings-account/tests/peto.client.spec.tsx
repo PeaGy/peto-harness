@@ -1,27 +1,31 @@
 // @vitest-environment jsdom
-/** Peto: Peto accounts show daily steps in the account card, the quota notice and onboarding instead of wallets. */
+/** Peto: Peto accounts show Peto Web usage in the account card, the quota notice and onboarding instead of wallets. */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots'
 import type { QuotaNoticeOwnerProps } from '@deepseek-ai/dsh-client-ui-chat/client'
-import type { AccountDetails, AccountSteps, AccountView } from '@deepseek-ai/dsh-deepseek-account/types'
+import type { AccountDetails, AccountUsage, AccountView } from '@deepseek-ai/dsh-deepseek-account/types'
 import type { ThemeSnapshot } from '@deepseek-ai/dsh-client-ui-theme/client'
 import type {} from '../src/client/index.ts'
 import { AccountSection, type AccountSectionInjected, type AccountSnapshot } from '../src/client/AccountSection.tsx'
 import { AccountQuotaNotice } from '../src/client/AccountQuotaNotice.tsx'
 import { DesktopOnboarding } from '../src/client/DesktopOnboarding.tsx'
 import type { DesktopOnboardingProps, DesktopOnboardingState } from '../src/client/onboarding-contract.ts'
-import { formatResetTime, formatTokens, stepLevel, stepsLeft } from '../src/client/peto-steps.ts'
+import { formatPercent, formatReset, formatTokens, usageLevel, weekElapsed } from '../src/client/peto-usage.ts'
 import { en, type AccountKey } from '../src/client/locales.ts'
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
-const MANAGE = 'https://peto.example/?settings=agent'
-const RESET = '2026-11-06T17:00:00.000Z'
-const STEPS: AccountSteps = {
-  used: 12, limit: 200, resetsAt: RESET, tokens: 1_234_567,
-  costs: [{ model: 'Peto', steps: 1 }, { model: '6 Luna', steps: 1 }, { model: '5.6 Terra', steps: 2 }],
+const MANAGE = 'https://peto.example/?settings=tai-khoan'
+const USAGE_URL = 'https://peto.example/?settings=muc-dung'
+const SESSION_RESET = '2026-12-11T11:20:00.000Z'
+const WEEK_START = '2026-12-06T06:00:00.000Z'
+const WEEK_RESET = '2026-12-13T06:00:00.000Z'
+const USAGE: AccountUsage = {
+  plan: 'Free', unlimited: false, tokens: 1_234_567,
+  session: { usedPercent: 42.4, resetsAt: SESSION_RESET },
+  week: { usedPercent: 18, startedAt: WEEK_START, resetsAt: WEEK_RESET },
 }
 
 /** Translate like the locale service: look the key up and fill `{name}` placeholders. */
@@ -33,7 +37,7 @@ function translate(key: string, params?: Record<string, unknown>): string {
 }
 
 function view(status: AccountView['status']): AccountView {
-  return { status, attempt: null, links: { usageUrl: 'https://peto.example/', topUpUrl: 'https://peto.example/', manageUrl: MANAGE } }
+  return { status, attempt: null, links: { usageUrl: USAGE_URL, topUpUrl: 'https://peto.example/', manageUrl: MANAGE } }
 }
 
 const theme: ThemeSnapshot = {
@@ -57,48 +61,60 @@ function section(status: AccountView['status'], details?: Partial<AccountDetails
 }
 
 const profile: AccountDetails['profile'] = { status: 'ready', value: { id: null, name: 'Peargy', contact: null, avatarUrl: null } }
-const ready = (steps: AccountSteps): AccountDetails['balance'] => ({ status: 'ready', value: [], bonusWallets: [], steps })
+const ready = (usage: AccountUsage): AccountDetails['balance'] => ({ status: 'ready', value: [], bonusWallets: [], usage })
 
-it('shows the steps left today, the reset time, tokens and the cost of each model', () => {
-  section('credential-stored', { profile, balance: ready(STEPS) })
+it('shows the session and week with reset times, the plan, today\'s tokens and both Peto Web pages', () => {
+  section('credential-stored', { profile, balance: ready(USAGE) })
   const card = screen.getByRole('region', { name: en.nav })
   expect(within(card).getByText('Peargy')).toBeTruthy()
   expect(within(card).getByRole('status').textContent).toBe(en.petoAccount)
   expect(within(card).getByRole('link', { name: en.petoWeb }).getAttribute('href')).toBe('https://peto.example/')
-  expect(within(card).getByText('188')).toBeTruthy()
-  expect(within(card).getByText('of 200 steps left today')).toBeTruthy()
-  const meter = within(card).getByRole('meter', { name: en.petoStepsToday })
-  expect(meter.getAttribute('aria-valuenow')).toBe('12')
-  expect(meter.getAttribute('aria-valuetext')).toBe('12 of 200 steps used')
-  expect(card.textContent).toContain(`Resets at ${formatResetTime(RESET)} · ${formatTokens(1_234_567)} tokens today`)
-  expect(within(card).getAllByRole('listitem').map(item => item.textContent)).toEqual(['Peto1', '6 Luna1', '5.6 Terra2'])
-  expect(within(card).getByText(en.petoEffortCost)).toBeTruthy()
-  expect(within(card).getByRole('link', { name: en.petoManage }).getAttribute('href')).toBe(MANAGE)
+  expect(within(card).getByText('Free')).toBeTruthy()
+  const session = within(card).getByRole('meter', { name: en.petoSession })
+  expect(session.getAttribute('aria-valuenow')).toBe('42')
+  expect(session.getAttribute('aria-valuetext')).toBe('42% used')
+  expect(card.textContent).toContain(`Resets ${formatReset(SESSION_RESET)}`)
+  expect(card.textContent).toContain(`Resets ${formatReset(WEEK_RESET)}`)
+  const week = within(card).getByRole('meter', { name: en.petoWeek })
+  expect(week.getAttribute('aria-valuenow')).toBe('18')
+  expect(week.querySelector('[title="Now"]')).not.toBeNull()
+  expect(card.textContent).toContain(`Peto Agent today · ${formatTokens(1_234_567)} tokens`)
+  expect(within(card).getByRole('link', { name: en.petoUsageOnWeb }).getAttribute('href')).toBe(USAGE_URL)
+  expect(within(card).getByRole('link', { name: en.petoManageDevices }).getAttribute('href')).toBe(MANAGE)
+  // 11/12/2026: no daily steps, step costs or balance rows any more.
+  expect(card.textContent).not.toMatch(/step/i)
   expect(within(card).queryByText(en.balance)).toBeNull()
   expect(within(card).queryByText(en.topUp)).toBeNull()
-  expect(card.querySelector('[data-step-level]')?.getAttribute('data-step-level')).toBe('plenty')
+  expect([...card.querySelectorAll('[data-usage-level]')].map(row => row.getAttribute('data-usage-level'))).toEqual(['plenty', 'plenty'])
 })
 
-it('warns when steps run low and says when new steps arrive once they run out', () => {
-  section('credential-stored', { profile, balance: ready({ ...STEPS, used: 195 }) })
-  expect(document.querySelector('[data-step-level]')?.getAttribute('data-step-level')).toBe('low')
-  expect(screen.getByText('5')).toBeTruthy()
+it('warns when a window runs low and says what is used up and until when', () => {
+  section('credential-stored', { profile, balance: ready({ ...USAGE, session: { ...USAGE.session, usedPercent: 85 } }) })
+  expect([...document.querySelectorAll('[data-usage-level]')].map(row => row.getAttribute('data-usage-level'))).toEqual(['low', 'plenty'])
   cleanup()
-  const { resetsAt: _resetsAt, ...withoutReset } = STEPS
-  section('credential-stored', { profile, balance: ready({ ...withoutReset, used: 200 }) })
+  section('credential-stored', { profile, balance: ready({
+    ...USAGE, week: { ...USAGE.week, usedPercent: 100 }, blocked: { scope: 'week', resetsAt: WEEK_RESET },
+  }) })
   const card = screen.getByRole('region', { name: en.nav })
-  expect(card.querySelector('[data-step-level]')?.getAttribute('data-step-level')).toBe('out')
-  expect(within(card).getByText(en.petoNoStepsLeft)).toBeTruthy()
-  expect(card.textContent).not.toContain('New steps at')
+  expect([...card.querySelectorAll('[data-usage-level]')].map(row => row.getAttribute('data-usage-level'))).toEqual(['plenty', 'out'])
+  expect(card.textContent).toContain(`${en.petoBlockedWeek} Peto models are paused until ${formatReset(WEEK_RESET)}.`)
   cleanup()
-  section('credential-stored', { profile, balance: ready({ ...STEPS, used: 200 }) })
-  expect(screen.getByRole('region', { name: en.nav }).textContent).toContain(`New steps at ${formatResetTime(RESET)}.`)
+  const { resetsAt: _resetsAt, ...notStarted } = USAGE.session
+  section('credential-stored', { profile, balance: ready({ ...USAGE, session: { ...notStarted, usedPercent: 0 } }) })
+  expect(screen.getByText(en.petoNotStarted)).toBeTruthy()
 })
 
-it('keeps the Peto Web link when the steps cannot be read, and waits while they load', () => {
+it('shows owner accounts without bars', () => {
+  section('credential-stored', { profile, balance: ready({ ...USAGE, plan: 'Owner', unlimited: true }) })
+  expect(screen.getByText(en.petoUnlimited)).toBeTruthy()
+  expect(screen.getByText('Owner')).toBeTruthy()
+  expect(screen.queryAllByRole('meter')).toHaveLength(0)
+})
+
+it('keeps both Peto Web links when the usage cannot be read, and waits while it loads', () => {
   section('credential-stored', { profile, balance: { status: 'failed' } })
-  expect(screen.getByText(en.petoStepsUnavailable)).toBeTruthy()
-  expect(screen.getByRole('link', { name: en.petoManage }).getAttribute('href')).toBe(MANAGE)
+  expect(screen.getByText(en.petoUsageUnavailable)).toBeTruthy()
+  expect(screen.getByRole('link', { name: en.petoManageDevices }).getAttribute('href')).toBe(MANAGE)
   cleanup()
   section('credential-stored', {})
   expect(screen.getByRole('status').textContent).toBe(en.loading)
@@ -120,17 +136,17 @@ function quota(details: Partial<AccountDetails>) {
   return dismiss
 }
 
-it('explains used-up daily steps with the reset time and offers no top-up', () => {
-  const dismiss = quota({ balance: ready({ ...STEPS, used: 200 }) })
+it('explains a reached usage limit with its reset time and offers no top-up', () => {
+  const dismiss = quota({ balance: ready({ ...USAGE, blocked: { scope: 'session', resetsAt: SESSION_RESET } }) })
   const dialog = screen.getByRole('dialog', { name: en.petoQuotaTitle })
-  expect(dialog.textContent).toContain(`used all 200 Peto Agent steps for today. New steps arrive at ${formatResetTime(RESET)}.`)
-  expect(within(dialog).getByRole('link', { name: en.petoManage }).getAttribute('href')).toBe(MANAGE)
+  expect(dialog.textContent).toContain(`reached its usage limit. It resets ${formatReset(SESSION_RESET)}.`)
+  expect(within(dialog).getByRole('link', { name: en.petoUsageOnWeb }).getAttribute('href')).toBe(USAGE_URL)
   expect(within(dialog).queryByRole('button', { name: en.quotaTopUp })).toBeNull()
   fireEvent.click(within(dialog).getAllByRole('button', { name: en.close }).at(-1)!)
   expect(dismiss).toHaveBeenCalledOnce()
   cleanup()
   quota({})
-  expect(screen.getByRole('dialog', { name: en.petoQuotaTitle }).textContent).toContain(en.petoQuotaDescriptionMidnight)
+  expect(screen.getByRole('dialog', { name: en.petoQuotaTitle }).textContent).toContain(en.petoQuotaDescriptionLater)
 })
 
 function onboarding() {
@@ -147,14 +163,14 @@ function onboarding() {
         setState(current => ({ ...current, progress: { ...current.progress, ...change } }))
         return saved
       }}
-      account={{ view: view('credential-stored'), avatar: undefined, failed: false, details: { balance: ready(STEPS) } }}
+      account={{ view: view('credential-stored'), avatar: undefined, failed: false, details: { balance: ready(USAGE) } }}
       openPlatformPage={vi.fn()} />
   }
   render(<App />)
   return update
 }
 
-it('introduces daily steps during onboarding without credits or recharge', async () => {
+it('introduces the shared usage during onboarding without credits or recharge', async () => {
   const update = onboarding()
   expect(screen.getByRole('heading', { name: en.petoOnboardingTitle })).toBeTruthy()
   expect(screen.getByText(en.petoOnboardingDescription)).toBeTruthy()
@@ -167,11 +183,15 @@ it('introduces daily steps during onboarding without credits or recharge', async
   expect(update).toHaveBeenCalledWith({ step: 'purpose' })
 })
 
-it('derives the step level and formats reset times and token counts', () => {
-  expect([0, 179, 180, 199, 200, 230].map(used => stepLevel({ ...STEPS, used }))).toEqual(['plenty', 'plenty', 'low', 'low', 'out', 'out'])
-  expect(stepsLeft({ ...STEPS, used: 230 })).toBe(0)
-  expect(formatResetTime(undefined)).toBeUndefined()
-  expect(formatResetTime('not a time')).toBeUndefined()
-  expect(formatResetTime(RESET, 'en-US')).toMatch(/\d{1,2}:00\s?(AM|PM)/)
+it('derives usage levels and formats shares, resets, the week mark and token counts', () => {
+  expect([0, 79.9, 80, 99, 100, 130].map(usedPercent => usageLevel({ usedPercent }))).toEqual(['plenty', 'plenty', 'low', 'low', 'out', 'out'])
+  expect([0, 0.3, 42.4, 130].map(formatPercent)).toEqual(['0%', '<1%', '42%', '100%'])
+  expect(formatReset(undefined)).toBeUndefined()
+  expect(formatReset('not a time')).toBeUndefined()
+  const now = new Date('2026-12-11T08:00:00.000Z')
+  expect(formatReset(new Date(now.getTime() + 3_600_000).toISOString(), 'en-US', now)).toMatch(/^\d{1,2}:00\s?(AM|PM)$/)
+  expect(formatReset(WEEK_RESET, 'en-US', now)).toMatch(/^[A-Z][a-z]{2}, Dec 1[23]/)
+  expect(weekElapsed(WEEK_START, WEEK_RESET, new Date('2026-12-09T18:00:00.000Z'))).toBe(50)
+  expect(weekElapsed(undefined, WEEK_RESET)).toBeUndefined()
   expect(formatTokens(1_234_567, 'en-US')).toBe('1.2M')
 })

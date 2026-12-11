@@ -1,0 +1,112 @@
+/* Peto: Peto Web usage inside the account balance card; spacing follows AccountSection.module.css rows. */
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.title {
+  flex: 1;
+  font-weight: 600;
+}
+
+.plan {
+  padding: 1px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.blocked {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--dsw-radius-md);
+  color: var(--dsw-alias-state-error-primary);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 12%, transparent);
+}
+
+.window {
+  display: grid;
+  grid-template-columns: minmax(120px, 190px) minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 14px;
+}
+
+.windowLabel,
+.devicesCopy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.detail {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.track {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--dsw-alias-border-l2);
+}
+
+.fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--dsw-alias-label-primary);
+}
+
+[data-usage-level="low"] .fill {
+  background: var(--dsw-alias-state-warn-primary);
+}
+
+[data-usage-level="out"] .fill {
+  background: var(--dsw-alias-state-error-primary);
+}
+
+/* How much of the week has passed, like Peto Web's "Bây giờ" mark. */
+.now {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 14px;
+  border-radius: 1px;
+  background: var(--dsw-alias-label-tertiary);
+}
+
+.percent {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.link {
+  gap: 4px;
+}
+
+@media (max-width: 520px) {
+  .window {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+
+  .track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fill {
+    transition: width 0.3s ease;
+  }
+}

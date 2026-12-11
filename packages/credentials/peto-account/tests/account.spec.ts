@@ -22,13 +22,18 @@ const client: AccountClientMetadata = { version: '1.2.3', locale: 'en', timezone
 const TOKEN = 'peto_fixture-device-token'
 /** `GET /api/agent/me` as Peto Web serves it, trimmed to the fields this provider reads. */
 const ME = {
-  account: 'Ada Lovelace', device_name: 'Workstation', steps_used: 3, steps_limit: 200,
-  steps_reset_at: '2026-11-07T00:00:00+07:00', tokens_used: 123_456,
-  models: [{ key: 'peto', label: 'Peto', step_cost: 1 }, { key: 'terra', label: '5.6 Terra', step_cost: 2 }],
+  account: 'Ada Lovelace', device_name: 'Workstation', tokens_used: 123_456,
+  usage: {
+    plan: 'Free', unlimited: false, measuring: false, blocked: null,
+    session: { hours: 5, used_percent: 42.4, resets_at: 1_797_160_800 },
+    week: { used_percent: 18, started_at: 1_796_536_800, resets_at: 1_797_141_600 },
+  },
+  models: [{ key: 'peto', label: 'Peto' }, { key: 'terra', label: '5.6 Terra' }],
 }
-const STEPS = {
-  used: 3, limit: 200, resetsAt: '2026-11-06T17:00:00.000Z', tokens: 123_456,
-  costs: [{ model: 'Peto', steps: 1 }, { model: '5.6 Terra', steps: 2 }],
+const USAGE = {
+  plan: 'Free', unlimited: false, tokens: 123_456,
+  session: { usedPercent: 42.4, resetsAt: new Date(1_797_160_800_000).toISOString() },
+  week: { usedPercent: 18, resetsAt: new Date(1_797_141_600_000).toISOString(), startedAt: new Date(1_796_536_800_000).toISOString() },
 }
 
 type Reply = { status: number; body?: unknown }
@@ -123,7 +128,7 @@ it('signs in through the device code and scopes the token to the configured serv
   const done = await f.wait('succeeded')
   expect(done.status).toBe('credential-stored')
   expect(done.links).toEqual({
-    usageUrl: `${server.origin}/`, topUpUrl: `${server.origin}/`, manageUrl: `${server.origin}/?settings=agent`,
+    usageUrl: `${server.origin}/?settings=muc-dung`, topUpUrl: `${server.origin}/`, manageUrl: `${server.origin}/?settings=tai-khoan`,
   })
   expect(server.received[0]).toMatchObject({ method: 'POST', path: '/api/agent/device/start', body: { name: 'Workstation' } })
   expect(server.received.filter(row => row.path === '/api/agent/device/token').map(row => row.body))
@@ -135,7 +140,7 @@ it('signs in through the device code and scopes the token to the configured serv
     status: 'ready', value: { id: 'device-1', name: 'Ada Lovelace', contact: null, avatarUrl: null },
   })
   expect(server.received.find(row => row.path === '/api/agent/me')?.authorization).toBe(`Bearer ${TOKEN}`)
-  expect(await f.account.getBalance(client)).toEqual({ status: 'ready', value: [], bonusWallets: [], steps: STEPS })
+  expect(await f.account.getBalance(client)).toEqual({ status: 'ready', value: [], bonusWallets: [], usage: USAGE })
   // Peto Web sends no account notifications.
   expect(await f.account.getNotifications(client)).toEqual({ nextPollAfterSeconds: 86_400, notifications: [] })
   expect(await f.account.getNotificationContent('notice' as AccountNotificationId, client)).toBeNull()
@@ -363,30 +368,36 @@ it('keeps the name read at sign-in when the profile cannot be refreshed', async 
   expect(await f.account.getProfile(client)).toBeNull()
 })
 
-it('reads the profile and the steps of one refresh with a single request', async () => {
+it('reads the profile and the usage of one refresh with a single request', async () => {
   const server = await peto()
   const f = await signedIn(server)
   const before = server.received.filter(row => row.path === '/api/agent/me').length
   const [profile, balance] = await Promise.all([f.account.getProfile(client), f.account.getBalance(client)])
   expect(profile).toMatchObject({ status: 'ready', value: { name: 'Ada Lovelace' } })
-  expect(balance).toEqual({ status: 'ready', value: [], bonusWallets: [], steps: STEPS })
+  expect(balance).toEqual({ status: 'ready', value: [], bonusWallets: [], usage: USAGE })
   expect(server.received.filter(row => row.path === '/api/agent/me')).toHaveLength(before + 1)
   // A later refresh reads again.
   await f.account.getBalance(client)
   expect(server.received.filter(row => row.path === '/api/agent/me')).toHaveLength(before + 2)
 })
 
-it('reports steps without a reset time from older servers and fails the balance on unusable answers', async () => {
+it('reads unstarted windows, blocks and owners, and fails the balance on unusable answers', async () => {
   const server = await peto()
   const f = await signedIn(server)
-  const { steps_reset_at: _reset, ...older } = ME
-  server.me = { status: 200, body: { ...older, steps_used: 250 } }
-  const { resetsAt: _resetsAt, ...withoutReset } = STEPS
-  expect(await f.account.getBalance(client)).toEqual({
-    status: 'ready', value: [], bonusWallets: [], steps: { ...withoutReset, used: 200 },
-  })
-  server.me = { status: 200, body: { ...ME, steps_reset_at: 'tomorrow' } }
-  expect(await f.account.getBalance(client)).toEqual({ status: 'ready', value: [], bonusWallets: [], steps: withoutReset })
+  // A window not started yet has no reset; a block carries its scope and reset.
+  server.me = { status: 200, body: { ...ME, usage: {
+    ...ME.usage, session: { hours: 5, used_percent: 0, resets_at: null },
+    week: { ...ME.usage.week, used_percent: 100 }, blocked: { scope: 'week', resets_at: 1_797_141_600, message: 'Hết mức tuần.' },
+  } } }
+  expect(await f.account.getBalance(client)).toEqual({ status: 'ready', value: [], bonusWallets: [], usage: {
+    ...USAGE, session: { usedPercent: 0 }, week: { ...USAGE.week, usedPercent: 100 },
+    blocked: { scope: 'week', resetsAt: USAGE.week.resetsAt },
+  } })
+  server.me = { status: 200, body: { ...ME, usage: { ...ME.usage, plan: 'Owner', unlimited: true } } }
+  expect(await f.account.getBalance(client)).toMatchObject({ status: 'ready', usage: { plan: 'Owner', unlimited: true } })
+  // Servers before 2026-12-11 answer daily steps, which no longer parse.
+  server.me = { status: 200, body: { account: 'Ada Lovelace', steps_used: 3, steps_limit: 200, tokens_used: 1, models: [] } }
+  expect(await f.account.getBalance(client)).toEqual({ status: 'failed' })
   server.me = { status: 200, body: { account: 'Ada Lovelace' } }
   expect(await f.account.getBalance(client)).toEqual({ status: 'failed' })
   server.me = { status: 500 }
