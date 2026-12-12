@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Proteção de arquivos secretos",
+    "description": "Pergunta antes de a IA abrir arquivos que podem conter senhas ou chaves."
+  }
+}

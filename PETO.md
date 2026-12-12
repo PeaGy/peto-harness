@@ -256,6 +256,17 @@ feed from Peto Web instead of signing builds.
     - Goldens follow by text replacement: the description in `snapshots/{web,session}/*/session*.v4.jsonl` and two
       `trajectory.expected.md`, the persona in ten `system-prompt.expected.md`. On a merge take upstream's files and
       replace both texts again.
+- Secret files (2026-12-12). Upstream's sandbox confines writes only, so the agent read `.env` without asking and its
+  content went to the model (reported by the CLI-plan session; upstream documents unrestricted reads as intended).
+  - New package `packages/guard/secret-file-guard`, mounted by one row in `packages/bundle/base/cordis.patch.yml`: it
+    turns a tool call that names a `.env`, key or credential file into an approval request on `tools/pre-execute`. No
+    upstream source changed. It sits in the base bundle so the planned `peto` CLI gets it too.
+  - The owner's Full access preset still runs without prompts; `headless`, with nobody to answer, refuses the call.
+  - Other touched files: `packages/bundle/base/package.json`, `tsconfig.base.json`, `tsconfig.host.json`,
+    `pnpm-lock.yaml`, the guard group READMEs and the `dsh-doc` package table.
+  - Checked in `dsh web` against a fake Peto server: refusing a `pwsh`, `read` and `grep` call on a fake `.env` kept the
+    key out of every model request, allowing one sent it, and an ordinary file did not ask. It is not a security
+    boundary: a script that opens the file itself passes. Limits are in the package README.
 - App name (stage 2, 2026-11-05). The app is "Peto Agent", as on the Welcome screen; "Built on DeepSeek Harness" is the
   About credit. Engine-level names stay upstream's: the `dsh` command and its help, the SDKs, package descriptions shown
   on the Plugins page, "DSH plugin" in Creator mode, docs and notes. The data locations do not stay upstream's (see

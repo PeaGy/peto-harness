@@ -3,20 +3,20 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/guard/README.md
 /:
-  en: 686a2d1a60d83d95
-  zh: a83604e78920e5f8
+  en: fec579c230e1f0f1
+  zh: 616af8e2a4d7ab11
 /guard-loop-hygiene-guard-family:
   en: 7ec1ea7779315a9c
   zh: 0786cd17a5bc5980
 /guard-loop-hygiene-guard-family/summary:
-  en: 8569a7ad49a968c9
-  zh: 911e6327d70294a8
+  en: 72ac54ccadc8caef
+  zh: e8080f460bf24d7d
 /guard-loop-hygiene-guard-family/table-of-contents:
   en: 1eb35b015a6c423f
   zh: a8a3dceee2c9e943
 /guard-loop-hygiene-guard-family/packages:
-  en: 94709a168b24fa55
-  zh: 3eb300975fdc440c
+  en: 310ea53e71aa3e6e
+  zh: c3d21f8e10113297
 /guard-loop-hygiene-guard-family/related-documentation:
   en: 9289eddb3e91bbb3
   zh: 5b2ae5b3986fab82

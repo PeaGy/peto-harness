@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Schutz geheimer Dateien",
+    "description": "Fragt nach, bevor die KI Dateien öffnet, die Passwörter oder Schlüssel enthalten können."
+  }
+}

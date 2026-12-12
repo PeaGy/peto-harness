@@ -1,0 +1,49 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/guard/secret-file-guard/README.md
+/:
+  en: 5bb8880b2caaa3fe
+  zh: 4f0344fd972e2f04
+/deepseek-ai-dsh-secret-file-guard:
+  en: 80d27a8f220cf643
+  zh: a8e28c2c3541c11a
+/deepseek-ai-dsh-secret-file-guard/summary:
+  en: 401c799556b23817
+  zh: 0fb90966b6a3cbf1
+/deepseek-ai-dsh-secret-file-guard/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: f14f34fce35a8d90
+/deepseek-ai-dsh-secret-file-guard/use-this-package:
+  en: 43f15ab12e4454f8
+  zh: 6a621cf746fc70f8
+/deepseek-ai-dsh-secret-file-guard/understand-the-implementation:
+  en: 9e1dd34196303332
+  zh: 829b0e5d731566b4
+/deepseek-ai-dsh-secret-file-guard/further-exploration:
+  en: e66b929bce3d3c08
+  zh: dbbe84f1c99d43a4
+/deepseek-ai-dsh-secret-file-guard/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-secret-file-guard/model-experience/refused-call:
+  en: 865d31482324fb25
+  zh: 235aefcf3593b061
+/deepseek-ai-dsh-secret-file-guard/model-experience/refused-call/what-the-model-sees:
+  en: 4288695ccb974aae
+  zh: 5dd4075a25e9ddfa
+/deepseek-ai-dsh-secret-file-guard/model-experience/refused-call/what-the-model-sees/refused-call-result:
+  en: c434410fa8703d82
+  zh: 9984f1778e827b03
+/deepseek-ai-dsh-secret-file-guard/model-experience/refused-call/token-effect:
+  en: 2fab555c14732c3c
+  zh: 12a87589436cbc78
+/deepseek-ai-dsh-secret-file-guard/model-experience/refused-call/kv-cache-effect:
+  en: 45c20995b8ace59a
+  zh: 8852b839ad96fce2
+/deepseek-ai-dsh-secret-file-guard/known-limitations-and-deferred-work:
+  en: 710eb8b5b34a7941
+  zh: 0e58332a24b79e67
+/deepseek-ai-dsh-secret-file-guard/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 3bb0c20c93f16f98

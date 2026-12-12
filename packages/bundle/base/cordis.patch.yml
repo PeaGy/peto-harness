@@ -477,6 +477,11 @@
         thresholds: [3, 5, 8]
         argumentsPreviewChars: 500
 
+    # Peto: ask before a tool call touches .env, key, or credential files. The
+    # sandbox confines writes only (PETO.md "Secret files").
+    - id: secret-file-guard
+      name: '@deepseek-ai/dsh-secret-file-guard'
+
     # The shared base enables the stable model-facing web_search and web_fetch
     # tools. The Web app disables this host row and composes both tools per agent
     # preset; products with a stricter network policy override tool-web. Search

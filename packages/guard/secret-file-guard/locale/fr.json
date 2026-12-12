@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Protection des fichiers secrets",
+    "description": "Demande confirmation avant que l'IA ouvre des fichiers pouvant contenir des mots de passe ou des clés."
+  }
+}

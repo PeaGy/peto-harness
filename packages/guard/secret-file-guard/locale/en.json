@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Secret file guard",
+    "description": "Asks before the AI opens files that may contain passwords or keys."
+  }
+}
