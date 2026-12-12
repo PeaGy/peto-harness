@@ -1588,11 +1588,15 @@ export async function readPersistedEvents(scaffold: WebScaffold, id: SessionId):
 const ARIA_AGE =
   /(?:now|\d+min|\d+h|\d+d|\d+mo|\d+y|刚刚|\d+分钟|\d+小时|\d+天|\d+个月|\d+年)(?=")/g
 
+/** Peto's home greeting follows the clock; browser tests run without a signed-in account, so it carries no name. */
+export const HOME_GREETING = /^(?:Good (?:morning|afternoon|evening)|Still up\?)$/
+
 function normalizeAria(snapshot: string, workspaceCwd: string, age: boolean): string {
   // The session heading renders the workspace's basename, not the full
   // path, so both spellings must collapse to the token.
   const base = workspaceCwd.split('/').pop()!
   return (age ? snapshot.replace(ARIA_AGE, '{{age}}') : snapshot)
+    .replace(/(?<=^\s*- text: )(?:Good (?:morning|afternoon|evening)|Still up\?|早上好|下午好|晚上好|还没休息？)(?= )/gm, '{{greeting}}')
     .split(workspaceCwd).join('{{cwd}}')
     .split(base).join('{{workspace}}')
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '{{uuid}}')

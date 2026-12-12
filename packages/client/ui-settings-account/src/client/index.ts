@@ -24,6 +24,7 @@ import { createPlatformPages, type PlatformPages } from './platform-pages.ts'
 import { AccountSection, type AccountSnapshot, type AccountSectionInjected } from './AccountSection.tsx'
 import { accountClientMetadata } from './client-metadata.ts'
 import { en, ja, es, fr, de, ru, pt, zh, type AccountKey } from './locales.ts'
+import { PetoGreeting, type PetoGreetingInjected } from './PetoGreeting.tsx'
 import { AccountQuotaNotice, type AccountQuotaNoticeInjected } from './AccountQuotaNotice.tsx'
 import { DESKTOP_ONBOARDING_NAMESPACE, type OnboardingSettings } from '../onboarding-settings.ts'
 import { DesktopOnboardingController } from './onboarding-state.ts'
@@ -303,6 +304,11 @@ export function apply(ctx: Context): void {
       ...nativePlatform === undefined ? {} : { openPlatformPage: platformPageOpener(refreshAccount) },
     }),
   }, AccountQuotaNotice)))
+  // Peto: the home greets the account; without one the greeting has no name.
+  ctx.slots.inject('conversation.hero.headline', () => ctx.slots.register({
+    name: 'conversation.hero.headline', locale: 'settings.account',
+    inject: (): PetoGreetingInjected => ({ hooks: { account: operations.hooks.account } }),
+  }, PetoGreeting))
   if (nativePlatform !== undefined) {
     ctx.slots.inject('shell.overlay', () => ctx.slots.register({
       name: 'shell.overlay', id: 'account.platform-page', locale: 'settings.account',

@@ -1,0 +1,4 @@
+/* A long account name wraps inside the home instead of widening it. */
+.greeting {
+  overflow-wrap: anywhere;
+}

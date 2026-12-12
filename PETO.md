@@ -303,6 +303,20 @@ feed from Peto Web instead of signing builds.
     the rounded scale (clearing only the CSS box left a dashed white line at the right and bottom edges at 125% or
     137.5%), and a lost game fades its pieces out over 0.6 s instead of flashing the whole board like a row clear. The
     spec steps the bot with a seeded random and checks the clears at 137.5%.
+    Since 2026-12-12 a hidden board (no size, for example behind another Session) draws nothing: before, its negative
+    corner radius threw and the board stayed frozen after it showed again.
+  - Home headline and running text (2026-12-12, owner's pick). DeepSeek's slogan "Into the Unknown" / "探索未至之境" and
+    "Deep diving" / "深度求索中" (the company's Chinese name) are gone in all eight languages.
+    - The blank home greets by the computer's clock with the Peto account name: "Good evening, Peargy", "Still up,
+      Peargy?" from midnight to 5, no name when signed out or while the profile loads
+      (`packages/client/ui-settings-account/src/client/PetoGreeting.tsx`, copy in `locales/peto.ts`). It fills the new
+      single slot `conversation.hero.headline` (`ui-conversation` `contract/slots.ts`, `apply.ts`, `EmptyHero.tsx`);
+      without an occupant the home shows `hero.headline`, now "What are we working on today?".
+    - The running line reads "Thinking for 12s ···" (`ui-chat` `locale.ts`; keys unchanged) in the neutral secondary
+      label color instead of DeepSeek's blue (`ChatView.module.css`).
+    - Web e2e tests wait for `HOME_GREETING` from `apps/web/tests/scaffold.ts`, and its ARIA normaliser writes
+      `{{greeting}}`, because the text follows the clock. `hmr-live.e2e.ts` edits `hero.preview` instead. On a merge
+      take upstream's goldens and replace the two texts again.
   - First-run onboarding art (2026-11-27, owner approved): the eight `packages/client/ui-settings-account/src/client/
     assets/onboarding-{welcome,recharge}[-zh][-dark].webp` showed DeepSeek's whale, "deepseek HARNESS", a DeepSeek
     model and a DeepSeek wallet with Top up. They are redrawn as Peto scenes (Peto mark and "Peto Agent", model "Peto

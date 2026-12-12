@@ -6,6 +6,12 @@
 
 /** English Peto account copy. */
 export const petoEn = {
+  petoGreetingMorning: 'Good morning',
+  petoGreetingAfternoon: 'Good afternoon',
+  petoGreetingEvening: 'Good evening',
+  petoGreetingNamed: '{greeting}, {name}',
+  petoGreetingNight: 'Still up?',
+  petoGreetingNightNamed: 'Still up, {name}?',
   petoAccount: 'Peto account · signed in on this computer',
   petoWeb: 'Peto Web',
   petoSignedOutDescription: 'Sign in with your Peto Web account to use Peto Agent without an API key.',
@@ -37,6 +43,12 @@ export const petoEn = {
 
 /** Simplified Chinese Peto account copy. */
 export const petoZh = {
+  petoGreetingMorning: '早上好',
+  petoGreetingAfternoon: '下午好',
+  petoGreetingEvening: '晚上好',
+  petoGreetingNamed: '{name}，{greeting}',
+  petoGreetingNight: '还没休息？',
+  petoGreetingNightNamed: '{name}，还没休息？',
   petoAccount: 'Peto 账号 · 已在此电脑登录',
   petoWeb: 'Peto Web',
   petoSignedOutDescription: '使用 Peto Web 账号登录，无需 API Key 即可使用 Peto Agent。',
@@ -68,6 +80,12 @@ export const petoZh = {
 
 /** Japanese Peto account copy. */
 export const petoJa = {
+  petoGreetingMorning: 'おはようございます',
+  petoGreetingAfternoon: 'こんにちは',
+  petoGreetingEvening: 'こんばんは',
+  petoGreetingNamed: '{name}さん、{greeting}',
+  petoGreetingNight: 'まだ起きていますか？',
+  petoGreetingNightNamed: '{name}さん、まだ起きていますか？',
   petoAccount: 'Peto アカウント · このコンピューターでサインイン中',
   petoWeb: 'Peto Web',
   petoSignedOutDescription: 'Peto Web のアカウントでサインインすると、API キーなしで Peto Agent を使えます。',
@@ -99,6 +117,12 @@ export const petoJa = {
 
 /** Spanish Peto account copy. */
 export const petoEs = {
+  petoGreetingMorning: 'Buenos días',
+  petoGreetingAfternoon: 'Buenas tardes',
+  petoGreetingEvening: 'Buenas noches',
+  petoGreetingNamed: '{greeting}, {name}',
+  petoGreetingNight: '¿Sin dormir todavía?',
+  petoGreetingNightNamed: '¿Sin dormir todavía, {name}?',
   petoAccount: 'Cuenta de Peto · sesión iniciada en este equipo',
   petoWeb: 'Peto Web',
   petoSignedOutDescription: 'Inicia sesión con tu cuenta de Peto Web para usar Peto Agent sin clave de API.',
@@ -130,6 +154,12 @@ export const petoEs = {
 
 /** French Peto account copy. */
 export const petoFr = {
+  petoGreetingMorning: 'Bonjour',
+  petoGreetingAfternoon: 'Bonjour',
+  petoGreetingEvening: 'Bonsoir',
+  petoGreetingNamed: '{greeting}, {name}',
+  petoGreetingNight: 'Encore debout ?',
+  petoGreetingNightNamed: 'Encore debout, {name} ?',
   petoAccount: 'Compte Peto · connecté sur cet ordinateur',
   petoWeb: 'Peto Web',
   petoSignedOutDescription: 'Connectez-vous avec votre compte Peto Web pour utiliser Peto Agent sans clé d’API.',
@@ -161,6 +191,12 @@ export const petoFr = {
 
 /** German Peto account copy. */
 export const petoDe = {
+  petoGreetingMorning: 'Guten Morgen',
+  petoGreetingAfternoon: 'Guten Tag',
+  petoGreetingEvening: 'Guten Abend',
+  petoGreetingNamed: '{greeting}, {name}',
+  petoGreetingNight: 'Noch wach?',
+  petoGreetingNightNamed: 'Noch wach, {name}?',
   petoAccount: 'Peto-Konto · auf diesem Computer angemeldet',
   petoWeb: 'Peto Web',
   petoSignedOutDescription: 'Melden Sie sich mit Ihrem Peto-Web-Konto an, um Peto Agent ohne API-Schlüssel zu nutzen.',
@@ -192,6 +228,12 @@ export const petoDe = {
 
 /** Russian Peto account copy. */
 export const petoRu = {
+  petoGreetingMorning: 'Доброе утро',
+  petoGreetingAfternoon: 'Добрый день',
+  petoGreetingEvening: 'Добрый вечер',
+  petoGreetingNamed: '{greeting}, {name}',
+  petoGreetingNight: 'Ещё не спите?',
+  petoGreetingNightNamed: '{name}, ещё не спите?',
   petoAccount: 'Аккаунт Peto · вход выполнен на этом компьютере',
   petoWeb: 'Peto Web',
   petoSignedOutDescription: 'Войдите с аккаунтом Peto Web, чтобы пользоваться Peto Agent без API-ключа.',
@@ -223,6 +265,12 @@ export const petoRu = {
 
 /** Portuguese Peto account copy. */
 export const petoPt = {
+  petoGreetingMorning: 'Bom dia',
+  petoGreetingAfternoon: 'Boa tarde',
+  petoGreetingEvening: 'Boa noite',
+  petoGreetingNamed: '{greeting}, {name}',
+  petoGreetingNight: 'Ainda sem dormir?',
+  petoGreetingNightNamed: 'Ainda sem dormir, {name}?',
   petoAccount: 'Conta Peto · conectada neste computador',
   petoWeb: 'Peto Web',
   petoSignedOutDescription: 'Entre com sua conta do Peto Web para usar o Peto Agent sem chave de API.',
