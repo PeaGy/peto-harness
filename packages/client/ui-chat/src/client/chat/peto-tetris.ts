@@ -209,7 +209,10 @@ export function mountPetoTetris(canvas: HTMLCanvasElement, motion: PetoTetrisMot
   function resize(): void {
     const box = canvas.getBoundingClientRect()
     const ratio = window.devicePixelRatio || 1
-    size = Math.max(1, Math.min(box.width, box.height))
+    size = Math.min(box.width, box.height)
+    // A hidden board has no size. Drawing it would ask for a negative corner radius, which throws and ends the loop;
+    // the size watch draws again once the board shows.
+    if (size <= 0) return
     // The canvas rounds to device pixels (20 CSS px at 137.5% is 28, not 27.5). Drawing scales to the rounded size and
     // each frame clears the whole canvas in device pixels: clearing only the CSS box left half a pixel at the right and
     // bottom edges, where the faint empty cells piled up frame after frame into a dashed white line.
@@ -219,6 +222,7 @@ export function mountPetoTetris(canvas: HTMLCanvasElement, motion: PetoTetrisMot
   }
 
   function draw(): void {
+    if (size <= 0) return
     const text = getComputedStyle(canvas).color
     const light = (luminance(text) ?? 0) < 0.5
     const colors = light ? LIGHT : DARK

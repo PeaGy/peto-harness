@@ -134,6 +134,33 @@ describe('PetoTetrisAutoplay', () => {
 })
 
 describe('mountPetoTetris at a fractional scale', () => {
+  it('keeps playing after the board was hidden', () => {
+    const pending: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => pending.push(callback))
+    vi.stubGlobal('cancelAnimationFrame', vi.fn())
+    const sizeWatch: { changed?: () => void } = {}
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(changed: () => void) { sizeWatch.changed = changed }
+      observe(): void {}
+      disconnect(): void {}
+    })
+    const { context, cells } = fakeContext()
+    const canvas = canvasWith(context)
+    const stop = mountPetoTetris(canvas, 'animate')
+    const box = vi.spyOn(canvas, 'getBoundingClientRect')
+    box.mockReturnValue({ width: 0, height: 0 } as DOMRect)
+    sizeWatch.changed?.()
+    pending.shift()?.(16)
+    expect(cells).toEqual([])
+    expect(pending).toHaveLength(1)
+    box.mockReturnValue({ width: 20, height: 20 } as DOMRect)
+    sizeWatch.changed?.()
+    expect(cells).toHaveLength(36)
+    pending.shift()?.(32)
+    expect(cells).toHaveLength(72)
+    stop()
+  })
+
   it('clears the whole rounded canvas in device pixels before drawing at the rounded scale', () => {
     Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 1.375 })
     const calls: string[] = []
