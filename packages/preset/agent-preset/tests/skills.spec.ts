@@ -61,6 +61,16 @@ describe('the shipped dsh-doc skill', () => {
     expect((await ctx.skills.get('dsh-doc'))?.content).toBe(body('dsh-doc').trim())
   })
 
+  it('keeps the whole description inside the skill catalog limit', async (test) => {
+    const ctx = await loadRoot(skills, test)
+    const description = (await ctx.skills.list())[0]!.description
+    // The skill tool's default `catalogDescriptionMaxLength`; a longer text loses its closing sentences.
+    expect(description.length).toBeLessThanOrEqual(500)
+    // Peto: product questions belong to the persona's Peto Web docs, not to harness docs.
+    expect(description).toContain('Not for the peto CLI, Peto accounts, usage, or downloads.')
+    expect(description).toMatch(/Loading it grants no permission to change files or the profile\.$/u)
+  })
+
   it('leaves repository skills without a second dsh-doc and wraps the packaged tool-design reference', async (test) => {
     const ctx = await loadRoot(repositorySkills, test)
     const repository = (await ctx.skills.list()).map(entry => entry.name)

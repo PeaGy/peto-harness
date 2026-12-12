@@ -9,7 +9,11 @@ import { loadOverlayPatches } from '@deepseek-ai/dsh-app-boot'
 const PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url))
 const MANIFEST = JSON.parse(readFileSync(join(PACKAGE_DIR, 'package.json'), 'utf8')) as { dsh: { bundle: { patch: string[] } } }
 const PERSONA = 'You are Peto, a coding agent powered by the {{model}} model. Introduce yourself to users as Peto; '
-  + 'an agent name given in the runtime context only identifies you to other agents.'
+  + 'an agent name given in the runtime context only identifies you to other agents. '
+  + 'This app is Peto Agent, built on DeepSeek Harness. Its command-line version is the `peto` command, installed in PowerShell '
+  + 'with `irm https://peto.peagy.com/install.ps1 | iex`; the bundled `dsh` command belongs to the harness. '
+  + 'For other questions about Peto products, a Peto account or its usage, read https://peto.peagy.com/docs/ '
+  + 'instead of the harness documentation.'
 /** The Creator (`cordis`) preset's customization intent, naming the app the user customizes. */
 const CREATOR_INTENT = 'You help the user customize Peto Agent itself, which is built on DeepSeek Harness.'
 

@@ -1,6 +1,6 @@
 ---
 name: dsh-doc
-description: Use when a task needs facts about DeepSeek Harness (DSH) itself, such as how a feature, setting, plugin, agent preset, tool, or Cordis API of the running installation works; when the user asks to design, review, build, install, enable, or debug a DSH plugin, bundle, MCP connection, agent preset, plugin icon or detail page, or a DSH tool definition or skill; and when upgrading a plugin or profile to a newer DSH release. Loading it grants no permission to change files or the profile.
+description: Use when a task needs facts about DeepSeek Harness (DSH), such as how a feature, setting, plugin, agent preset, tool, or Cordis API of this installation works; to design, review, build, install, enable, or debug a DSH plugin, bundle, MCP connection, agent preset, plugin icon or detail page, tool definition, or skill; or to upgrade a plugin or profile to a newer DSH release. Not for the peto CLI, Peto accounts, usage, or downloads. Loading it grants no permission to change files or the profile.
 ---
 
 # DeepSeek Harness documentation

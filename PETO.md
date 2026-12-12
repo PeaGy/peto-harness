@@ -241,6 +241,21 @@ feed from Peto Web instead of signing builds.
     session exactly).
   - Not changed: the headless, SDK and ACP bundles keep upstream's persona and opener (they serve the `dsh` CLI and
     SDK, not the app).
+  - Product questions (2026-12-12). Asked "bạn có bản CLI không?", Peto loaded `dsh-doc` first, spent 26 steps in the
+    harness docs and sources, and offered `dsh` and DeepSeek's npm package without naming the `peto` CLI: nothing in the
+    app told it about Peto's products. Two changes:
+    - The persona (web-app `system-prompt` row and the standard, ptc and cordis presets) adds that the app is Peto
+      Agent built on DeepSeek Harness, names the `peto` command with its install line, says `dsh` belongs to the
+      harness, and sends other product, account and usage questions to https://peto.peagy.com/docs/ (its pages are
+      readable without JavaScript).
+    - `packages/preset/agent-preset/skills/dsh-doc/SKILL.md`: the description ends "Not for the peto CLI, Peto
+      accounts, usage, or downloads." Every upstream trigger stays; three phrases are shorter because the skill
+      catalog cuts descriptions at 500 characters (`tool-skill`, `catalogDescriptionMaxLength`) and upstream's
+      already has 486. A longer text loses its last sentence, the one that withholds permission to change files;
+      `tests/skills.spec.ts` checks the length and both sentences. The skill's body is unchanged.
+    - Goldens follow by text replacement: the description in `snapshots/{web,session}/*/session*.v4.jsonl` and two
+      `trajectory.expected.md`, the persona in ten `system-prompt.expected.md`. On a merge take upstream's files and
+      replace both texts again.
 - App name (stage 2, 2026-11-05). The app is "Peto Agent", as on the Welcome screen; "Built on DeepSeek Harness" is the
   About credit. Engine-level names stay upstream's: the `dsh` command and its help, the SDKs, package descriptions shown
   on the Plugins page, "DSH plugin" in Creator mode, docs and notes. The data locations do not stay upstream's (see
