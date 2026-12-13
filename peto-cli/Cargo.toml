@@ -1,0 +1,41 @@
+# The `peto` terminal app: a Rust client of the Peto Agent engine. Outside the pnpm workspace on purpose.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+anyhow = "1"
+crossterm = "0.28"
+itertools = "0.14"
+pretty_assertions = "1"
+rand = "0.9"
+ratatui = "0.29"
+ratatui-core = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+textwrap = "0.16"
+tracing = "0.1"
+tui-scrollbar = "0.2"
+unicode-segmentation = "1.12"
+unicode-width = "0.2"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
+
+# Full debug information would take several gigabytes.
+[profile.dev]
+debug = "line-tables-only"
+
+# Optimized dependencies keep debug builds usable for the terminal tests.
+[profile.dev.package."*"]
+opt-level = 1

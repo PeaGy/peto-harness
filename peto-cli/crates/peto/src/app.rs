@@ -1,0 +1,1830 @@
+//! Application state and what every input, engine frame and reply does to it. Drawing lives in `ui`.
+use std::{
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
+
+use anyhow::{Context, Result};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::{
+    layout::{Position, Rect},
+    text::Line,
+};
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
+
+use crate::{
+    api, blank, clipboard,
+    commands::{self, Named, named},
+    composer::{Composer, Draft, Trigger},
+    engine::{self, Attachment, Engine},
+    git,
+    input::Input,
+    lang::{self, tr},
+    picker::{Choice, Kind, Pick, Picker, fold},
+    remote::{CallError, Item, Remote, Stream},
+    request::{Decision, Request},
+    session::{Content, Outcome, Session},
+    ui::{layout::clip, theme::Theme},
+};
+
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// A second press within this time confirms leaving or stopping.
+const CONFIRM: Duration = Duration::from_secs(2);
+/// Turns longer than this ring the bell when they end in an unfocused window.
+const LONG_TURN: Duration = Duration::from_secs(10);
+
+/// Time a new request ignores keys, against answering it by accident.
+const REQUEST_GUARD: Duration = Duration::from_millis(350);
+const RECONNECT_ATTEMPTS: usize = 6;
+const RECONNECT_DELAY: Duration = Duration::from_millis(700);
+
+pub enum Msg {
+    Input(Input),
+    Connected(Box<Connection>),
+    ConnectionFailed(String),
+    /// The forwarded-event stream ended: the engine or the connection is gone.
+    Disconnected,
+    Forwarded(Value),
+    Control(Value),
+    Follow(u64, Item),
+    FollowEnded(u64),
+    Account(Box<api::AccountGetStateResult>),
+    AccountName(String),
+    Usage(Usage),
+    Models(Box<api::SessionModelCatalogResult>),
+    Commands(Vec<commands::Command>),
+    Sessions(Vec<SessionRow>),
+    Files(String, Vec<(String, bool)>),
+    Changes(Result<Vec<git::Change>>),
+    /// A session was created or chosen; `true` asks to load its history.
+    Opened {
+        id: String,
+        cwd: String,
+    },
+    Sent(Result<(), String>),
+    CommandDone(Result<String, String>),
+    Error(String),
+    Note(String),
+}
+
+impl From<Input> for Msg {
+    fn from(input: Input) -> Msg {
+        Msg::Input(input)
+    }
+}
+
+pub struct Connection {
+    attachment: Attachment,
+    remote: Remote,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Usage {
+    pub plan: String,
+    pub unlimited: bool,
+    pub session: Window,
+    pub week: Window,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Window {
+    pub percent: f64,
+    pub resets: Option<chrono::DateTime<chrono::Local>>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SessionRow {
+    pub id: String,
+    pub title: String,
+    pub cwd: String,
+    pub updated: chrono::DateTime<chrono::Local>,
+    pub running: bool,
+}
+
+pub enum Overlay {
+    Picker(Picker),
+    Usage,
+    Help,
+    SignIn,
+    Changes(Changes),
+}
+
+/// The scrollable view of `/diff`.
+#[derive(Default)]
+pub struct Changes {
+    pub files: Vec<git::Change>,
+    pub top: usize,
+    /// Rows for one width, and the row where each file starts.
+    pub drawn: Option<(u16, Vec<Line<'static>>, Vec<usize>)>,
+    pub height: usize,
+}
+
+impl Changes {
+    fn key(&mut self, code: KeyCode) {
+        let Some((_, rows, starts)) = &self.drawn else { return };
+        let page = self.height.saturating_sub(2) as isize;
+        let by = |rows: isize| self.top.saturating_add_signed(rows);
+        let wanted = match code {
+            KeyCode::Up => by(-1),
+            KeyCode::Down => by(1),
+            KeyCode::PageUp => by(-page),
+            KeyCode::PageDown | KeyCode::Char(' ') => by(page),
+            KeyCode::Home => 0,
+            KeyCode::End => usize::MAX,
+            KeyCode::Right => starts.iter().find(|start| **start > self.top).copied().unwrap_or(self.top),
+            KeyCode::Left => starts.iter().rev().find(|start| **start < self.top).copied().unwrap_or(0),
+            _ => self.top,
+        };
+        self.top = wanted.min(rows.len().saturating_sub(self.height));
+    }
+}
+
+/// The list above the prompt for `/` and `@`.
+pub struct Menu {
+    pub trigger: Trigger,
+    pub items: Vec<MenuItem>,
+    /// `None` while the only close match is a command that needs its full name.
+    pub selected: Option<usize>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MenuItem {
+    pub label: String,
+    pub detail: String,
+    pub directory: bool,
+    /// The whole prompt this line stands for, when that is more than its label.
+    pub prompt: Option<String>,
+    /// Why this line cannot be chosen now.
+    pub blocked: Option<&'static str>,
+}
+
+/// What a click on a drawn area does.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Target {
+    Request(usize),
+    Picker(usize),
+    Menu(usize),
+    /// Outside an open panel.
+    CloseOverlay,
+    ToEnd,
+}
+
+/// A mouse selection in the conversation, in document rows and screen columns.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Selection {
+    pub from: (usize, u16),
+    pub to: (usize, u16),
+}
+
+/// Filled while drawing, read by the mouse.
+#[derive(Default)]
+pub struct Screen {
+    pub hits: Vec<(Rect, Target)>,
+    pub conversation: Rect,
+    /// First visible document row and the number of rows.
+    pub top: usize,
+    pub rows: usize,
+    /// Plain text of every conversation row, for copying.
+    pub text: Vec<String>,
+}
+
+pub struct App {
+    pub theme: &'static Theme,
+    pub cwd: String,
+    pub session: Session,
+    pub composer: Composer,
+    pub request: Option<Request>,
+    /// Forwarded requests of this session behind the open one.
+    waiting: Vec<Request>,
+    pub overlay: Option<Overlay>,
+    pub menu: Option<Menu>,
+    pub notice: Option<(String, Instant)>,
+    pub connecting: Option<Instant>,
+    pub turn_started: Option<Instant>,
+    pub account: Option<api::AccountGetStateResult>,
+    pub account_name: String,
+    pub usage: Option<Usage>,
+    pub expanded: bool,
+    /// Rows scrolled up from the end.
+    pub scroll: usize,
+    pub selection: Option<Selection>,
+    pub screen: Screen,
+    pub quit: bool,
+    pub bell: bool,
+    pub frame: u64,
+    focused: bool,
+    engine: Option<Engine>,
+    remote: Option<Remote>,
+    attachment: Option<Attachment>,
+    follow: Option<tokio::task::JoinHandle<()>>,
+    generation: u64,
+    models: Vec<(String, String, api::SessionModelCatalogResultGroupsItemModelsItem)>,
+    commands: Vec<commands::Command>,
+    uses: commands::Uses,
+    sessions: Vec<SessionRow>,
+    /// What `/resume` was asked to find.
+    session_query: String,
+    /// Prompts written before the session was ready.
+    outbox: Vec<Draft>,
+    resume: Option<String>,
+    pick_session: bool,
+    /// When the open request appeared.
+    asked: Option<Instant>,
+    confirm_quit: Option<Instant>,
+    confirm_stop: Option<Instant>,
+    blank: blank::Blank,
+    messages: UnboundedSender<Msg>,
+}
+
+/// What to open first.
+#[derive(Default)]
+pub struct Start {
+    pub resume: Option<String>,
+    pub pick_session: bool,
+}
+
+impl App {
+    pub fn new(
+        cwd: String,
+        start: Start,
+        theme: &'static Theme,
+        engine: Option<Engine>,
+        messages: UnboundedSender<Msg>,
+    ) -> App {
+        App {
+            theme,
+            session: Session::new(String::new(), cwd.clone()),
+            cwd,
+            composer: Composer::new(theme.info),
+            request: None,
+            waiting: vec![],
+            overlay: None,
+            menu: None,
+            notice: None,
+            connecting: None,
+            turn_started: None,
+            account: None,
+            account_name: String::new(),
+            usage: None,
+            expanded: false,
+            scroll: 0,
+            selection: None,
+            screen: Screen::default(),
+            quit: false,
+            bell: false,
+            frame: 0,
+            focused: true,
+            engine,
+            remote: None,
+            attachment: None,
+            follow: None,
+            generation: 0,
+            models: vec![],
+            commands: vec![],
+            uses: commands::Uses::load(),
+            sessions: vec![],
+            session_query: String::new(),
+            outbox: vec![],
+            resume: start.resume,
+            pick_session: start.pick_session,
+            asked: None,
+            confirm_quit: None,
+            confirm_stop: None,
+            blank: blank::Blank::default(),
+            messages,
+        }
+    }
+
+    /// Whether something on screen changes by itself.
+    pub fn animated(&self) -> bool {
+        self.connecting.is_some() || self.session.running || self.notice.is_some()
+    }
+
+    pub fn tick(&mut self) {
+        self.frame += 1;
+        if self.notice.as_ref().is_some_and(|(_, shown)| shown.elapsed() > Duration::from_secs(8)) {
+            self.notice = None;
+        }
+    }
+
+    pub fn note(&mut self, text: impl Into<String>) {
+        self.notice = Some((text.into(), Instant::now()));
+    }
+
+    // ---- connection
+
+    /// Attaches to the engine and connects, in the background.
+    pub fn connect(&mut self) {
+        self.connecting.get_or_insert_with(Instant::now);
+        let Some(engine) = self.engine.clone() else { return };
+        let messages = self.messages.clone();
+        // An engine that just died can still answer for a moment, so a reconnection tries again.
+        let attempts = if self.session.id.is_empty() { 1 } else { RECONNECT_ATTEMPTS };
+        tokio::spawn(async move {
+            let mut connected = attach(&engine).await;
+            for _ in 1..attempts {
+                if connected.is_ok() {
+                    break;
+                }
+                tokio::time::sleep(RECONNECT_DELAY).await;
+                connected = attach(&engine).await;
+            }
+            match connected {
+                Ok((connection, events)) => {
+                    let control = connection.remote.open("session/control", json!({}));
+                    let _ = messages.send(Msg::Connected(Box::new(connection)));
+                    tokio::spawn(forward(control, messages.clone(), Msg::Control, None));
+                    forward(events, messages, Msg::Forwarded, Some(Msg::Disconnected)).await;
+                }
+                Err(error) => drop(messages.send(Msg::ConnectionFailed(format!("{error:#}")))),
+            }
+        });
+    }
+
+    fn connected(&mut self, connection: Connection) {
+        self.notice = None;
+        if connection.attachment.environment_differs {
+            self.note(tr(
+                "Engine không chạy trong môi trường Python của cửa sổ này. Tắt bằng `engine stop` rồi mở lại để dùng nó.",
+                "The engine runs outside this window's Python environment. Run `engine stop` and reopen to use it.",
+            ));
+        }
+        self.remote = Some(connection.remote);
+        self.attachment = Some(connection.attachment);
+        self.ask("account/getState", json!({}), |state| Msg::Account(Box::new(state)));
+        if self.session.id.is_empty() {
+            self.load_catalog();
+        } else {
+            let (id, cwd) = (self.session.id.clone(), self.session.cwd.clone());
+            self.connecting = None;
+            self.open_session(id, cwd);
+        }
+    }
+
+    fn load_catalog(&mut self) {
+        self.ask("session/modelCatalog", json!({}), |catalog| Msg::Models(Box::new(catalog)));
+        self.refresh_usage();
+        if self.pick_session {
+            self.load_sessions();
+        }
+        match self.resume.take() {
+            Some(id) => {
+                self.connecting = None;
+                self.open_session(id, self.cwd.clone());
+            }
+            None => self.create_session(),
+        }
+    }
+
+    fn create_session(&mut self) {
+        let Some(remote) = self.remote.clone() else { return };
+        let (cwd, reusable) = (self.cwd.clone(), self.blank.claim(&self.cwd));
+        self.spawn(async move {
+            let mut request = json!({ "cwd": cwd });
+            if let Some(id) = reusable {
+                request["sessionId"] = id.into();
+            }
+            let made: api::SessionCreateResult = remote.call("session/create", json!({ "request": request })).await?;
+            Ok(Msg::Opened { id: made.session_id, cwd })
+        });
+    }
+
+    /// Shows a session and follows it from a complete snapshot.
+    fn open_session(&mut self, id: String, cwd: String) {
+        if id != self.session.id {
+            let previous = std::mem::replace(&mut self.session, Session::new(id.clone(), cwd));
+            // A session without its own choice runs the default, which is also the last choice made here.
+            self.session.provider = previous.provider;
+            self.session.model = previous.model;
+            self.session.effort = previous.effort;
+            self.composer.forget_history();
+            self.request = None;
+            self.waiting.clear();
+            self.turn_started = None;
+        }
+        if let Some(attachment) = &self.attachment {
+            attachment.show(&id);
+        }
+        self.scroll = 0;
+        self.selection = None;
+        self.follow();
+        let args = json!({ "agentId": id });
+        self.ask("commands/list", args, |list: api::CommandsListResult| Msg::Commands(commands::from_engine(&list.0)));
+    }
+
+    fn follow(&mut self) {
+        let Some(remote) = self.remote.clone() else { return };
+        if let Some(follow) = self.follow.take() {
+            follow.abort();
+        }
+        self.generation += 1;
+        let generation = self.generation;
+        let request = api::SessionFollowRequest {
+            activate: Some(true),
+            address: api::SessionFollowRequestAddress::Session { session_id: self.session.id.clone() },
+            assistant_stream: Some(true),
+            max_messages: Some(500.0),
+            turn_window: None,
+        };
+        let mut stream = remote.open("session/follow", json!({ "request": request }));
+        let messages = self.messages.clone();
+        self.follow = Some(tokio::spawn(async move {
+            while let Some(item) = stream.next().await {
+                if messages.send(Msg::Follow(generation, item)).is_err() {
+                    return;
+                }
+            }
+            let _ = messages.send(Msg::FollowEnded(generation));
+        }));
+    }
+
+    fn spawn(&self, work: impl Future<Output = Result<Msg>> + Send + 'static) {
+        let messages = self.messages.clone();
+        tokio::spawn(async move {
+            let _ = messages.send(work.await.unwrap_or_else(|error| Msg::Error(explain(&error))));
+        });
+    }
+
+    /// Calls the engine and turns the reply into a message.
+    fn ask<T: DeserializeOwned + Send>(
+        &self,
+        method: &'static str,
+        args: Value,
+        then: impl FnOnce(T) -> Msg + Send + 'static,
+    ) {
+        let Some(remote) = self.remote.clone() else { return };
+        self.spawn(async move { Ok(then(remote.call(method, args).await?)) });
+    }
+
+    /// Calls the engine for its effect; only a failure is reported.
+    fn tell(&self, method: &'static str, args: Value) {
+        let Some(remote) = self.remote.clone() else { return };
+        let messages = self.messages.clone();
+        tokio::spawn(async move {
+            if let Err(error) = remote.call::<Value>(method, args).await {
+                let _ = messages.send(Msg::Error(explain(&error)));
+            }
+        });
+    }
+
+    fn refresh_usage(&self) {
+        let client = client();
+        self.ask("account/getBalance", json!({ "client": client }), |balance: api::AccountGetBalanceResult| {
+            Msg::Usage(balance.into())
+        });
+    }
+
+    fn load_sessions(&self) {
+        self.ask("session/list", json!({ "_request": {} }), |list: Value| Msg::Sessions(SessionRow::from_list(&list)));
+    }
+
+    // ---- messages
+
+    pub fn handle(&mut self, message: Msg) {
+        match message {
+            Msg::Input(input) => self.input(input),
+            Msg::Connected(connection) => self.connected(*connection),
+            Msg::ConnectionFailed(error) => {
+                self.connecting = None;
+                self.session
+                    .notice(&format!("{} {error}", tr("Không mở được engine:", "The engine did not start:")), true);
+            }
+            Msg::Disconnected => {
+                self.remote = None;
+                self.attachment = None;
+                self.session.running = false;
+                self.turn_started = None;
+                self.request = None;
+                self.waiting.clear();
+                self.note(tr("Mất kết nối với engine, đang nối lại…", "Lost the engine, reconnecting…"));
+                self.connect();
+            }
+            Msg::Forwarded(event) => self.forwarded(&event),
+            Msg::Control(value) => self.control(value),
+            Msg::Follow(generation, item) if generation == self.generation => self.followed(item),
+            Msg::FollowEnded(generation) if generation == self.generation && self.remote.is_some() => self.follow(),
+            Msg::Follow(..) | Msg::FollowEnded(_) => {}
+            Msg::Account(state) => self.account_state(*state),
+            Msg::AccountName(name) => self.account_name = name,
+            Msg::Usage(usage) => self.usage = Some(usage),
+            Msg::Models(catalog) => {
+                if self.session.model.is_empty() {
+                    self.session.provider = catalog.default.provider;
+                    self.session.model = catalog.default.model;
+                    self.session.effort = catalog.default.reasoning_effort;
+                }
+                let models = catalog.groups.into_iter().flat_map(|group| {
+                    let (id, name) = (group.id, group.name);
+                    group.models.into_iter().map(move |model| (id.clone(), name.clone(), model))
+                });
+                self.models = models.collect();
+            }
+            Msg::Commands(commands) => {
+                self.commands = commands;
+                self.refresh_menu();
+            }
+            Msg::Sessions(rows) => {
+                self.sessions = rows;
+                self.open_session_picker();
+            }
+            Msg::Files(query, files) => self.files(&query, files),
+            Msg::Changes(Err(error)) => self.note(error.to_string()),
+            Msg::Changes(Ok(files)) if files.is_empty() => {
+                self.note(tr("Không có thay đổi nào chưa commit.", "Nothing has changed since the last commit."));
+            }
+            Msg::Changes(Ok(files)) => self.overlay = Some(Overlay::Changes(Changes { files, ..Changes::default() })),
+            Msg::Opened { id, cwd } => {
+                self.connecting = None;
+                self.blank.hold(&id);
+                self.open_session(id, cwd);
+            }
+            Msg::Note(text) => self.note(text),
+            Msg::Sent(Ok(())) => {}
+            Msg::Sent(Err(error)) => {
+                self.turn_started = None;
+                self.session.notice(&error, true);
+            }
+            Msg::CommandDone(Ok(text)) => {
+                if !text.is_empty() {
+                    self.session.notice(&text, false);
+                }
+            }
+            Msg::CommandDone(Err(error)) | Msg::Error(error) => self.session.notice(&error, true),
+        }
+    }
+
+    fn account_state(&mut self, state: api::AccountGetStateResult) {
+        let signed_in = state.status == api::AccountGetStateResultStatus::CredentialStored;
+        let was_signed_in = self.signed_in();
+        self.account = Some(state);
+        if signed_in && !was_signed_in {
+            if matches!(self.overlay, Some(Overlay::SignIn)) {
+                self.overlay = None;
+            }
+            self.ask("account/getProfile", json!({ "client": client() }), |profile: Value| {
+                Msg::AccountName(profile["value"]["name"].as_str().unwrap_or_default().into())
+            });
+            self.ask("session/modelCatalog", json!({}), |catalog| Msg::Models(Box::new(catalog)));
+            self.refresh_usage();
+        } else if !signed_in && self.overlay.is_none() {
+            self.overlay = Some(Overlay::SignIn);
+        }
+        // The browser step finishes outside this program, so an open attempt is asked about until it settles.
+        let attempt = self.account.as_ref().and_then(|state| state.attempt.as_ref());
+        if attempt.is_some_and(|attempt| attempting(attempt.phase)) {
+            let Some(remote) = self.remote.clone() else { return };
+            self.spawn(async move {
+                tokio::time::sleep(Duration::from_millis(800)).await;
+                Ok(Msg::Account(Box::new(remote.call("account/getState", json!({})).await?)))
+            });
+        }
+    }
+
+    pub fn signed_in(&self) -> bool {
+        self.account.as_ref().is_some_and(|state| state.status == api::AccountGetStateResultStatus::CredentialStored)
+    }
+
+    fn followed(&mut self, item: Item) {
+        let value = match item {
+            Item::Value(value) => value,
+            Item::Failed(error) => {
+                // Leave the session on screen; another window may be writing to it.
+                self.generation += 1;
+                self.session.notice(&error, true);
+                return;
+            }
+        };
+        let was_running = self.session.running;
+        let opened = value["type"] == "snapshot";
+        match self.session.follow(value) {
+            Ok(Outcome::Applied) => {}
+            Ok(Outcome::Reopen) => return self.follow(),
+            Err(error) => {
+                self.note(format!("{}: {error}", tr("Không đọc được một sự kiện", "Could not read an event")));
+                return;
+            }
+        }
+        if opened {
+            for entry in &self.session.entries {
+                if let Content::User { text, .. } = &entry.content {
+                    self.composer.remember(text);
+                }
+            }
+            std::mem::take(&mut self.outbox).into_iter().for_each(|draft| self.send(draft));
+        }
+        match (was_running, self.session.running) {
+            (false, true) => drop(self.turn_started.get_or_insert_with(Instant::now)),
+            (true, false) => {
+                let long = self.turn_started.take().is_some_and(|started| started.elapsed() > LONG_TURN);
+                self.bell |= long && !self.focused;
+                self.request = None;
+                self.waiting.clear();
+                self.refresh_usage();
+            }
+            _ => {}
+        }
+    }
+
+    fn control(&mut self, value: Value) {
+        // Only projections of the open session matter; its snapshot already carried the baseline.
+        if value["type"] == "projection" && value["sessionId"] == self.session.id.as_str() {
+            for change in value["changes"].as_array().into_iter().flatten() {
+                self.session.projection(change["key"].as_str().unwrap_or_default(), &change["val"]);
+            }
+        }
+    }
+
+    fn forwarded(&mut self, event: &Value) {
+        let name = event["event"].as_str().unwrap_or_default();
+        let event_id = event["eventId"].as_str().unwrap_or_default();
+        match event["type"].as_str() {
+            Some("waterfall") if event["agentId"] == self.session.id.as_str() => {
+                let Some(request) = Request::parse(name, event_id, &event["request"]) else { return };
+                self.bell = !self.focused;
+                self.scroll = 0;
+                match &self.request {
+                    None => {
+                        self.request = Some(request);
+                        self.asked = Some(Instant::now());
+                    }
+                    Some(_) => self.waiting.push(request),
+                }
+            }
+            // Another window answered, or the turn stopped.
+            Some("cancel") => {
+                self.waiting.retain(|request| request.event_id != event_id);
+                if self.request.as_ref().is_some_and(|request| request.event_id == event_id) {
+                    self.next_request();
+                }
+            }
+            Some("emit") if name.starts_with("credentials/") || name == "deepseek-account/session-expired" => {
+                self.ask("account/getState", json!({}), |state| Msg::Account(Box::new(state)));
+            }
+            _ => {}
+        }
+    }
+
+    fn next_request(&mut self) {
+        self.request = if self.waiting.is_empty() { None } else { Some(self.waiting.remove(0)) };
+        self.asked = Some(Instant::now());
+    }
+
+    // ---- input
+
+    fn input(&mut self, input: Input) {
+        match input {
+            Input::Key(key) => self.key(key),
+            Input::Paste(text) => self.paste(&text),
+            Input::Mouse(mouse) => self.mouse(mouse),
+            Input::Focus(focused) => self.focused = focused,
+            Input::Resize => self.selection = None,
+        }
+    }
+
+    fn paste(&mut self, text: &str) {
+        if let Some(request) = &mut self.request {
+            request.paste(text);
+            return;
+        }
+        if let Some(Overlay::Picker(picker)) = &mut self.overlay {
+            picker.query.push_str(text.lines().next().unwrap_or_default());
+            return;
+        }
+        if self.overlay.is_some() {
+            return;
+        }
+        match clipboard::picture_file(text) {
+            Some(Ok(picture)) => self.composer.attach(picture),
+            Some(Err(error)) => self.note(error.to_string()),
+            None => self.composer.paste(text),
+        }
+        self.refresh_menu();
+    }
+
+    fn key(&mut self, key: KeyEvent) {
+        let control = key.modifiers.contains(KeyModifiers::CONTROL);
+        let alt = key.modifiers.contains(KeyModifiers::ALT);
+        match key.code {
+            KeyCode::Char('c') if control => return self.interrupt(),
+            KeyCode::Char('o') if control => {
+                self.expanded ^= true;
+                return;
+            }
+            KeyCode::PageUp | KeyCode::PageDown if matches!(self.overlay, Some(Overlay::Changes(_))) => {}
+            KeyCode::PageUp => return self.scroll_by(self.screen.conversation.height as isize - 2),
+            KeyCode::PageDown => return self.scroll_by(2 - self.screen.conversation.height as isize),
+            KeyCode::Home if control => return self.scroll_by(isize::MAX / 2),
+            KeyCode::End if control => {
+                self.scroll = 0;
+                return;
+            }
+            _ => {}
+        }
+        self.confirm_quit = None;
+        if let Some(request) = &mut self.request {
+            // A key meant for the prompt must not answer a request that has just appeared.
+            if self.asked.is_some_and(|asked| asked.elapsed() < REQUEST_GUARD) {
+                return;
+            }
+            let decision = request.key(key);
+            return self.decide(decision);
+        }
+        if self.overlay.is_some() {
+            return self.overlay_key(key);
+        }
+        if self.menu_key(key) {
+            return;
+        }
+        match key.code {
+            KeyCode::Esc => self.stop(),
+            KeyCode::Enter if key.modifiers.is_empty() => self.submit(),
+            // Shift, Alt or Ctrl with Enter writes a line break; terminals differ in which of them they report.
+            KeyCode::Enter => self.composer.area.insert_str("\n"),
+            KeyCode::Char('j') if control => self.composer.area.insert_str("\n"),
+            KeyCode::Char('v') if control || alt => match clipboard::picture() {
+                Some(picture) => self.composer.attach(picture),
+                None => match clipboard::text() {
+                    Some(text) => self.composer.paste(&text.replace("\r\n", "\n")),
+                    None => self.note(tr("Clipboard không có chữ hay ảnh.", "The clipboard has no text or image.")),
+                },
+            },
+            KeyCode::Up if self.take_back_queued() || self.composer.step(true) => {}
+            KeyCode::Down if self.composer.step(false) => {}
+            _ => self.composer.key(key),
+        }
+        self.refresh_menu();
+    }
+
+    /// Ctrl+C: clears the prompt, then stops the turn, then leaves on a second press.
+    fn interrupt(&mut self) {
+        if self.selection.is_some() {
+            return self.copy_selection();
+        }
+        if self.overlay.take().is_some() {
+            return;
+        }
+        if !self.composer.is_empty() && self.request.is_none() {
+            self.composer.clear();
+            self.menu = None;
+            return;
+        }
+        if self.confirm_quit.is_some_and(|pressed| pressed.elapsed() < CONFIRM) {
+            self.quit = true;
+            return;
+        }
+        if self.session.running {
+            self.cancel();
+        }
+        self.confirm_quit = Some(Instant::now());
+        self.note(tr("Bấm Ctrl+C lần nữa để thoát.", "Press Ctrl+C again to leave."));
+    }
+
+    /// Esc twice stops the running turn.
+    fn stop(&mut self) {
+        if self.selection.take().is_some() || !self.session.running {
+            return;
+        }
+        if self.confirm_stop.take().is_some_and(|pressed| pressed.elapsed() < CONFIRM) {
+            self.cancel();
+        } else {
+            self.confirm_stop = Some(Instant::now());
+            self.note(tr("Bấm Esc lần nữa để dừng.", "Press Esc again to stop."));
+        }
+    }
+
+    fn cancel(&mut self) {
+        self.notice = None;
+        self.tell("session/cancel", json!({ "request": { "sessionId": self.session.id } }));
+    }
+
+    fn scroll_by(&mut self, rows: isize) {
+        let furthest = self.screen.rows.saturating_sub(self.screen.conversation.height as usize);
+        self.scroll = self.scroll.saturating_add_signed(rows).min(furthest);
+    }
+
+    fn mouse(&mut self, mouse: MouseEvent) {
+        let at = Position::new(mouse.column, mouse.row);
+        match mouse.kind {
+            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
+                let up = mouse.kind == MouseEventKind::ScrollUp;
+                if let Some(Overlay::Picker(picker)) = &mut self.overlay {
+                    picker.key(KeyEvent::from(if up { KeyCode::Up } else { KeyCode::Down }));
+                } else if let Some(Overlay::Changes(changes)) = &mut self.overlay {
+                    (0..3).for_each(|_| changes.key(if up { KeyCode::Up } else { KeyCode::Down }));
+                } else {
+                    self.scroll_by(if up { 3 } else { -3 });
+                }
+            }
+            MouseEventKind::Down(MouseButton::Left) => {
+                self.selection = None;
+                let target =
+                    self.screen.hits.iter().rev().find(|(area, _)| area.contains(at)).map(|(_, target)| *target);
+                if let Some(target) = target {
+                    self.click(target);
+                } else if self.screen.conversation.contains(at) {
+                    let point = self.document_point(at);
+                    self.selection = Some(Selection { from: point, to: point });
+                }
+            }
+            MouseEventKind::Drag(MouseButton::Left) => {
+                let area = self.screen.conversation;
+                if self.selection.is_some() && area.height > 0 {
+                    // Dragging past an edge scrolls toward it.
+                    if at.y < area.y {
+                        self.scroll_by(1);
+                    } else if at.y >= area.bottom() {
+                        self.scroll_by(-1);
+                    }
+                    let inside = Position::new(at.x, at.y.clamp(area.y, area.bottom() - 1));
+                    let point = self.document_point(inside);
+                    if let Some(selection) = &mut self.selection {
+                        selection.to = point;
+                    }
+                }
+            }
+            MouseEventKind::Up(MouseButton::Left) => {
+                if self.selection.is_some_and(|selection| selection.from == selection.to) {
+                    self.selection = None;
+                } else if self.selection.is_some() {
+                    self.copy_selection();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn document_point(&self, at: Position) -> (usize, u16) {
+        let row = self.screen.top + at.y.saturating_sub(self.screen.conversation.y) as usize;
+        (row.min(self.screen.rows.saturating_sub(1)), at.x)
+    }
+
+    fn copy_selection(&mut self) {
+        let Some(selection) = self.selection else { return };
+        let text = selection.text(&self.screen.text);
+        match clipboard::copy(&text) {
+            Ok(()) => self.note(tr("Đã chép.", "Copied.")),
+            Err(error) => self.note(error.to_string()),
+        }
+    }
+
+    fn click(&mut self, target: Target) {
+        match target {
+            Target::Request(index) => {
+                if let Some(request) = &mut self.request {
+                    let decision = request.press(index);
+                    self.decide(decision);
+                }
+            }
+            Target::Picker(index) => {
+                if let Some(Overlay::Picker(picker)) = &self.overlay
+                    && let Pick::Chosen(choice) = picker.choose(index)
+                {
+                    self.chosen(picker.kind, choice);
+                }
+            }
+            Target::Menu(index) => {
+                if let Some(menu) = &mut self.menu {
+                    menu.selected = Some(index);
+                }
+                self.accept_menu(true);
+            }
+            Target::CloseOverlay => self.close_overlay(),
+            Target::ToEnd => self.scroll = 0,
+        }
+    }
+
+    // ---- approvals and questions
+
+    fn decide(&mut self, decision: Decision) {
+        let value = match decision {
+            Decision::Waiting => return,
+            Decision::Answer(value) => Some(value),
+            Decision::Dismiss => None,
+            Decision::FullAccess => {
+                self.run_engine_command("/permission danger-full-access".into());
+                Some(json!("allowed-once"))
+            }
+        };
+        let (Some(remote), Some(request)) = (self.remote.clone(), self.request.take()) else { return };
+        self.next_request();
+        let messages = self.messages.clone();
+        tokio::spawn(async move {
+            let result = match value {
+                Some(value) => remote.answer(&request.event_id, value).await,
+                None => remote.dismiss(&request.event_id).await,
+            };
+            if let Err(error) = result {
+                let _ = messages.send(Msg::Error(explain(&error)));
+            }
+        });
+    }
+
+    // ---- sending
+
+    fn submit(&mut self) {
+        let text = self.composer.area.text().trim().to_string();
+        if text.is_empty() {
+            return;
+        }
+        self.notice = None;
+        if text.starts_with('/') && !text.contains('\n') {
+            let word = text.split_whitespace().next().unwrap_or_default().to_string();
+            let rest = text[word.len()..].trim().to_string();
+            let known = commands::local(&word).is_some() || self.commands.iter().any(|command| command.name == word);
+            if known && let Some(reason) = commands::blocked(&word, self.session.running) {
+                return self.note(format!("{word}: {reason}."));
+            }
+            if known {
+                self.uses.add(&word);
+            }
+            if let Some(local) = commands::local(&word) {
+                self.composer.remember(&text);
+                self.composer.clear();
+                self.menu = None;
+                return self.run_local(local, &rest);
+            }
+            if self.commands.iter().any(|command| command.name == word) {
+                self.composer.remember(&text);
+                self.composer.clear();
+                self.menu = None;
+                return self.run_engine_command(text);
+            }
+        }
+        // The user's own API keys work without a Peto account. The prompt stays written while they sign in.
+        if self.account.is_some() && !self.signed_in() && matches!(self.session.provider.as_str(), "" | "peto") {
+            self.overlay = Some(Overlay::SignIn);
+            return;
+        }
+        let draft = self.composer.take();
+        self.menu = None;
+        self.scroll = 0;
+        self.send(draft);
+    }
+
+    /// Sends a prompt, or keeps it until the session is open.
+    fn send(&mut self, draft: Draft) {
+        if draft.text.is_empty() && draft.images.is_empty() {
+            return;
+        }
+        let ready = !self.session.id.is_empty() && self.connecting.is_none();
+        let Some(remote) = self.remote.clone().filter(|_| ready) else {
+            self.note(tr("Đã nhận, sẽ gửi khi engine mở xong.", "Received; it will be sent once the engine is ready."));
+            self.outbox.push(draft);
+            if self.remote.is_none() && self.connecting.is_none() {
+                self.connect();
+            }
+            return;
+        };
+        self.blank.release();
+        let mut content: Vec<_> = draft.images.into_iter().map(image_block).collect();
+        if !draft.text.is_empty() {
+            content.push(api::SessionPromptRequestContentItem::Text { text: draft.text });
+        }
+        let request = api::SessionPromptRequest {
+            client_time_zone: None,
+            content,
+            // While a turn runs, the message joins it at the next step instead of waiting for the end.
+            mode: if self.session.running {
+                api::SessionPromptRequestMode::Steer
+            } else {
+                api::SessionPromptRequestMode::Queue
+            },
+            request_id: uuid::Uuid::new_v4().to_string(),
+            session_id: self.session.id.clone(),
+        };
+        if !self.session.running {
+            self.turn_started = Some(Instant::now());
+        }
+        self.spawn(async move {
+            let sent = remote.call::<Value>("session/prompt", json!({ "request": request })).await;
+            Ok(Msg::Sent(sent.map(drop).map_err(|error| explain(&error))))
+        });
+    }
+
+    /// Up in an empty prompt returns the last message that Peto has not read yet.
+    fn take_back_queued(&mut self) -> bool {
+        if !self.composer.is_empty() {
+            return false;
+        }
+        let Some(queued) = self.session.queue.pop() else { return false };
+        let request = json!({ "sessionId": self.session.id, "itemId": queued.id, "action": { "kind": "remove" } });
+        self.tell("session/updateQueue", json!({ "request": request }));
+        self.composer.set(&queued.text);
+        true
+    }
+
+    /// Runs a command the engine owns, such as `/compact` or `/plan`.
+    fn run_engine_command(&mut self, line: String) {
+        let Some(remote) = self.remote.clone().filter(|_| !self.session.id.is_empty()) else {
+            return self.note(tr("Engine chưa mở xong.", "The engine is not ready yet."));
+        };
+        // The prompt shows the permission itself.
+        let quiet = line.starts_with("/permission ");
+        let args = json!({ "agentId": self.session.id, "line": line, "submittedAttachments": [] });
+        self.spawn(async move {
+            let reply: Value = remote.call("commands/execute", args).await?;
+            let result = &reply["result"];
+            let text = result["text"].as_str().or(result["message"].as_str()).unwrap_or_default().to_string();
+            let failed = result["kind"] == "error" || result["isError"] == true;
+            Ok(Msg::CommandDone(match (failed, quiet) {
+                (true, _) => Err(text),
+                (false, true) => Ok(String::new()),
+                (false, false) => Ok(text),
+            }))
+        });
+    }
+
+    fn run_local(&mut self, command: commands::Local, rest: &str) {
+        use commands::Local;
+        match command {
+            Local::New => {
+                self.cwd = if self.session.cwd.is_empty() { self.cwd.clone() } else { self.session.cwd.clone() };
+                self.create_session();
+            }
+            Local::Resume => {
+                self.session_query = rest.into();
+                self.load_sessions();
+            }
+            Local::Model if !rest.is_empty() && !self.models.is_empty() => self.model_by_name(rest),
+            Local::Model => self.open_model_picker(),
+            Local::Effort => {
+                self.open_effort_picker();
+                self.choose_by_name(rest);
+            }
+            Local::Permission => {
+                self.open_permission_picker();
+                self.choose_by_name(rest);
+            }
+            Local::Copy => self.copy_answer(rest),
+            Local::Diff => {
+                let cwd = self.session.cwd.clone();
+                self.spawn(async move { Ok(Msg::Changes(git::changes(&cwd).await)) });
+            }
+            Local::App => self.continue_in_app(),
+            Local::Usage => {
+                self.refresh_usage();
+                self.overlay = Some(Overlay::Usage);
+            }
+            Local::Rename if rest.is_empty() => self.note(tr("Gõ: /rename tên mới", "Type: /rename new name")),
+            Local::Rename => {
+                let request = json!({ "sessionId": self.session.id, "title": rest });
+                self.tell("session/rename", json!({ "request": request }));
+            }
+            Local::Details => self.expanded ^= true,
+            Local::Login => self.overlay = Some(Overlay::SignIn),
+            Local::Logout => {
+                let messages = |_: Value| Msg::CommandDone(Ok(tr("Đã đăng xuất.", "Signed out.").into()));
+                self.ask("account/signOut", json!({ "client": client() }), messages);
+            }
+            Local::Help => self.overlay = Some(Overlay::Help),
+            Local::Exit => self.quit = true,
+        }
+    }
+
+    // ---- panels
+
+    fn overlay_key(&mut self, key: KeyEvent) {
+        match &mut self.overlay {
+            Some(Overlay::Picker(picker)) => {
+                let kind = picker.kind;
+                match picker.key(key) {
+                    Pick::Waiting => {}
+                    Pick::Closed => self.overlay = None,
+                    Pick::Chosen(choice) => self.chosen(kind, choice),
+                }
+            }
+            Some(Overlay::SignIn) => match key.code {
+                KeyCode::Enter => self.sign_in(),
+                KeyCode::Char('c') => {
+                    if let Some(url) = self.sign_in_url() {
+                        let _ = clipboard::copy(&url);
+                        self.note(tr("Đã chép địa chỉ.", "Copied the address."));
+                    }
+                }
+                KeyCode::Esc => self.close_overlay(),
+                _ => {}
+            },
+            Some(Overlay::Changes(changes)) if !matches!(key.code, KeyCode::Esc | KeyCode::Char('q')) => {
+                changes.key(key.code);
+            }
+            Some(_) if matches!(key.code, KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q')) => self.overlay = None,
+            _ => {}
+        }
+    }
+
+    fn close_overlay(&mut self) {
+        if matches!(self.overlay, Some(Overlay::SignIn))
+            && let Some(attempt) = self.account.as_ref().and_then(|state| state.attempt.as_ref())
+            && attempting(attempt.phase)
+        {
+            self.tell("account/cancelSignIn", json!({ "attemptId": attempt.id }));
+        }
+        self.overlay = None;
+    }
+
+    fn sign_in(&mut self) {
+        if let Some(url) = self.sign_in_url() {
+            return open_browser(&url);
+        }
+        let Some(remote) = self.remote.clone() else { return };
+        self.spawn(async move {
+            let args = json!({ "client": client(), "callbackOrigin": "http://127.0.0.1", "loginSource": "desktop" });
+            remote.call::<Value>("account/startSignIn", args).await?;
+            // The approval page's address arrives with a later state.
+            for _ in 0..50 {
+                let state: api::AccountGetStateResult = remote.call("account/getState", json!({})).await?;
+                let url = state.attempt.as_ref().and_then(|attempt| attempt.authorize_url.as_deref());
+                if let Some(url) = url {
+                    open_browser(url);
+                    return Ok(Msg::Account(Box::new(state)));
+                }
+                if !state.attempt.as_ref().is_some_and(|attempt| attempting(attempt.phase)) {
+                    return Ok(Msg::Account(Box::new(state)));
+                }
+                tokio::time::sleep(Duration::from_millis(200)).await;
+            }
+            anyhow::bail!("{}", tr("Peto không trả lời.", "Peto did not answer."))
+        });
+    }
+
+    pub fn sign_in_url(&self) -> Option<String> {
+        let attempt = self.account.as_ref()?.attempt.as_ref()?;
+        attempt.authorize_url.clone().filter(|_| attempting(attempt.phase))
+    }
+
+    fn open_model_picker(&mut self) {
+        let choices: Vec<Choice> = self
+            .models
+            .iter()
+            .map(|(provider, group, model)| Choice {
+                id: format!("{provider}\n{}", model.id),
+                label: model.name.clone(),
+                detail: efforts(model).iter().map(|(id, name)| effort_name(id, name)).collect::<Vec<_>>().join(" · "),
+                group: group.clone(),
+                current: *provider == self.session.provider && model.id == self.session.model,
+            })
+            .collect();
+        if choices.is_empty() {
+            return self
+                .note(tr("Chưa có model nào. Bạn đăng nhập bằng /login.", "No models yet. Sign in with /login."));
+        }
+        let title = tr("Chọn model", "Choose a model");
+        self.overlay = Some(Overlay::Picker(Picker::new(Kind::Models, title, choices)));
+    }
+
+    fn open_effort_picker(&mut self) {
+        let Some(model) = self.current_model() else { return };
+        let choices: Vec<Choice> = efforts(model)
+            .into_iter()
+            .map(|(id, name)| Choice {
+                label: effort_name(&id, &name),
+                detail: String::new(),
+                group: String::new(),
+                current: self.session.effort.as_deref() == Some(id.as_str()),
+                id,
+            })
+            .collect();
+        if choices.is_empty() {
+            return self.note(tr("Model này không có mức suy nghĩ.", "This model has no effort levels."));
+        }
+        let title = format!("{} · {}", tr("Mức suy nghĩ", "Effort"), model.name);
+        let mut picker = Picker::new(Kind::Effort, &title, choices);
+        if self.session.effort.is_none() {
+            picker.selected = picker.choices.iter().position(|choice| choice.id == "medium").unwrap_or(0);
+        }
+        self.overlay = Some(Overlay::Picker(picker));
+    }
+
+    fn open_permission_picker(&mut self) {
+        let choice = |(id, label, detail): (&str, &str, &str)| Choice {
+            id: id.into(),
+            label: label.into(),
+            detail: detail.into(),
+            group: String::new(),
+            current: self.session.permission == id,
+        };
+        let title = tr("Quyền trong phiên này", "Permissions in this session");
+        let picker = Picker::new(Kind::Permissions, title, permissions().into_iter().map(choice).collect());
+        self.overlay = Some(Overlay::Picker(picker));
+    }
+
+    fn open_session_picker(&mut self) {
+        let here = normal(&self.cwd);
+        let today = chrono::Local::now().date_naive();
+        let mut rows: Vec<&SessionRow> = self.sessions.iter().collect();
+        rows.sort_by_key(|row| (normal(&row.cwd) != here, std::cmp::Reverse(row.updated)));
+        let choices: Vec<Choice> = rows
+            .into_iter()
+            .map(|row| {
+                let mine = normal(&row.cwd) == here;
+                let format = if row.updated.date_naive() == today { "%H:%M" } else { "%d/%m %H:%M" };
+                let when = row.updated.format(format).to_string();
+                let folder = row.cwd.rsplit(['/', '\\']).next().unwrap_or_default();
+                let state = if row.running { tr("đang chạy · ", "running · ") } else { "" };
+                Choice {
+                    id: row.id.clone(),
+                    label: if row.title.is_empty() {
+                        tr("Chưa có tên", "Untitled").into()
+                    } else {
+                        row.title.clone()
+                    },
+                    detail: if mine { format!("{state}{when}") } else { format!("{state}{folder} · {when}") },
+                    group: if mine {
+                        tr("Thư mục này", "This folder")
+                    } else {
+                        tr("Thư mục khác", "Other folders")
+                    }
+                    .into(),
+                    current: row.id == self.session.id,
+                }
+            })
+            .collect();
+        if choices.is_empty() {
+            return self.note(tr("Chưa có phiên nào.", "No sessions yet."));
+        }
+        let title = tr("Mở lại phiên", "Open a session");
+        let mut picker = Picker::new(Kind::Sessions, title, choices);
+        picker.query = std::mem::take(&mut self.session_query);
+        if !picker.query.is_empty() {
+            picker.selected = 0;
+        }
+        self.overlay = Some(Overlay::Picker(picker));
+    }
+
+    fn chosen(&mut self, kind: Kind, choice: Choice) {
+        self.overlay = None;
+        match kind {
+            Kind::Models => {
+                let Some((provider, model)) = choice.id.split_once('\n') else { return };
+                let offered = self.models.iter().find(|(id, _, item)| id == provider && item.id == model);
+                let efforts: Vec<String> = offered
+                    .map(|(_, _, model)| efforts(model).into_iter().map(|(id, _)| id).collect())
+                    .unwrap_or_default();
+                // Keep the current effort when the new model has it.
+                let effort = self.session.effort.clone().filter(|effort| efforts.contains(effort));
+                self.select_model(provider.into(), model.into(), effort);
+                if efforts.len() > 1 {
+                    self.open_effort_picker();
+                }
+            }
+            Kind::Effort => {
+                let (provider, model) = (self.session.provider.clone(), self.session.model.clone());
+                self.select_model(provider, model, Some(choice.id));
+            }
+            Kind::Permissions => self.run_engine_command(format!("/permission {}", choice.id)),
+            Kind::Sessions => {
+                if let Some(row) = self.sessions.iter().find(|row| row.id == choice.id) {
+                    let (id, cwd) = (row.id.clone(), row.cwd.clone());
+                    // The unused session stays on record for the next window in this folder.
+                    self.blank = blank::Blank::default();
+                    self.open_session(id, cwd);
+                }
+            }
+        }
+    }
+
+    /// `/model haiku cao`: switches at once when the words name one model, otherwise shows what they could mean.
+    fn model_by_name(&mut self, text: &str) {
+        let models: Vec<(String, String)> =
+            self.models.iter().map(|(_, _, model)| (model.id.clone(), model.name.clone())).collect();
+        let mut all_efforts: Vec<(String, String)> = vec![];
+        for (id, name) in self.models.iter().flat_map(|(_, _, model)| efforts(model)) {
+            if !all_efforts.iter().any(|(known, _)| *known == id) {
+                let label = effort_name(&id, &name);
+                all_efforts.push((id, label));
+            }
+        }
+        let (mut words, mut effort) = (text, None);
+        let mut found = named(text, &models);
+        if !matches!(found, Named::One(_)) {
+            (words, effort) = commands::split_effort(text, &all_efforts);
+            found = named(words, &models);
+        }
+        let Named::One(index) = found else {
+            self.open_model_picker();
+            if let (Named::Several, Some(Overlay::Picker(picker))) = (found, &mut self.overlay) {
+                picker.query = words.into();
+                picker.selected = 0;
+            } else {
+                self.note(format!("{} “{words}”.", tr("Không có model nào tên", "No model is called")));
+            }
+            return;
+        };
+        let (provider, _, model) = &self.models[index];
+        let offered: Vec<String> = efforts(model).into_iter().map(|(id, _)| id).collect();
+        let wanted = effort.map(|index| all_efforts[index].0.clone());
+        if wanted.as_ref().is_some_and(|wanted| !offered.contains(wanted)) {
+            let names: Vec<String> = offered.iter().map(|id| effort_name(id, id)).collect();
+            return self.note(format!("{}: {}.", model.name, names.join(" · ")));
+        }
+        // Keep the current effort when the new model has it.
+        let effort = wanted.or_else(|| self.session.effort.clone().filter(|effort| offered.contains(effort)));
+        self.select_model(provider.clone(), model.id.clone(), effort);
+    }
+
+    /// Takes the choice that the typed words name from the list that has just opened.
+    fn choose_by_name(&mut self, text: &str) {
+        let Some(Overlay::Picker(picker)) = self.overlay.as_mut().filter(|_| !text.is_empty()) else { return };
+        let choices: Vec<(String, String)> =
+            picker.choices.iter().map(|choice| (choice.id.clone(), choice.label.clone())).collect();
+        if let Named::One(index) = named(text, &choices) {
+            let (kind, choice) = (picker.kind, picker.choices[index].clone());
+            self.chosen(kind, choice);
+        }
+    }
+
+    fn copy_answer(&mut self, text: &str) {
+        let Ok(number) = (if text.is_empty() { Ok(1) } else { text.parse::<usize>() }) else {
+            return self.note(tr("Gõ: /copy hoặc /copy 2", "Type: /copy or /copy 2"));
+        };
+        let Some(answer) = self.session.answer(number) else {
+            return self.note(tr("Chưa có câu trả lời nào để chép.", "There is no such answer to copy."));
+        };
+        let lines = answer.lines().count();
+        match clipboard::copy(answer) {
+            Ok(()) => self.note(format!("{} {lines} {}.", tr("Đã chép", "Copied"), tr("dòng", "lines"))),
+            Err(error) => self.note(error.to_string()),
+        }
+    }
+
+    /// Opens the desktop app and lets go of this session: only one program can write to it.
+    fn continue_in_app(&mut self) {
+        let Some(mut app) = desktop_app().and_then(|app| open_app(&app).ok()) else {
+            return self
+                .note(tr("Không tìm thấy app Peto Agent trên máy này.", "The Peto Agent app is not installed."));
+        };
+        if self.session.entries.is_empty() {
+            return self.note(tr("Đã mở app Peto Agent.", "Opened the Peto Agent app."));
+        }
+        let title = if self.session.title.is_empty() { tr("Phiên này", "This session") } else { &self.session.title };
+        let hint = tr(
+            "đã nhường cho app, mở nó trong danh sách phiên bên đó.",
+            "is free for the app; open it from the session list there.",
+        );
+        let text = format!("“{}” {hint}", clip(title, 40));
+        self.cwd = if self.session.cwd.is_empty() { self.cwd.clone() } else { self.session.cwd.clone() };
+        self.create_session();
+        self.note(text);
+        let messages = self.messages.clone();
+        tokio::spawn(async move {
+            // A second start of the app hands over to the running one and ends. That one read its session list before
+            // this session changed, and does not read it again.
+            for _ in 0..25 {
+                tokio::time::sleep(Duration::from_millis(200)).await;
+                if matches!(app.try_wait(), Ok(Some(_))) {
+                    let text = tr(
+                        "App đang mở sẵn nên có thể chưa thấy phiên này. Thoát hẳn app, cả ở khay hệ thống, rồi mở lại.",
+                        "The app was already open and may not list this session yet. Quit it fully, then open it again.",
+                    );
+                    let _ = messages.send(Msg::Note(text.into()));
+                    return;
+                }
+            }
+        });
+    }
+
+    fn select_model(&mut self, provider: String, model: String, effort: Option<String>) {
+        self.session.provider = provider;
+        self.session.model = model;
+        self.session.effort = effort;
+        let mut request = json!({
+            "sessionId": self.session.id, "provider": self.session.provider, "model": self.session.model,
+        });
+        if let Some(effort) = &self.session.effort {
+            request["reasoningEffort"] = effort.as_str().into();
+        }
+        self.tell("session/selectModel", json!({ "request": request }));
+    }
+
+    fn current_model(&self) -> Option<&api::SessionModelCatalogResultGroupsItemModelsItem> {
+        let same = |(provider, _, model): &&(String, String, _)| {
+            let model: &api::SessionModelCatalogResultGroupsItemModelsItem = model;
+            *provider == self.session.provider && model.id == self.session.model
+        };
+        self.models.iter().find(same).map(|(_, _, model)| model)
+    }
+
+    /// Display names of the model and its effort.
+    pub fn model_label(&self) -> (String, String) {
+        let model = self.current_model();
+        let name = model.map_or_else(|| self.session.model.clone(), |model| model.name.clone());
+        let effort = self.session.effort.as_ref().map(|id| effort_name(id, id)).unwrap_or_default();
+        (name, effort)
+    }
+
+    pub fn engine_commands(&self) -> &[commands::Command] {
+        &self.commands
+    }
+
+    // ---- menus
+
+    fn refresh_menu(&mut self) {
+        let Some(trigger) = self.composer.trigger() else {
+            self.menu = None;
+            return;
+        };
+        if self.menu.as_ref().is_some_and(|menu| menu.trigger == trigger) {
+            return;
+        }
+        match &trigger {
+            Trigger::Command(word) => {
+                let offers = commands::matching(word, &self.commands, &self.uses, self.session.running);
+                let safe = |offer: &commands::Offer| !commands::needs_full_name(&offer.name);
+                let complete = commands::local(&format!("/{word}")).is_some();
+                let selected = match offers.first() {
+                    Some(first) if complete || safe(first) => Some(0),
+                    _ if word.is_empty() => offers.iter().position(safe),
+                    _ => None,
+                };
+                let item = |offer: commands::Offer| MenuItem {
+                    label: offer.name,
+                    detail: offer.description,
+                    blocked: offer.blocked,
+                    ..MenuItem::default()
+                };
+                let items: Vec<MenuItem> = offers.into_iter().map(item).collect();
+                self.menu = (!items.is_empty()).then_some(Menu { trigger, items, selected });
+            }
+            Trigger::Argument(command, text) => {
+                let (items, selected) = self.arguments(command, text);
+                self.menu = (!items.is_empty()).then_some(Menu { trigger, items, selected: Some(selected) });
+            }
+            Trigger::File(query, _) => {
+                let query = query.clone();
+                // The previous list stays until the new one arrives, so the menu does not flicker while typing.
+                match &mut self.menu {
+                    Some(menu) if matches!(menu.trigger, Trigger::File(..)) => menu.trigger = trigger,
+                    menu => *menu = Some(Menu { trigger, items: vec![], selected: Some(0) }),
+                }
+                if !self.session.id.is_empty() {
+                    let args = json!({ "agentId": self.session.id, "query": query.trim_start_matches('"') });
+                    self.ask("fileReferences/list", args, move |list: Value| {
+                        let file = |item: &Value| {
+                            Some((item["path"].as_str()?.to_string(), item["kind"].as_str() == Some("directory")))
+                        };
+                        Msg::Files(query, list.as_array().into_iter().flatten().filter_map(file).collect())
+                    });
+                }
+            }
+        }
+    }
+
+    fn files(&mut self, query: &str, files: Vec<(String, bool)>) {
+        if let Some(menu) = &mut self.menu
+            && matches!(&menu.trigger, Trigger::File(current, _) if current == query)
+        {
+            let item = |(label, directory)| MenuItem { label, directory, ..MenuItem::default() };
+            menu.items = files.into_iter().take(50).map(item).collect();
+            menu.selected = Some(0);
+        }
+    }
+
+    /// Choices after `/model `, `/effort ` and `/permission `, and the one to start on.
+    fn arguments(&self, command: &str, text: &str) -> (Vec<MenuItem>, usize) {
+        let typed = fold(&text.to_lowercase());
+        let has = |label: &str, id: &str| {
+            let both = fold(&format!("{label} {id}").to_lowercase());
+            typed.split_whitespace().all(|word| both.contains(word))
+        };
+        // Label, detail, the prompt it stands for, and whether it is the current choice.
+        let mut offers: Vec<(String, String, String, bool)> = vec![];
+        match commands::local(command) {
+            Some(commands::Local::Model) => {
+                // After a whole model name come its efforts.
+                let full = self.models.iter().find_map(|(_, _, model)| {
+                    let rest = typed.strip_prefix(&fold(&model.name.to_lowercase()))?.strip_prefix(' ')?;
+                    Some((model, rest.trim()))
+                });
+                if let Some((model, rest)) = full {
+                    for (id, name) in efforts(model) {
+                        let label = effort_name(&id, &name);
+                        if fold(&label).contains(rest) || id.contains(rest) {
+                            let prompt = format!("{command} {} {label}", model.name);
+                            offers.push((label, model.name.clone(), prompt, false));
+                        }
+                    }
+                } else {
+                    for (provider, group, model) in &self.models {
+                        if has(&model.name, &model.id) {
+                            let names: Vec<String> =
+                                efforts(model).iter().map(|(id, name)| effort_name(id, name)).collect();
+                            let chosen = *provider == self.session.provider && model.id == self.session.model;
+                            let detail = format!("{group}  {}", names.join(" · "));
+                            offers.push((model.name.clone(), detail, format!("{command} {}", model.name), chosen));
+                        }
+                    }
+                }
+            }
+            Some(commands::Local::Effort) => {
+                for (id, name) in self.current_model().map(efforts).unwrap_or_default() {
+                    let label = effort_name(&id, &name);
+                    if has(&label, &id) {
+                        let chosen = self.session.effort.as_deref() == Some(&id);
+                        offers.push((label.clone(), String::new(), format!("{command} {label}"), chosen));
+                    }
+                }
+            }
+            Some(commands::Local::Permission) => {
+                for (id, label, detail) in permissions().into_iter().filter(|(id, label, _)| has(label, id)) {
+                    let prompt = format!("{command} {}", label.to_lowercase());
+                    offers.push((label.into(), detail.into(), prompt, self.session.permission == id));
+                }
+            }
+            _ => {}
+        }
+        let current = offers.iter().position(|(.., chosen)| *chosen && typed.trim().is_empty()).unwrap_or(0);
+        let item = |(label, detail, prompt, _)| MenuItem { label, detail, prompt: Some(prompt), ..MenuItem::default() };
+        (offers.into_iter().map(item).collect(), current)
+    }
+
+    /// Handles keys of an open menu; returns whether the key was used.
+    fn menu_key(&mut self, key: KeyEvent) -> bool {
+        let Some(menu) = &mut self.menu else { return false };
+        let count = menu.items.len();
+        if count == 0 {
+            return false;
+        }
+        match key.code {
+            KeyCode::Up => menu.selected = Some((menu.selected.unwrap_or(0) + count - 1) % count),
+            KeyCode::Down => menu.selected = Some(menu.selected.map_or(0, |selected| (selected + 1) % count)),
+            KeyCode::Tab => self.accept_menu(false),
+            KeyCode::Enter if key.modifiers.is_empty() => self.accept_menu(true),
+            KeyCode::Esc => menu.items.clear(),
+            _ => return false,
+        }
+        true
+    }
+
+    fn accept_menu(&mut self, run: bool) {
+        let Some(menu) = &self.menu else { return };
+        let Some(item) = menu.selected.and_then(|selected| menu.items.get(selected)).cloned() else {
+            let name = menu.items.first().map(|item| item.label.clone()).unwrap_or_default();
+            let hint = tr("Gõ đủ chữ, hoặc bấm ↓ rồi Enter, để chạy", "Type all of it, or press ↓ and Enter, to run");
+            return self.note(format!("{hint} {name}."));
+        };
+        if let Some(reason) = item.blocked.filter(|_| run) {
+            return self.note(format!("{}: {reason}.", item.label));
+        }
+        let Some(menu) = self.menu.take() else { return };
+        match menu.trigger {
+            Trigger::Command(_) | Trigger::Argument(..) => {
+                let prompt = item.prompt.as_deref().unwrap_or(&item.label);
+                self.composer.set(prompt);
+                let more = commands::offers_arguments(prompt) || item.prompt.is_some();
+                if commands::needs_text(prompt) || (!run && more) {
+                    self.composer.area.insert_str(" ");
+                    self.refresh_menu();
+                } else if run {
+                    self.submit();
+                }
+            }
+            Trigger::File(_, range) => {
+                self.composer.complete_file(range, &item.label, item.directory);
+                self.refresh_menu();
+            }
+        }
+    }
+}
+
+impl Selection {
+    /// Start and end in reading order.
+    pub fn ordered(&self) -> ((usize, u16), (usize, u16)) {
+        if self.from <= self.to { (self.from, self.to) } else { (self.to, self.from) }
+    }
+
+    /// The selected text without the margins and bars drawn around it.
+    fn text(&self, rows: &[String]) -> String {
+        use unicode_width::UnicodeWidthChar;
+        let ((first, left), (last, right)) = self.ordered();
+        let mut out = vec![];
+        for (index, row) in rows.iter().enumerate().take(last + 1).skip(first) {
+            let from = if index == first { left as usize } else { 0 };
+            let to = if index == last { right as usize } else { usize::MAX };
+            let mut cells = 0;
+            let mut text = String::new();
+            for letter in row.chars() {
+                if cells >= from && cells <= to {
+                    text.push(letter);
+                }
+                cells += letter.width().unwrap_or(0);
+            }
+            let text = text.trim_end();
+            let text = text.strip_prefix("  ┃  ").or(text.strip_prefix("   ")).unwrap_or(text);
+            out.push(text.to_string());
+        }
+        out.join("\n").trim_matches('\n').into()
+    }
+}
+
+impl From<api::AccountGetBalanceResult> for Usage {
+    fn from(balance: api::AccountGetBalanceResult) -> Usage {
+        let api::AccountGetBalanceResult::Variant1 { usage: Some(usage), .. } = balance else {
+            return Usage::default();
+        };
+        Usage {
+            plan: usage.plan,
+            unlimited: usage.unlimited,
+            session: Window { percent: usage.session.used_percent, resets: time(usage.session.resets_at) },
+            week: Window { percent: usage.week.used_percent, resets: time(usage.week.resets_at) },
+        }
+    }
+}
+
+fn time(text: Option<String>) -> Option<chrono::DateTime<chrono::Local>> {
+    Some(chrono::DateTime::parse_from_rfc3339(&text?).ok()?.into())
+}
+
+impl SessionRow {
+    /// Sessions a person started and wrote in, from `session/list`. Rows this build cannot read are left out.
+    fn from_list(list: &Value) -> Vec<SessionRow> {
+        let row = |item: &Value| {
+            if item["blank"] == true || item["origin"] == "subagent" {
+                return None;
+            }
+            let updated = chrono::DateTime::from_timestamp_millis(item["updatedAt"].as_f64()? as i64)?;
+            Some(SessionRow {
+                id: item["sessionId"].as_str()?.into(),
+                title: item["projections"]["values"]["title"].as_str().unwrap_or_default().into(),
+                cwd: item["cwd"].as_str().unwrap_or_default().into(),
+                updated: updated.into(),
+                running: item["running"] == true,
+            })
+        };
+        list["items"].as_array().into_iter().flatten().filter_map(row).collect()
+    }
+}
+
+async fn attach(engine: &Engine) -> Result<(Connection, Stream)> {
+    let attachment = engine::attach(engine).await?;
+    let (remote, events) = Remote::connect(&attachment.url).await?;
+    Ok((Connection { attachment, remote }, events))
+}
+
+/// Delivers a stream's values as messages, then the closing message.
+async fn forward(mut stream: Stream, messages: UnboundedSender<Msg>, wrap: fn(Value) -> Msg, end: Option<Msg>) {
+    while let Some(item) = stream.next().await {
+        if let Item::Value(value) = item
+            && messages.send(wrap(value)).is_err()
+        {
+            return;
+        }
+    }
+    if let Some(end) = end {
+        let _ = messages.send(end);
+    }
+}
+
+/// The engine speaks English; failures people meet often get their own words.
+fn explain(error: &anyhow::Error) -> String {
+    match error.downcast_ref::<CallError>().map(|error| error.code.as_str()) {
+        Some("session/writer-held") => tr(
+            "Phiên này đang mở để viết ở nơi khác, có thể là app Peto Agent. Đóng bên đó hoặc mở phiên mới bằng /new.",
+            "This session is being written elsewhere, perhaps in the Peto Agent app. Close it there or start one with /new.",
+        )
+        .into(),
+        _ => format!("{error:#}"),
+    }
+}
+
+fn client() -> Value {
+    let offset = chrono::Local::now().offset().local_minus_utc();
+    json!({ "version": VERSION, "locale": lang::tag(), "timezoneOffsetSeconds": offset })
+}
+
+/// Permission presets: id, name, meaning.
+fn permissions() -> [(&'static str, &'static str, &'static str); 3] {
+    [
+        ("read-only", tr("Chỉ đọc", "Read only"), tr("không sửa tệp nào", "changes no files")),
+        (
+            "workspace-write",
+            tr("Trong dự án", "Inside the project"),
+            tr("ra ngoài thì hỏi trước", "asks before going outside"),
+        ),
+        ("danger-full-access", tr("Toàn quyền", "Full access"), tr("không hỏi gì", "never asks")),
+    ]
+}
+
+/// The installed desktop app. `PETO_APP` names another one.
+fn desktop_app() -> Option<PathBuf> {
+    let path = match std::env::var_os("PETO_APP") {
+        Some(path) => PathBuf::from(path),
+        None => PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(r"Programs\Peto Agent\Peto Agent.exe"),
+    };
+    path.is_file().then_some(path)
+}
+
+/// Starts the app, or brings its window forward when it already runs.
+fn open_app(app: &Path) -> std::io::Result<std::process::Child> {
+    use std::{os::windows::process::CommandExt, process::Stdio};
+    const DETACHED_PROCESS: u32 = 0x8;
+    let mut command = std::process::Command::new(app);
+    command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(DETACHED_PROCESS);
+    command.env_remove("ELECTRON_RUN_AS_NODE").spawn()
+}
+
+fn attempting(phase: api::AccountGetStateResultAttemptPhase) -> bool {
+    use api::AccountGetStateResultAttemptPhase as Phase;
+    matches!(phase, Phase::Initializing | Phase::WaitingBrowser | Phase::Exchanging | Phase::Committing)
+}
+
+fn open_browser(url: &str) {
+    // `explorer` takes the address as one argument; `start` would interpret `&`.
+    if std::env::var_os("PETO_NO_BROWSER").is_some() {
+        return;
+    }
+    if url.starts_with("https://") || url.starts_with("http://127.0.0.1") || url.starts_with("http://localhost") {
+        let _ = std::process::Command::new("explorer.exe").arg(url).spawn();
+    }
+}
+
+fn image_block(picture: clipboard::Picture) -> api::SessionPromptRequestContentItem {
+    use api::SessionPromptRequestContentItemMediaType as Media;
+    let media_type = if picture.media_type == "image/jpeg" { Media::ImageJpeg } else { Media::ImagePng };
+    api::SessionPromptRequestContentItem::Image { data: picture.data, media_type, name: None }
+}
+
+fn efforts(model: &api::SessionModelCatalogResultGroupsItemModelsItem) -> Vec<(String, String)> {
+    let reasoning = model.reasoning.as_ref();
+    reasoning.map(|item| item.efforts.iter().map(|e| (e.id.clone(), e.name.clone())).collect()).unwrap_or_default()
+}
+
+fn effort_name(id: &str, name: &str) -> String {
+    match id {
+        "off" => tr("tắt", "off").into(),
+        "minimal" => tr("tối thiểu", "minimal").into(),
+        "low" => tr("thấp", "low").into(),
+        "medium" => tr("vừa", "medium").into(),
+        "high" => tr("cao", "high").into(),
+        "xhigh" => tr("rất cao", "very high").into(),
+        "max" => tr("tối đa", "max").into(),
+        _ => name.into(),
+    }
+}
+
+/// Folders compare without case, separators or a trailing slash, as Windows does.
+fn normal(path: &str) -> String {
+    path.replace('/', "\\").trim_end_matches('\\').to_lowercase()
+}
+
+/// `cwd` with the home folder shortened.
+pub fn short_path(cwd: &str) -> String {
+    let home = std::env::var("USERPROFILE").unwrap_or_default();
+    let path = cwd.replace('/', "\\");
+    match normal(&path).strip_prefix(&normal(&home)).filter(|_| !home.is_empty()) {
+        Some(rest) if rest.is_empty() || rest.starts_with('\\') => format!("~{}", &path[path.len() - rest.len()..]),
+        _ => path,
+    }
+}
+
+/// The folder to work in, as an absolute path without a verbatim prefix.
+pub fn working_directory(folder: Option<&str>) -> Result<String> {
+    let folder = match folder {
+        Some(folder) => Path::new(folder).canonicalize().with_context(|| folder.to_string())?,
+        None => std::env::current_dir()?,
+    };
+    let text = folder.to_string_lossy();
+    Ok(text.strip_prefix(r"\\?\").unwrap_or(&text).to_string())
+}
+
+/// Waits for the next message and takes everything else that is already there, so a burst costs one redraw.
+pub async fn receive(messages: &mut UnboundedReceiver<Msg>, into: &mut Vec<Msg>) -> bool {
+    messages.recv_many(into, 4096).await > 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn copies_without_margins() {
+        let rows = ["  ┃  $ cargo test".to_string(), "   Đã đạt.   ".into()];
+        let selection = Selection { from: (1, 60), to: (0, 0) };
+        assert_eq!(selection.text(&rows), "$ cargo test\nĐã đạt.");
+        let selection = Selection { from: (1, 3), to: (1, 4) };
+        assert_eq!(selection.text(&rows), "Đã");
+    }
+
+    #[test]
+    fn folders_compare_like_windows() {
+        assert_eq!(normal("C:/Du-An/"), normal(r"c:\du-an"));
+    }
+
+    #[test]
+    fn lists_only_sessions_with_messages() {
+        let item = |id: &str, extra: Value| {
+            let mut item =
+                json!({ "sessionId": id, "updatedAt": 1.0, "cwd": "C:/a", "blank": false, "running": false });
+            extra.as_object().unwrap().iter().for_each(|(key, value)| item[key] = value.clone());
+            item
+        };
+        let list = json!({ "items": [
+            item("a", json!({ "projections": { "values": { "title": "Một" } } })),
+            item("b", json!({ "blank": true })),
+            item("c", json!({ "origin": "subagent" })),
+        ] });
+        let rows = SessionRow::from_list(&list);
+        assert_eq!(rows.iter().map(|row| (row.id.as_str(), row.title.as_str())).collect::<Vec<_>>(), [("a", "Một")]);
+    }
+}

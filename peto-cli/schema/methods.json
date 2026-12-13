@@ -1,0 +1,31 @@
+{
+  "packages": [
+    "api/session-controller",
+    "credentials/deepseek-account",
+    "interaction/commands",
+    "interaction/permission-presets"
+  ],
+  "methods": [
+    "session/list",
+    "session/create",
+    "session/follow",
+    "session/control",
+    "session/prompt",
+    "session/cancel",
+    "session/rename",
+    "session/updateQueue",
+    "session/selectModel",
+    "session/modelCatalog",
+    "fileReferences/list",
+    "skills/list",
+    "account/getState",
+    "account/getProfile",
+    "account/getBalance",
+    "account/startSignIn",
+    "account/cancelSignIn",
+    "account/signOut",
+    "commands/list",
+    "commands/execute",
+    "permissionPresets/catalog"
+  ]
+}

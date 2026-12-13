@@ -1,0 +1,27 @@
+[package]
+name = "xai-ratatui-textarea"
+version = "0.1.0"
+edition.workspace = true
+license = "Apache-2.0"
+
+[dependencies]
+crossterm = { workspace = true, features = ["event-stream", "bracketed-paste"] }
+ratatui = { workspace = true, features = ["crossterm", "unstable-widget-ref"] }
+ratatui-core = { workspace = true }
+textwrap = { workspace = true }
+tracing = { workspace = true, optional = true }
+tui-scrollbar = { workspace = true }
+unicode-segmentation = { workspace = true }
+unicode-width = { workspace = true }
+
+[dev-dependencies]
+itertools = { workspace = true }
+pretty_assertions = { workspace = true }
+rand = { workspace = true }
+
+[features]
+default = []
+debug-logs = ["dep:tracing"]
+
+[lints]
+workspace = true

@@ -1,0 +1,5642 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "title": "RemoteApi",
+ "definitions": {
+  "FileReferencesListAgentId": {
+   "type": "string"
+  },
+  "FileReferencesListQuery": {
+   "type": "string"
+  },
+  "FileReferencesListResult": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string",
+      "description": "User-facing path accepted by normal prompts and filesystem tools."
+     },
+     "kind": {
+      "description": "Directories keep completion open; files finish the mention.",
+      "type": "string",
+      "enum": [
+       "file",
+       "directory"
+      ]
+     }
+    },
+    "required": [
+     "path",
+     "kind"
+    ]
+   }
+  },
+  "SessionCancelRequest": {
+   "type": "object",
+   "properties": {
+    "sessionId": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "sessionId"
+   ]
+  },
+  "SessionCancelResult": {
+   "type": "object",
+   "properties": {
+    "accepted": {
+     "type": "boolean",
+     "const": true
+    }
+   },
+   "required": [
+    "accepted"
+   ]
+  },
+  "SessionControlResult": {
+   "oneOf": [
+    {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string",
+       "const": "baseline"
+      },
+      "value": {
+       "type": "object",
+       "properties": {
+        "projections": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "object",
+          "properties": {
+           "asOfSeq": {
+            "type": "number"
+           },
+           "values": {
+            "description": "Provider-validated values; omitted keys are absent capabilities at this cut.",
+            "allOf": [
+             {
+              "type": "object",
+              "properties": {
+               "inbox": {
+                "description": "Pending agent input reconstructed from durable inbox splices.",
+                "type": "object",
+                "properties": {
+                 "next-turn": {
+                  "type": "array",
+                  "items": {}
+                 },
+                 "next-step": {
+                  "type": "array",
+                  "items": {}
+                 }
+                },
+                "required": [
+                 "next-turn",
+                 "next-step"
+                ]
+               },
+               "modelSelection": {
+                "description": "Recorded model selection for the next model step and the latest request.",
+                "type": "object",
+                "properties": {
+                 "lastUsed": {
+                  "description": "Selection used by the latest recorded model request.",
+                  "oneOf": [
+                   {
+                    "type": "null",
+                    "const": null
+                   },
+                   {
+                    "type": "object",
+                    "properties": {
+                     "provider": {
+                      "type": "string",
+                      "description": "Registered provider route."
+                     },
+                     "model": {
+                      "type": "string",
+                      "description": "Provider-owned model id."
+                     },
+                     "reasoningEffort": {
+                      "description": "Adapter-owned reasoning effort, or provider/default behavior when absent.",
+                      "type": "string"
+                     }
+                    },
+                    "required": [
+                     "provider",
+                     "model"
+                    ]
+                   }
+                  ]
+                 },
+                 "next": {
+                  "description": "Selection the next model step uses; null while the Agent's initial options supply the route.",
+                  "oneOf": [
+                   {
+                    "type": "null",
+                    "const": null
+                   },
+                   {
+                    "type": "object",
+                    "properties": {
+                     "provider": {
+                      "type": "string",
+                      "description": "Registered provider route."
+                     },
+                     "model": {
+                      "type": "string",
+                      "description": "Provider-owned model id."
+                     },
+                     "reasoningEffort": {
+                      "description": "Adapter-owned reasoning effort, or provider/default behavior when absent.",
+                      "type": "string"
+                     }
+                    },
+                    "required": [
+                     "provider",
+                     "model"
+                    ]
+                   }
+                  ]
+                 }
+                },
+                "required": [
+                 "lastUsed",
+                 "next"
+                ]
+               },
+               "actionCards": {
+                "description": "Action card proposals and decisions for the currently open Session.",
+                "type": "object",
+                "properties": {
+                 "proposals": {
+                  "type": "object",
+                  "additionalProperties": {
+                   "type": "object",
+                   "properties": {
+                    "callId": {
+                     "description": "Id of the logged tool call.",
+                     "type": "string"
+                    },
+                    "turn": {
+                     "description": "Turn whose answer the card follows.",
+                     "type": "number"
+                    },
+                    "action": {
+                     "description": "Registered action kind named by the call.",
+                     "type": "string"
+                    },
+                    "title": {
+                     "type": "string"
+                    },
+                    "brief": {
+                     "description": "What the action does, in the user's language.",
+                     "type": "string"
+                    },
+                    "details": {
+                     "description": "Fields the kind's skill asks for.",
+                     "type": "object",
+                     "additionalProperties": {}
+                    }
+                   },
+                   "required": [
+                    "callId",
+                    "turn",
+                    "action",
+                    "title",
+                    "brief",
+                    "details"
+                   ]
+                  }
+                 },
+                 "decisions": {
+                  "type": "object",
+                  "additionalProperties": {
+                   "type": "object",
+                   "properties": {
+                    "callId": {
+                     "type": "string"
+                    },
+                    "action": {
+                     "type": "string"
+                    },
+                    "phase": {
+                     "type": "string"
+                    },
+                    "data": {
+                     "description": "Kind-defined fields such as a chosen location or a created package.",
+                     "oneOf": [
+                      {},
+                      {
+                       "type": "object",
+                       "additionalProperties": {}
+                      }
+                     ]
+                    }
+                   },
+                   "required": [
+                    "callId",
+                    "action",
+                    "phase"
+                   ]
+                  }
+                 }
+                },
+                "required": [
+                 "proposals",
+                 "decisions"
+                ]
+               },
+               "agentPreset": {
+                "description": "Preset the Session runs, or null when the deployment composes none.",
+                "oneOf": [
+                 {
+                  "type": "null",
+                  "const": null
+                 },
+                 {
+                  "type": "string"
+                 }
+                ]
+               },
+               "agentTeam": {
+                "description": "Saved selection and non-deleted task board of the Team rooted at the projected Session.",
+                "type": "object",
+                "properties": {
+                 "enabled": {
+                  "type": "boolean"
+                 },
+                 "tasks": {
+                  "type": "array",
+                  "items": {
+                   "type": "object",
+                   "properties": {
+                    "id": {
+                     "type": "string"
+                    },
+                    "revision": {
+                     "type": "number"
+                    },
+                    "subject": {
+                     "type": "string"
+                    },
+                    "description": {
+                     "type": "string"
+                    },
+                    "status": {
+                     "type": "string",
+                     "enum": [
+                      "completed",
+                      "pending",
+                      "in_progress",
+                      "deleted"
+                     ]
+                    },
+                    "blockedBy": {
+                     "type": "array",
+                     "items": {
+                      "type": "string"
+                     }
+                    },
+                    "writeScopes": {
+                     "type": "array",
+                     "items": {
+                      "type": "string"
+                     }
+                    },
+                    "ownerId": {
+                     "type": "string"
+                    },
+                    "ownerName": {
+                     "description": "Immutable agent path captured at assignment; absent on unnamed historical owners.",
+                     "type": "string"
+                    },
+                    "ready": {
+                     "type": "boolean"
+                    },
+                    "writeScopeWarnings": {
+                     "type": "array",
+                     "items": {
+                      "type": "string"
+                     }
+                    }
+                   },
+                   "required": [
+                    "id",
+                    "revision",
+                    "subject",
+                    "description",
+                    "status",
+                    "blockedBy",
+                    "writeScopes",
+                    "ready",
+                    "writeScopeWarnings"
+                   ]
+                  }
+                 },
+                 "failure": {
+                  "type": "string"
+                 }
+                },
+                "required": [
+                 "enabled",
+                 "tasks"
+                ]
+               },
+               "workingDirectory": {
+                "description": "Recorded current directory for Session observations, or null when none is recorded.",
+                "oneOf": [
+                 {
+                  "type": "null",
+                  "const": null
+                 },
+                 {
+                  "type": "string"
+                 }
+                ]
+               },
+               "subagentCatalog": {
+                "description": "Direct children in parent catalog event order, excluding fork-inherited facts.",
+                "type": "array",
+                "items": {
+                 "oneOf": [
+                  {
+                   "type": "object",
+                   "properties": {
+                    "id": {
+                     "type": "string"
+                    },
+                    "createdAt": {
+                     "type": "number"
+                    },
+                    "mode": {
+                     "description": "A terminal one-shot child.",
+                     "type": "string",
+                     "const": "one-shot"
+                    },
+                    "label": {
+                     "description": "Optional durable creation label from the parent catalog.",
+                     "type": "string"
+                    }
+                   },
+                   "required": [
+                    "id",
+                    "createdAt",
+                    "mode"
+                   ]
+                  },
+                  {
+                   "type": "object",
+                   "properties": {
+                    "id": {
+                     "type": "string"
+                    },
+                    "createdAt": {
+                     "type": "number"
+                    },
+                    "mode": {
+                     "description": "An external execution without a local child Session.",
+                     "type": "string",
+                     "const": "external"
+                    },
+                    "label": {
+                     "description": "Optional durable creation label from the parent catalog.",
+                     "type": "string"
+                    },
+                    "name": {
+                     "description": "Name unique among the parent's children; absent on historical entries.",
+                     "type": "string"
+                    }
+                   },
+                   "required": [
+                    "id",
+                    "createdAt",
+                    "mode"
+                   ]
+                  },
+                  {
+                   "type": "object",
+                   "properties": {
+                    "id": {
+                     "type": "string"
+                    },
+                    "createdAt": {
+                     "type": "number"
+                    },
+                    "mode": {
+                     "description": "A resumable conversation.",
+                     "type": "string",
+                     "const": "continuable"
+                    },
+                    "label": {
+                     "description": "Durable creation label from the parent catalog.",
+                     "type": "string"
+                    },
+                    "name": {
+                     "description": "Name unique among the parent's children; absent on historical entries.",
+                     "type": "string"
+                    }
+                   },
+                   "required": [
+                    "id",
+                    "createdAt",
+                    "mode",
+                    "label"
+                   ]
+                  },
+                  {
+                   "type": "object",
+                   "properties": {
+                    "id": {
+                     "type": "string"
+                    },
+                    "createdAt": {
+                     "type": "number"
+                    },
+                    "mode": {
+                     "type": "string",
+                     "const": "unknown"
+                    },
+                    "label": {
+                     "type": "string"
+                    }
+                   },
+                   "required": [
+                    "id",
+                    "createdAt",
+                    "mode"
+                   ]
+                  }
+                 ]
+                }
+               },
+               "subagentTiming": {
+                "description": "Active-turn duration and latest closed-turn completion for a descriptor-backed subagent session.",
+                "type": "object",
+                "properties": {
+                 "settledMs": {
+                  "type": "number",
+                  "description": "Milliseconds accumulated across completed turns after the child's own descriptor."
+                 },
+                 "active": {
+                  "description": "Same-cut bounds of the currently open turn, when one has not reached `turn/end`.",
+                  "type": "object",
+                  "properties": {
+                   "since": {
+                    "type": "number",
+                    "description": "Start of the open turn."
+                   },
+                   "through": {
+                    "type": "number",
+                    "description": "Latest event time folded into this projection cut."
+                   }
+                  },
+                  "required": [
+                   "since",
+                   "through"
+                  ]
+                 },
+                 "lastTurnCompleted": {
+                  "description": "Whether the latest closed turn after the child's own descriptor completed normally; absent while a turn is open or before one closes.",
+                  "type": "boolean"
+                 }
+                },
+                "required": [
+                 "settledMs"
+                ]
+               },
+               "subagent": {
+                "description": "Identity of a descriptor-backed subagent session. `null` ⟺ no valid descriptor (missing, malformed, or unrecognized-version — deliberately undistinguished). The sentinel is deliberately serializable: a value pushed over JSON transports must survive `JSON.stringify` losslessly, where an `undefined` field would be dropped and a stale identity would survive on the receiving side. The entry itself stays non-optional.",
+                "oneOf": [
+                 {
+                  "type": "null",
+                  "const": null
+                 },
+                 {
+                  "type": "object",
+                  "properties": {
+                   "mode": {
+                    "type": "string",
+                    "const": "one-shot",
+                    "description": "A terminal one-shot child."
+                   },
+                   "label": {
+                    "description": "Optional durable creation label from the child's descriptor.",
+                    "type": "string"
+                   },
+                   "seq": {
+                    "type": "number",
+                    "description": "Seq of the `subagent/descriptor` event this identity was folded from. `session.isOwnSeq(seq)` proves the identity comes from the child's OWN log suffix — where a descriptor is immutable once appended — and not from a fork seed's replayed ancestor descriptor."
+                   }
+                  },
+                  "required": [
+                   "mode",
+                   "seq"
+                  ]
+                 },
+                 {
+                  "type": "object",
+                  "properties": {
+                   "mode": {
+                    "type": "string",
+                    "const": "continuable",
+                    "description": "A resumable conversation."
+                   },
+                   "label": {
+                    "type": "string",
+                    "description": "Durable creation label from the child's descriptor."
+                   },
+                   "seq": {
+                    "type": "number",
+                    "description": "Seq of the folded descriptor event; see the one-shot arm for the own-suffix proof."
+                   }
+                  },
+                  "required": [
+                   "mode",
+                   "label",
+                   "seq"
+                  ]
+                 }
+                ]
+               },
+               "title": {
+                "description": "The session's current normalized title — the latest `session/title` event's text (last-wins), or `null` before the first title lands. A plain string: the shape the client list rows consume.",
+                "oneOf": [
+                 {
+                  "type": "null",
+                  "const": null
+                 },
+                 {
+                  "type": "string"
+                 }
+                ]
+               },
+               "todos": {
+                "description": "The agent's current whole todo list (the latest `todo/write` snapshot), or `null` before the first write. Whole-value rule: every `todo/write` carries the complete replacement list, so the fold is last-wins. Excluded from Session summary payloads, with `null` kept outside the exclusion mark so the pre-first-write value stays expressible.",
+                "oneOf": [
+                 {
+                  "type": "null",
+                  "const": null
+                 },
+                 {
+                  "type": "array",
+                  "items": {
+                   "type": "object",
+                   "properties": {
+                    "content": {
+                     "type": "string",
+                     "description": "What this task is — a short imperative line shown in the UI."
+                    },
+                    "status": {
+                     "description": "Lifecycle state. `in_progress` marks a task being worked now; parallel work may mark several.",
+                     "type": "string",
+                     "enum": [
+                      "completed",
+                      "pending",
+                      "in_progress"
+                     ]
+                    }
+                   },
+                   "required": [
+                    "content",
+                    "status"
+                   ]
+                  }
+                 }
+                ]
+               },
+               "permissions": {
+                "description": "The session's current permission, folded from the three whole-value knob events (`permission/preset`, `sandbox/mode`, `approval/policy`) over the composition defaults. Selectable options come from the process-level catalog Remote. Key absence means no permission service is composed — clients hide the control.",
+                "type": "object",
+                "properties": {
+                 "currentValue": {
+                  "type": "string",
+                  "description": "The effective current value: a configured preset key, `auto`, or `custom`."
+                 }
+                },
+                "required": [
+                 "currentValue"
+                ]
+               },
+               "conversationContinuation": {
+                "description": "Eligible latest failed turn/end for an empty prompt, or null.",
+                "oneOf": [
+                 {
+                  "type": "null",
+                  "const": null
+                 },
+                 {
+                  "type": "number"
+                 }
+                ]
+               },
+               "sessionListMetadata": {
+                "description": "Persisted facts used to summarize a Session without activating it.",
+                "type": "object",
+                "properties": {
+                 "blank": {
+                  "description": "Whether the folded prefix contains no turn.",
+                  "type": "boolean"
+                 },
+                 "lastPromptAt": {
+                  "description": "Latest human-authored prompt time in the folded prefix.",
+                  "oneOf": [
+                   {
+                    "type": "null",
+                    "const": null
+                   },
+                   {
+                    "type": "number"
+                   }
+                  ]
+                 }
+                },
+                "required": [
+                 "blank",
+                 "lastPromptAt"
+                ]
+               },
+               "imageLimits": {
+                "description": "Image-intake limits enforced by the Session prompt endpoint. Boot constant, excluded from Session summary payloads: every Session shares it, so a list row would repeat one host-wide fact.",
+                "type": "object",
+                "properties": {
+                 "maxImageBytes": {
+                  "type": "number"
+                 },
+                 "maxImagesPerMessage": {
+                  "type": "number"
+                 },
+                 "maxMessageImageBytes": {
+                  "type": "number"
+                 },
+                 "maxImagePixels": {
+                  "type": "number"
+                 },
+                 "maxImageDimension": {
+                  "type": "number",
+                  "description": "Maximum intrinsic width and maximum intrinsic height in pixels for one image."
+                 },
+                 "mediaTypes": {
+                  "type": "array",
+                  "items": {
+                   "type": "string",
+                   "enum": [
+                    "image/png",
+                    "image/jpeg",
+                    "image/webp",
+                    "image/gif"
+                   ]
+                  }
+                 }
+                },
+                "required": [
+                 "maxImageBytes",
+                 "maxImagesPerMessage",
+                 "maxMessageImageBytes",
+                 "maxImagePixels",
+                 "maxImageDimension",
+                 "mediaTypes"
+                ]
+               },
+               "tokenUsage": {
+                "description": "Provider-reported usage accumulated across the complete durable log.",
+                "type": "object",
+                "properties": {
+                 "uncachedInputTokens": {
+                  "type": "number"
+                 },
+                 "outputTokens": {
+                  "type": "number"
+                 },
+                 "cacheReadTokens": {
+                  "type": "number"
+                 },
+                 "cacheWriteTokens": {
+                  "type": "number"
+                 }
+                },
+                "required": [
+                 "uncachedInputTokens",
+                 "outputTokens",
+                 "cacheReadTokens",
+                 "cacheWriteTokens"
+                ]
+               },
+               "contextPressure": {
+                "description": "Newest request pressure paired with the newest known route capacity.",
+                "type": "object",
+                "properties": {
+                 "pressureTokens": {
+                  "description": "Provider-reported prompt size of the most recent request: uncached input plus cache reads and writes. Response output is excluded, so this does not grow as the current turn streams. Absent until a provider reports usage.",
+                  "type": "number"
+                 },
+                 "projectedTokens": {
+                  "description": "What the NEXT request's prompt would cost: {@link pressureTokens} plus the heuristic repricing of everything the surface gained or lost since that sample. Only the delta is estimated, so the figure stays anchored to the provider while still reacting the moment a compaction shadows a span — which `pressureTokens` alone cannot do, since compaction reports no usage of its own. Absent until a provider reports usage.",
+                  "type": "number"
+                 },
+                 "contextWindow": {
+                  "description": "Newest recorded route capacity; absent when no adapter advertised one.",
+                  "type": "number"
+                 }
+                }
+               },
+               "contextBreakdown": {
+                "description": "Heuristic system/tools/message composition of the next request.",
+                "type": "object",
+                "properties": {
+                 "systemTokens": {
+                  "type": "number",
+                  "description": "Heuristic tokens of the last nonempty surviving system prompt in surface order; 0 when none exists."
+                 },
+                 "toolsTokens": {
+                  "type": "number",
+                  "description": "Heuristic tokens of the newest request envelope's tool schemas; 0 before any request."
+                 },
+                 "messageTokens": {
+                  "type": "number",
+                  "description": "Heuristic tokens of every other visible surface node, including superseded system prompts."
+                 }
+                },
+                "required": [
+                 "systemTokens",
+                 "toolsTokens",
+                 "messageTokens"
+                ]
+               },
+               "userQuestions": {
+                "description": "Timed questions that remain answerable in this Session, and the ones a late reply settled.",
+                "type": "object",
+                "properties": {
+                 "active": {
+                  "description": "Calls that can still take an answer, in ask order.",
+                  "type": "array",
+                  "items": {
+                   "type": "object",
+                   "properties": {
+                    "callId": {
+                     "type": "string"
+                    },
+                    "questions": {
+                     "type": "array",
+                     "items": {
+                      "type": "object",
+                      "properties": {
+                       "id": {
+                        "type": "string",
+                        "description": "Stable caller-provided question id, echoed in the answer."
+                       },
+                       "question": {
+                        "type": "string",
+                        "description": "The question to display."
+                       },
+                       "detail": {
+                        "description": "Optional supporting detail rendered with the question but kept out of option labels.",
+                        "type": "string"
+                       },
+                       "header": {
+                        "description": "Optional short heading/group label.",
+                        "type": "string"
+                       },
+                       "options": {
+                        "description": "Optional choices the UI can render as a menu.",
+                        "type": "array",
+                        "items": {
+                         "type": "object",
+                         "properties": {
+                          "label": {
+                           "type": "string",
+                           "description": "User-facing label."
+                          },
+                          "description": {
+                           "description": "Optional extra context rendered by capable UIs.",
+                           "type": "string"
+                          }
+                         },
+                         "required": [
+                          "label"
+                         ]
+                        }
+                       },
+                       "multiSelect": {
+                        "description": "Whether more than one option may be selected. Defaults to single-select.",
+                        "type": "boolean"
+                       },
+                       "intent": {
+                        "description": "Optional presentation intent for capable UIs; absent asks for the generic option list.",
+                        "oneOf": [
+                         {
+                          "type": "object",
+                          "properties": {
+                           "kind": {
+                            "type": "string",
+                            "const": "plan-review",
+                            "description": "A plan submitted for review: `detail` is the plan markdown `ask()` requires, and the decision approves or declines it."
+                           },
+                           "approve": {
+                            "type": "string",
+                            "description": "The option label that approves the plan; every other option declines it. Named rather than positional so no UI infers the verdict from option order. An `approve` naming no option of its own question is rejected at `ask()`."
+                           },
+                           "callId": {
+                            "description": "Logged tool invocation whose arguments contain the reviewed plan.",
+                            "type": "string"
+                           }
+                          },
+                          "required": [
+                           "kind",
+                           "approve"
+                          ]
+                         },
+                         {
+                          "type": "object",
+                          "properties": {
+                           "kind": {
+                            "type": "string",
+                            "const": "approval",
+                            "description": "A blocking permission decision with fixed actions and no free-text answer."
+                           },
+                           "approve": {
+                            "type": "string",
+                            "description": "Option label granting the scope described by the caller."
+                           },
+                           "reject": {
+                            "type": "string",
+                            "description": "Option label refusing the requested access."
+                           },
+                           "always": {
+                            "description": "Optional persistent grant offered only when the caller supports it.",
+                            "type": "string"
+                           },
+                           "subject": {
+                            "description": "Metadata for human recognition; the caller admits icon sources, which the UI may load as URLs. Never an authorization identity.",
+                            "type": "object",
+                            "properties": {
+                             "name": {
+                              "type": "string"
+                             },
+                             "icon": {
+                              "type": "string"
+                             }
+                            },
+                            "required": [
+                             "name"
+                            ]
+                           },
+                           "display": {
+                            "description": "Localized question and limited-grant label; fixed cards own reject/always wording. Option labels remain answer values.",
+                            "type": "object",
+                            "properties": {
+                             "question": {
+                              "allOf": [
+                               {
+                                "type": "object",
+                                "properties": {
+                                 "en": {
+                                  "type": "string"
+                                 }
+                                },
+                                "required": [
+                                 "en"
+                                ]
+                               },
+                               {
+                                "type": "object",
+                                "additionalProperties": {
+                                 "type": "string"
+                                }
+                               }
+                              ]
+                             },
+                             "detail": {
+                              "allOf": [
+                               {
+                                "type": "object",
+                                "properties": {
+                                 "en": {
+                                  "type": "string"
+                                 }
+                                },
+                                "required": [
+                                 "en"
+                                ]
+                               },
+                               {
+                                "type": "object",
+                                "additionalProperties": {
+                                 "type": "string"
+                                }
+                               }
+                              ]
+                             },
+                             "approve": {
+                              "allOf": [
+                               {
+                                "type": "object",
+                                "properties": {
+                                 "en": {
+                                  "type": "string"
+                                 }
+                                },
+                                "required": [
+                                 "en"
+                                ]
+                               },
+                               {
+                                "type": "object",
+                                "additionalProperties": {
+                                 "type": "string"
+                                }
+                               }
+                              ]
+                             }
+                            },
+                            "required": [
+                             "question"
+                            ]
+                           }
+                          },
+                          "required": [
+                           "kind",
+                           "approve",
+                           "reject"
+                          ]
+                         }
+                        ]
+                       }
+                      },
+                      "required": [
+                       "id",
+                       "question"
+                      ]
+                     }
+                    },
+                    "state": {
+                     "type": "string",
+                     "enum": [
+                      "open",
+                      "continued"
+                     ]
+                    }
+                   },
+                   "required": [
+                    "callId",
+                    "questions",
+                    "state"
+                   ]
+                  }
+                 },
+                 "settled": {
+                  "description": "Calls an answer settled, in settlement order.",
+                  "type": "array",
+                  "items": {
+                   "type": "object",
+                   "properties": {
+                    "callId": {
+                     "description": "The settled call.",
+                     "type": "string"
+                    },
+                    "answers": {
+                     "description": "The recorded batch, one entry per question; empty when the late reply carried none.",
+                     "type": "array",
+                     "items": {
+                      "type": "object",
+                      "properties": {
+                       "id": {
+                        "type": "string",
+                        "description": "The answered question id."
+                       },
+                       "selected": {
+                        "type": "array",
+                        "items": {
+                         "type": "string"
+                        },
+                        "description": "Selected option labels. May accompany custom text for a multi-select question."
+                       },
+                       "custom": {
+                        "description": "Optional free-text \"Other\" answer.",
+                        "type": "string"
+                       }
+                      },
+                      "required": [
+                       "id",
+                       "selected"
+                      ]
+                     }
+                    }
+                   },
+                   "required": [
+                    "callId",
+                    "answers"
+                   ]
+                  }
+                 }
+                },
+                "required": [
+                 "active",
+                 "settled"
+                ]
+               },
+               "forgeChangeRequests": {
+                "description": "Every change request bound to the Session, hidden ones included, in binding order.",
+                "type": "array",
+                "items": {
+                 "type": "object",
+                 "properties": {
+                  "url": {
+                   "description": "Web URL as first recorded.",
+                   "type": "string"
+                  },
+                  "origin": {
+                   "description": "How the change request became bound.",
+                   "type": "string",
+                   "enum": [
+                    "created",
+                    "referenced",
+                    "discovered",
+                    "tracked"
+                   ]
+                  },
+                  "dismissed": {
+                   "description": "Whether a dismissal hides the binding.",
+                   "type": "boolean"
+                  }
+                 },
+                 "required": [
+                  "url",
+                  "origin",
+                  "dismissed"
+                 ]
+                }
+               },
+               "forgeWorktree": {
+                "description": "The worktree the panel created for the Session while the Session works in it, else null.",
+                "oneOf": [
+                 {
+                  "type": "null",
+                  "const": null
+                 },
+                 {
+                  "type": "object",
+                  "properties": {
+                   "path": {
+                    "description": "Canonical checkout directory.",
+                    "type": "string"
+                   },
+                   "branch": {
+                    "description": "Branch created for the checkout.",
+                    "type": "string"
+                   },
+                   "from": {
+                    "description": "Requested base branch, or null when the checkout started from HEAD of the source checkout.",
+                    "oneOf": [
+                     {
+                      "type": "null",
+                      "const": null
+                     },
+                     {
+                      "type": "string"
+                     }
+                    ]
+                   },
+                   "baseCommit": {
+                    "description": "Commit object name the branch started from.",
+                    "type": "string"
+                   },
+                   "repositoryRoot": {
+                    "description": "Canonical root of the source checkout.",
+                    "type": "string"
+                   }
+                  },
+                  "required": [
+                   "path",
+                   "branch",
+                   "from",
+                   "baseCommit",
+                   "repositoryRoot"
+                  ]
+                 }
+                ]
+               },
+               "worktree": {
+                "description": "Checkouts recorded in the Session's log, in creation order.",
+                "type": "array",
+                "items": {
+                 "type": "object",
+                 "properties": {
+                  "worktree": {
+                   "type": "object",
+                   "properties": {
+                    "path": {
+                     "type": "string",
+                     "description": "Canonical absolute checkout directory in the filesystem provider's execution world."
+                    },
+                    "branch": {
+                     "type": "string",
+                     "description": "Newly created branch name."
+                    },
+                    "baseCommit": {
+                     "type": "string",
+                     "description": "Resolved commit object name; repository-local replacement refs can change its checked-out content."
+                    },
+                    "repositoryRoot": {
+                     "type": "string",
+                     "description": "Canonical root of the source checkout."
+                    }
+                   },
+                   "required": [
+                    "path",
+                    "branch",
+                    "baseCommit",
+                    "repositoryRoot"
+                   ]
+                  },
+                  "owned": {
+                   "description": "False for a creation inside the fork-inherited prefix.",
+                   "type": "boolean"
+                  }
+                 },
+                 "required": [
+                  "worktree",
+                  "owned"
+                 ]
+                }
+               },
+               "forkLineage": {
+                "description": "Branch facts one reader was given for a branch of a shared Session.",
+                "type": "object",
+                "properties": {
+                 "origin": {
+                  "description": "How the Session came to exist; only `fork` is published under this key.",
+                  "type": "string",
+                  "const": "fork"
+                 },
+                 "sourceSessionId": {
+                  "description": "Session the branch was cut from.",
+                  "type": "string"
+                 },
+                 "authoredByViewer": {
+                  "description": "True when the reader created the branch it is reading.",
+                  "type": "boolean"
+                 },
+                 "workspaceReadOnly": {
+                  "description": "True when the branch's workspace stays read-only for its reader.",
+                  "type": "boolean"
+                 }
+                },
+                "required": [
+                 "origin",
+                 "sourceSessionId",
+                 "authoredByViewer",
+                 "workspaceReadOnly"
+                ]
+               },
+               "goal": {
+                "description": "The session's current goal and admitted-round count, or `null` before the first create and after a clear tombstone. `goal/change` supplies the whole lifecycle value; matching admitted `user/message` events advance `roundsStarted`.",
+                "oneOf": [
+                 {
+                  "type": "null",
+                  "const": null
+                 },
+                 {
+                  "type": "object",
+                  "properties": {
+                   "goal": {
+                    "description": "Current durable goal snapshot (the CAS ref for mutations rides on it).",
+                    "type": "object",
+                    "properties": {
+                     "objective": {
+                      "description": "Human-requested completion objective.",
+                      "type": "string"
+                     },
+                     "phase": {
+                      "description": "Durable lifecycle phase.",
+                      "type": "string",
+                      "enum": [
+                       "active",
+                       "paused",
+                       "blocked",
+                       "complete"
+                      ]
+                     },
+                     "blockedReason": {
+                      "description": "Present exactly while `phase` is `blocked`.",
+                      "type": "object",
+                      "properties": {
+                       "code": {
+                        "description": "Stable lower-kebab-case classification chosen by the blocking policy.",
+                        "type": "string"
+                       },
+                       "message": {
+                        "description": "Non-empty explanation shown to humans and models.",
+                        "type": "string"
+                       }
+                      },
+                      "required": [
+                       "code",
+                       "message"
+                      ]
+                     },
+                     "maxGoalRounds": {
+                      "description": "Total admitted goal-round cap.",
+                      "type": "number"
+                     },
+                     "id": {
+                      "description": "Stable goal identity.",
+                      "type": "string"
+                     },
+                     "revision": {
+                      "description": "Positive revision; every durable mutation increments it.",
+                      "type": "number"
+                     }
+                    },
+                    "required": [
+                     "objective",
+                     "phase",
+                     "maxGoalRounds",
+                     "id",
+                     "revision"
+                    ]
+                   },
+                   "roundsStarted": {
+                    "description": "Highest admitted round number for this goal.",
+                    "type": "number"
+                   },
+                   "createdAt": {
+                    "description": "Epoch milliseconds of the create mutation.",
+                    "type": "number"
+                   },
+                   "updatedAt": {
+                    "description": "Epoch milliseconds of the latest mutation.",
+                    "type": "number"
+                   }
+                  },
+                  "required": [
+                   "goal",
+                   "roundsStarted",
+                   "createdAt",
+                   "updatedAt"
+                  ]
+                 }
+                ]
+               },
+               "plan": {
+                "description": "Plan collaboration state folded from the plan command lifecycle and `plan/mode` events.",
+                "type": "object",
+                "properties": {
+                 "active": {
+                  "type": "boolean"
+                 },
+                 "pending": {
+                  "type": "boolean"
+                 }
+                },
+                "required": [
+                 "active",
+                 "pending"
+                ]
+               }
+              }
+             },
+             {
+              "type": "object",
+              "additionalProperties": {}
+             }
+            ]
+           }
+          },
+          "required": [
+           "asOfSeq",
+           "values"
+          ]
+         }
+        }
+       },
+       "required": [
+        "projections"
+       ]
+      }
+     },
+     "required": [
+      "type",
+      "value"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string",
+       "const": "projection"
+      },
+      "sessionId": {
+       "type": "string"
+      },
+      "seq": {
+       "description": "Seq of the committed event that caused every listed change.",
+       "type": "number"
+      },
+      "changes": {
+       "description": "One entry per client-visible key whose view the event changed, in registration order without duplicate keys, with the key's new value as `val`. A key absent from `changes` is unchanged; unlike a baseline, absence does not mean an absent capability.",
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "key": {
+          "type": "string"
+         },
+         "val": {
+          "allOf": [
+           {}
+          ]
+         }
+        },
+        "required": [
+         "key",
+         "val"
+        ]
+       }
+      }
+     },
+     "required": [
+      "type",
+      "sessionId",
+      "seq",
+      "changes"
+     ]
+    }
+   ]
+  },
+  "SessionCreateRequest": {
+   "type": "object",
+   "properties": {
+    "workspaceId": {
+     "description": "Workspace the Session joins; exclusive with `cwd`.",
+     "type": "string"
+    },
+    "cwd": {
+     "description": "Directory the Session owns when no Workspace is named.",
+     "type": "string"
+    },
+    "sessionId": {
+     "description": "Blank Session to reuse while it is reusable, or the identity of a new Session when none is stored under it.",
+     "type": "string"
+    },
+    "agentPreset": {
+     "description": "Preset the Session runs, replacing a reused Session's recorded preset; the configured default when omitted.",
+     "type": "string"
+    }
+   }
+  },
+  "SessionCreateResult": {
+   "type": "object",
+   "properties": {
+    "sessionId": {
+     "description": "The created or reused Session, which may differ from the requested `sessionId`.",
+     "type": "string"
+    },
+    "agentPreset": {
+     "description": "Preset the Session runs, when the deployment composes a preset roster.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "sessionId"
+   ]
+  },
+  "SessionFollowRequest": {
+   "type": "object",
+   "properties": {
+    "address": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "type": "string",
+         "const": "session"
+        },
+        "sessionId": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "kind",
+        "sessionId"
+       ]
+      },
+      {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "type": "string",
+         "const": "subagent"
+        },
+        "parentSessionId": {
+         "type": "string"
+        },
+        "childSessionId": {
+         "type": "string"
+        },
+        "mode": {
+         "type": "string",
+         "enum": [
+          "one-shot",
+          "continuable",
+          "unknown"
+         ]
+        }
+       },
+       "required": [
+        "kind",
+        "parentSessionId",
+        "childSessionId",
+        "mode"
+       ]
+      }
+     ]
+    },
+    "activate": {
+     "description": "Request background activation; omission leaves the read passive.",
+     "type": "boolean"
+    },
+    "assistantStream": {
+     "description": "Include process-local assistant presentation frames for the Web client.",
+     "type": "boolean",
+     "const": true
+    },
+    "maxMessages": {
+     "type": "number"
+    },
+    "turnWindow": {
+     "description": "Stop at a Turn start after both minima, unless maxMessages or history exhaustion wins.",
+     "type": "object",
+     "properties": {
+      "minMessages": {
+       "description": "Minimum append-origin user/assistant messages; must not exceed maxMessages.",
+       "type": "number"
+      },
+      "minTurns": {
+       "description": "Minimum Turn starts crossed, including the partial Turn at beforeSeq.",
+       "type": "number"
+      }
+     },
+     "required": [
+      "minMessages",
+      "minTurns"
+     ]
+    }
+   },
+   "required": [
+    "address"
+   ]
+  },
+  "SessionFollowResult": {
+   "oneOf": [
+    {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string",
+       "const": "event"
+      },
+      "event": {
+       "type": "object",
+       "properties": {
+        "type": {
+         "type": "string"
+        },
+        "seq": {
+         "type": "number"
+        },
+        "time": {
+         "type": "number"
+        },
+        "data": {
+         "allOf": [
+          {}
+         ]
+        },
+        "ignorable": {
+         "type": "boolean",
+         "const": true
+        },
+        "sourceEventSeqs": {
+         "description": "Earlier sources on current surface events; opaque JSON on unknown ignorable events.",
+         "allOf": [
+          {}
+         ]
+        },
+        "surfaceOp": {
+         "description": "Canonical placement on current surface events; opaque JSON on unknown ignorable events.",
+         "allOf": [
+          {}
+         ]
+        }
+       },
+       "required": [
+        "type",
+        "seq",
+        "time",
+        "data"
+       ]
+      }
+     },
+     "required": [
+      "type",
+      "event"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string",
+       "const": "snapshot"
+      },
+      "header": {
+       "type": "object",
+       "properties": {
+        "version": {
+         "type": "number"
+        },
+        "id": {
+         "type": "string"
+        },
+        "createdAt": {
+         "type": "number"
+        },
+        "cwd": {
+         "type": "string"
+        },
+        "parentSession": {
+         "type": "string"
+        },
+        "isSeeded": {
+         "description": "Whether the Session contains a fork-inherited prefix.",
+         "type": "boolean"
+        },
+        "origin": {
+         "type": "string",
+         "const": "subagent"
+        },
+        "delegationDepth": {
+         "type": "number"
+        },
+        "agentPreset": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "version",
+        "id",
+        "createdAt",
+        "isSeeded"
+       ]
+      },
+      "cursor": {
+       "type": "number"
+      },
+      "records": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "type": {
+          "type": "string",
+          "const": "event"
+         },
+         "event": {
+          "type": "object",
+          "properties": {
+           "type": {
+            "type": "string"
+           },
+           "seq": {
+            "type": "number"
+           },
+           "time": {
+            "type": "number"
+           },
+           "data": {
+            "allOf": [
+             {}
+            ]
+           },
+           "ignorable": {
+            "type": "boolean",
+            "const": true
+           },
+           "sourceEventSeqs": {
+            "description": "Earlier sources on current surface events; opaque JSON on unknown ignorable events.",
+            "allOf": [
+             {}
+            ]
+           },
+           "surfaceOp": {
+            "description": "Canonical placement on current surface events; opaque JSON on unknown ignorable events.",
+            "allOf": [
+             {}
+            ]
+           }
+          },
+          "required": [
+           "type",
+           "seq",
+           "time",
+           "data"
+          ]
+         }
+        },
+        "required": [
+         "type",
+         "event"
+        ]
+       }
+      },
+      "hasMore": {
+       "type": "boolean"
+      },
+      "projections": {
+       "type": "object",
+       "properties": {
+        "asOfSeq": {
+         "type": "number"
+        },
+        "values": {
+         "description": "Provider-validated values; omitted keys are absent capabilities at this cut.",
+         "allOf": [
+          {
+           "type": "object",
+           "properties": {
+            "inbox": {
+             "description": "Pending agent input reconstructed from durable inbox splices.",
+             "type": "object",
+             "properties": {
+              "next-turn": {
+               "type": "array",
+               "items": {}
+              },
+              "next-step": {
+               "type": "array",
+               "items": {}
+              }
+             },
+             "required": [
+              "next-turn",
+              "next-step"
+             ]
+            },
+            "modelSelection": {
+             "description": "Recorded model selection for the next model step and the latest request.",
+             "type": "object",
+             "properties": {
+              "lastUsed": {
+               "description": "Selection used by the latest recorded model request.",
+               "oneOf": [
+                {
+                 "type": "null",
+                 "const": null
+                },
+                {
+                 "type": "object",
+                 "properties": {
+                  "provider": {
+                   "type": "string",
+                   "description": "Registered provider route."
+                  },
+                  "model": {
+                   "type": "string",
+                   "description": "Provider-owned model id."
+                  },
+                  "reasoningEffort": {
+                   "description": "Adapter-owned reasoning effort, or provider/default behavior when absent.",
+                   "type": "string"
+                  }
+                 },
+                 "required": [
+                  "provider",
+                  "model"
+                 ]
+                }
+               ]
+              },
+              "next": {
+               "description": "Selection the next model step uses; null while the Agent's initial options supply the route.",
+               "oneOf": [
+                {
+                 "type": "null",
+                 "const": null
+                },
+                {
+                 "type": "object",
+                 "properties": {
+                  "provider": {
+                   "type": "string",
+                   "description": "Registered provider route."
+                  },
+                  "model": {
+                   "type": "string",
+                   "description": "Provider-owned model id."
+                  },
+                  "reasoningEffort": {
+                   "description": "Adapter-owned reasoning effort, or provider/default behavior when absent.",
+                   "type": "string"
+                  }
+                 },
+                 "required": [
+                  "provider",
+                  "model"
+                 ]
+                }
+               ]
+              }
+             },
+             "required": [
+              "lastUsed",
+              "next"
+             ]
+            },
+            "actionCards": {
+             "description": "Action card proposals and decisions for the currently open Session.",
+             "type": "object",
+             "properties": {
+              "proposals": {
+               "type": "object",
+               "additionalProperties": {
+                "type": "object",
+                "properties": {
+                 "callId": {
+                  "description": "Id of the logged tool call.",
+                  "type": "string"
+                 },
+                 "turn": {
+                  "description": "Turn whose answer the card follows.",
+                  "type": "number"
+                 },
+                 "action": {
+                  "description": "Registered action kind named by the call.",
+                  "type": "string"
+                 },
+                 "title": {
+                  "type": "string"
+                 },
+                 "brief": {
+                  "description": "What the action does, in the user's language.",
+                  "type": "string"
+                 },
+                 "details": {
+                  "description": "Fields the kind's skill asks for.",
+                  "type": "object",
+                  "additionalProperties": {}
+                 }
+                },
+                "required": [
+                 "callId",
+                 "turn",
+                 "action",
+                 "title",
+                 "brief",
+                 "details"
+                ]
+               }
+              },
+              "decisions": {
+               "type": "object",
+               "additionalProperties": {
+                "type": "object",
+                "properties": {
+                 "callId": {
+                  "type": "string"
+                 },
+                 "action": {
+                  "type": "string"
+                 },
+                 "phase": {
+                  "type": "string"
+                 },
+                 "data": {
+                  "description": "Kind-defined fields such as a chosen location or a created package.",
+                  "oneOf": [
+                   {},
+                   {
+                    "type": "object",
+                    "additionalProperties": {}
+                   }
+                  ]
+                 }
+                },
+                "required": [
+                 "callId",
+                 "action",
+                 "phase"
+                ]
+               }
+              }
+             },
+             "required": [
+              "proposals",
+              "decisions"
+             ]
+            },
+            "agentPreset": {
+             "description": "Preset the Session runs, or null when the deployment composes none.",
+             "oneOf": [
+              {
+               "type": "null",
+               "const": null
+              },
+              {
+               "type": "string"
+              }
+             ]
+            },
+            "agentTeam": {
+             "description": "Saved selection and non-deleted task board of the Team rooted at the projected Session.",
+             "type": "object",
+             "properties": {
+              "enabled": {
+               "type": "boolean"
+              },
+              "tasks": {
+               "type": "array",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "id": {
+                  "type": "string"
+                 },
+                 "revision": {
+                  "type": "number"
+                 },
+                 "subject": {
+                  "type": "string"
+                 },
+                 "description": {
+                  "type": "string"
+                 },
+                 "status": {
+                  "type": "string",
+                  "enum": [
+                   "completed",
+                   "pending",
+                   "in_progress",
+                   "deleted"
+                  ]
+                 },
+                 "blockedBy": {
+                  "type": "array",
+                  "items": {
+                   "type": "string"
+                  }
+                 },
+                 "writeScopes": {
+                  "type": "array",
+                  "items": {
+                   "type": "string"
+                  }
+                 },
+                 "ownerId": {
+                  "type": "string"
+                 },
+                 "ownerName": {
+                  "description": "Immutable agent path captured at assignment; absent on unnamed historical owners.",
+                  "type": "string"
+                 },
+                 "ready": {
+                  "type": "boolean"
+                 },
+                 "writeScopeWarnings": {
+                  "type": "array",
+                  "items": {
+                   "type": "string"
+                  }
+                 }
+                },
+                "required": [
+                 "id",
+                 "revision",
+                 "subject",
+                 "description",
+                 "status",
+                 "blockedBy",
+                 "writeScopes",
+                 "ready",
+                 "writeScopeWarnings"
+                ]
+               }
+              },
+              "failure": {
+               "type": "string"
+              }
+             },
+             "required": [
+              "enabled",
+              "tasks"
+             ]
+            },
+            "workingDirectory": {
+             "description": "Recorded current directory for Session observations, or null when none is recorded.",
+             "oneOf": [
+              {
+               "type": "null",
+               "const": null
+              },
+              {
+               "type": "string"
+              }
+             ]
+            },
+            "subagentCatalog": {
+             "description": "Direct children in parent catalog event order, excluding fork-inherited facts.",
+             "type": "array",
+             "items": {
+              "oneOf": [
+               {
+                "type": "object",
+                "properties": {
+                 "id": {
+                  "type": "string"
+                 },
+                 "createdAt": {
+                  "type": "number"
+                 },
+                 "mode": {
+                  "description": "A terminal one-shot child.",
+                  "type": "string",
+                  "const": "one-shot"
+                 },
+                 "label": {
+                  "description": "Optional durable creation label from the parent catalog.",
+                  "type": "string"
+                 }
+                },
+                "required": [
+                 "id",
+                 "createdAt",
+                 "mode"
+                ]
+               },
+               {
+                "type": "object",
+                "properties": {
+                 "id": {
+                  "type": "string"
+                 },
+                 "createdAt": {
+                  "type": "number"
+                 },
+                 "mode": {
+                  "description": "An external execution without a local child Session.",
+                  "type": "string",
+                  "const": "external"
+                 },
+                 "label": {
+                  "description": "Optional durable creation label from the parent catalog.",
+                  "type": "string"
+                 },
+                 "name": {
+                  "description": "Name unique among the parent's children; absent on historical entries.",
+                  "type": "string"
+                 }
+                },
+                "required": [
+                 "id",
+                 "createdAt",
+                 "mode"
+                ]
+               },
+               {
+                "type": "object",
+                "properties": {
+                 "id": {
+                  "type": "string"
+                 },
+                 "createdAt": {
+                  "type": "number"
+                 },
+                 "mode": {
+                  "description": "A resumable conversation.",
+                  "type": "string",
+                  "const": "continuable"
+                 },
+                 "label": {
+                  "description": "Durable creation label from the parent catalog.",
+                  "type": "string"
+                 },
+                 "name": {
+                  "description": "Name unique among the parent's children; absent on historical entries.",
+                  "type": "string"
+                 }
+                },
+                "required": [
+                 "id",
+                 "createdAt",
+                 "mode",
+                 "label"
+                ]
+               },
+               {
+                "type": "object",
+                "properties": {
+                 "id": {
+                  "type": "string"
+                 },
+                 "createdAt": {
+                  "type": "number"
+                 },
+                 "mode": {
+                  "type": "string",
+                  "const": "unknown"
+                 },
+                 "label": {
+                  "type": "string"
+                 }
+                },
+                "required": [
+                 "id",
+                 "createdAt",
+                 "mode"
+                ]
+               }
+              ]
+             }
+            },
+            "subagentTiming": {
+             "description": "Active-turn duration and latest closed-turn completion for a descriptor-backed subagent session.",
+             "type": "object",
+             "properties": {
+              "settledMs": {
+               "type": "number",
+               "description": "Milliseconds accumulated across completed turns after the child's own descriptor."
+              },
+              "active": {
+               "description": "Same-cut bounds of the currently open turn, when one has not reached `turn/end`.",
+               "type": "object",
+               "properties": {
+                "since": {
+                 "type": "number",
+                 "description": "Start of the open turn."
+                },
+                "through": {
+                 "type": "number",
+                 "description": "Latest event time folded into this projection cut."
+                }
+               },
+               "required": [
+                "since",
+                "through"
+               ]
+              },
+              "lastTurnCompleted": {
+               "description": "Whether the latest closed turn after the child's own descriptor completed normally; absent while a turn is open or before one closes.",
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "settledMs"
+             ]
+            },
+            "subagent": {
+             "description": "Identity of a descriptor-backed subagent session. `null` ⟺ no valid descriptor (missing, malformed, or unrecognized-version — deliberately undistinguished). The sentinel is deliberately serializable: a value pushed over JSON transports must survive `JSON.stringify` losslessly, where an `undefined` field would be dropped and a stale identity would survive on the receiving side. The entry itself stays non-optional.",
+             "oneOf": [
+              {
+               "type": "null",
+               "const": null
+              },
+              {
+               "type": "object",
+               "properties": {
+                "mode": {
+                 "type": "string",
+                 "const": "one-shot",
+                 "description": "A terminal one-shot child."
+                },
+                "label": {
+                 "description": "Optional durable creation label from the child's descriptor.",
+                 "type": "string"
+                },
+                "seq": {
+                 "type": "number",
+                 "description": "Seq of the `subagent/descriptor` event this identity was folded from. `session.isOwnSeq(seq)` proves the identity comes from the child's OWN log suffix — where a descriptor is immutable once appended — and not from a fork seed's replayed ancestor descriptor."
+                }
+               },
+               "required": [
+                "mode",
+                "seq"
+               ]
+              },
+              {
+               "type": "object",
+               "properties": {
+                "mode": {
+                 "type": "string",
+                 "const": "continuable",
+                 "description": "A resumable conversation."
+                },
+                "label": {
+                 "type": "string",
+                 "description": "Durable creation label from the child's descriptor."
+                },
+                "seq": {
+                 "type": "number",
+                 "description": "Seq of the folded descriptor event; see the one-shot arm for the own-suffix proof."
+                }
+               },
+               "required": [
+                "mode",
+                "label",
+                "seq"
+               ]
+              }
+             ]
+            },
+            "title": {
+             "description": "The session's current normalized title — the latest `session/title` event's text (last-wins), or `null` before the first title lands. A plain string: the shape the client list rows consume.",
+             "oneOf": [
+              {
+               "type": "null",
+               "const": null
+              },
+              {
+               "type": "string"
+              }
+             ]
+            },
+            "todos": {
+             "description": "The agent's current whole todo list (the latest `todo/write` snapshot), or `null` before the first write. Whole-value rule: every `todo/write` carries the complete replacement list, so the fold is last-wins. Excluded from Session summary payloads, with `null` kept outside the exclusion mark so the pre-first-write value stays expressible.",
+             "oneOf": [
+              {
+               "type": "null",
+               "const": null
+              },
+              {
+               "type": "array",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "content": {
+                  "type": "string",
+                  "description": "What this task is — a short imperative line shown in the UI."
+                 },
+                 "status": {
+                  "description": "Lifecycle state. `in_progress` marks a task being worked now; parallel work may mark several.",
+                  "type": "string",
+                  "enum": [
+                   "completed",
+                   "pending",
+                   "in_progress"
+                  ]
+                 }
+                },
+                "required": [
+                 "content",
+                 "status"
+                ]
+               }
+              }
+             ]
+            },
+            "permissions": {
+             "description": "The session's current permission, folded from the three whole-value knob events (`permission/preset`, `sandbox/mode`, `approval/policy`) over the composition defaults. Selectable options come from the process-level catalog Remote. Key absence means no permission service is composed — clients hide the control.",
+             "type": "object",
+             "properties": {
+              "currentValue": {
+               "type": "string",
+               "description": "The effective current value: a configured preset key, `auto`, or `custom`."
+              }
+             },
+             "required": [
+              "currentValue"
+             ]
+            },
+            "conversationContinuation": {
+             "description": "Eligible latest failed turn/end for an empty prompt, or null.",
+             "oneOf": [
+              {
+               "type": "null",
+               "const": null
+              },
+              {
+               "type": "number"
+              }
+             ]
+            },
+            "sessionListMetadata": {
+             "description": "Persisted facts used to summarize a Session without activating it.",
+             "type": "object",
+             "properties": {
+              "blank": {
+               "description": "Whether the folded prefix contains no turn.",
+               "type": "boolean"
+              },
+              "lastPromptAt": {
+               "description": "Latest human-authored prompt time in the folded prefix.",
+               "oneOf": [
+                {
+                 "type": "null",
+                 "const": null
+                },
+                {
+                 "type": "number"
+                }
+               ]
+              }
+             },
+             "required": [
+              "blank",
+              "lastPromptAt"
+             ]
+            },
+            "imageLimits": {
+             "description": "Image-intake limits enforced by the Session prompt endpoint. Boot constant, excluded from Session summary payloads: every Session shares it, so a list row would repeat one host-wide fact.",
+             "type": "object",
+             "properties": {
+              "maxImageBytes": {
+               "type": "number"
+              },
+              "maxImagesPerMessage": {
+               "type": "number"
+              },
+              "maxMessageImageBytes": {
+               "type": "number"
+              },
+              "maxImagePixels": {
+               "type": "number"
+              },
+              "maxImageDimension": {
+               "type": "number",
+               "description": "Maximum intrinsic width and maximum intrinsic height in pixels for one image."
+              },
+              "mediaTypes": {
+               "type": "array",
+               "items": {
+                "type": "string",
+                "enum": [
+                 "image/png",
+                 "image/jpeg",
+                 "image/webp",
+                 "image/gif"
+                ]
+               }
+              }
+             },
+             "required": [
+              "maxImageBytes",
+              "maxImagesPerMessage",
+              "maxMessageImageBytes",
+              "maxImagePixels",
+              "maxImageDimension",
+              "mediaTypes"
+             ]
+            },
+            "tokenUsage": {
+             "description": "Provider-reported usage accumulated across the complete durable log.",
+             "type": "object",
+             "properties": {
+              "uncachedInputTokens": {
+               "type": "number"
+              },
+              "outputTokens": {
+               "type": "number"
+              },
+              "cacheReadTokens": {
+               "type": "number"
+              },
+              "cacheWriteTokens": {
+               "type": "number"
+              }
+             },
+             "required": [
+              "uncachedInputTokens",
+              "outputTokens",
+              "cacheReadTokens",
+              "cacheWriteTokens"
+             ]
+            },
+            "contextPressure": {
+             "description": "Newest request pressure paired with the newest known route capacity.",
+             "type": "object",
+             "properties": {
+              "pressureTokens": {
+               "description": "Provider-reported prompt size of the most recent request: uncached input plus cache reads and writes. Response output is excluded, so this does not grow as the current turn streams. Absent until a provider reports usage.",
+               "type": "number"
+              },
+              "projectedTokens": {
+               "description": "What the NEXT request's prompt would cost: {@link pressureTokens} plus the heuristic repricing of everything the surface gained or lost since that sample. Only the delta is estimated, so the figure stays anchored to the provider while still reacting the moment a compaction shadows a span — which `pressureTokens` alone cannot do, since compaction reports no usage of its own. Absent until a provider reports usage.",
+               "type": "number"
+              },
+              "contextWindow": {
+               "description": "Newest recorded route capacity; absent when no adapter advertised one.",
+               "type": "number"
+              }
+             }
+            },
+            "contextBreakdown": {
+             "description": "Heuristic system/tools/message composition of the next request.",
+             "type": "object",
+             "properties": {
+              "systemTokens": {
+               "type": "number",
+               "description": "Heuristic tokens of the last nonempty surviving system prompt in surface order; 0 when none exists."
+              },
+              "toolsTokens": {
+               "type": "number",
+               "description": "Heuristic tokens of the newest request envelope's tool schemas; 0 before any request."
+              },
+              "messageTokens": {
+               "type": "number",
+               "description": "Heuristic tokens of every other visible surface node, including superseded system prompts."
+              }
+             },
+             "required": [
+              "systemTokens",
+              "toolsTokens",
+              "messageTokens"
+             ]
+            },
+            "userQuestions": {
+             "description": "Timed questions that remain answerable in this Session, and the ones a late reply settled.",
+             "type": "object",
+             "properties": {
+              "active": {
+               "description": "Calls that can still take an answer, in ask order.",
+               "type": "array",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "callId": {
+                  "type": "string"
+                 },
+                 "questions": {
+                  "type": "array",
+                  "items": {
+                   "type": "object",
+                   "properties": {
+                    "id": {
+                     "type": "string",
+                     "description": "Stable caller-provided question id, echoed in the answer."
+                    },
+                    "question": {
+                     "type": "string",
+                     "description": "The question to display."
+                    },
+                    "detail": {
+                     "description": "Optional supporting detail rendered with the question but kept out of option labels.",
+                     "type": "string"
+                    },
+                    "header": {
+                     "description": "Optional short heading/group label.",
+                     "type": "string"
+                    },
+                    "options": {
+                     "description": "Optional choices the UI can render as a menu.",
+                     "type": "array",
+                     "items": {
+                      "type": "object",
+                      "properties": {
+                       "label": {
+                        "type": "string",
+                        "description": "User-facing label."
+                       },
+                       "description": {
+                        "description": "Optional extra context rendered by capable UIs.",
+                        "type": "string"
+                       }
+                      },
+                      "required": [
+                       "label"
+                      ]
+                     }
+                    },
+                    "multiSelect": {
+                     "description": "Whether more than one option may be selected. Defaults to single-select.",
+                     "type": "boolean"
+                    },
+                    "intent": {
+                     "description": "Optional presentation intent for capable UIs; absent asks for the generic option list.",
+                     "oneOf": [
+                      {
+                       "type": "object",
+                       "properties": {
+                        "kind": {
+                         "type": "string",
+                         "const": "plan-review",
+                         "description": "A plan submitted for review: `detail` is the plan markdown `ask()` requires, and the decision approves or declines it."
+                        },
+                        "approve": {
+                         "type": "string",
+                         "description": "The option label that approves the plan; every other option declines it. Named rather than positional so no UI infers the verdict from option order. An `approve` naming no option of its own question is rejected at `ask()`."
+                        },
+                        "callId": {
+                         "description": "Logged tool invocation whose arguments contain the reviewed plan.",
+                         "type": "string"
+                        }
+                       },
+                       "required": [
+                        "kind",
+                        "approve"
+                       ]
+                      },
+                      {
+                       "type": "object",
+                       "properties": {
+                        "kind": {
+                         "type": "string",
+                         "const": "approval",
+                         "description": "A blocking permission decision with fixed actions and no free-text answer."
+                        },
+                        "approve": {
+                         "type": "string",
+                         "description": "Option label granting the scope described by the caller."
+                        },
+                        "reject": {
+                         "type": "string",
+                         "description": "Option label refusing the requested access."
+                        },
+                        "always": {
+                         "description": "Optional persistent grant offered only when the caller supports it.",
+                         "type": "string"
+                        },
+                        "subject": {
+                         "description": "Metadata for human recognition; the caller admits icon sources, which the UI may load as URLs. Never an authorization identity.",
+                         "type": "object",
+                         "properties": {
+                          "name": {
+                           "type": "string"
+                          },
+                          "icon": {
+                           "type": "string"
+                          }
+                         },
+                         "required": [
+                          "name"
+                         ]
+                        },
+                        "display": {
+                         "description": "Localized question and limited-grant label; fixed cards own reject/always wording. Option labels remain answer values.",
+                         "type": "object",
+                         "properties": {
+                          "question": {
+                           "allOf": [
+                            {
+                             "type": "object",
+                             "properties": {
+                              "en": {
+                               "type": "string"
+                              }
+                             },
+                             "required": [
+                              "en"
+                             ]
+                            },
+                            {
+                             "type": "object",
+                             "additionalProperties": {
+                              "type": "string"
+                             }
+                            }
+                           ]
+                          },
+                          "detail": {
+                           "allOf": [
+                            {
+                             "type": "object",
+                             "properties": {
+                              "en": {
+                               "type": "string"
+                              }
+                             },
+                             "required": [
+                              "en"
+                             ]
+                            },
+                            {
+                             "type": "object",
+                             "additionalProperties": {
+                              "type": "string"
+                             }
+                            }
+                           ]
+                          },
+                          "approve": {
+                           "allOf": [
+                            {
+                             "type": "object",
+                             "properties": {
+                              "en": {
+                               "type": "string"
+                              }
+                             },
+                             "required": [
+                              "en"
+                             ]
+                            },
+                            {
+                             "type": "object",
+                             "additionalProperties": {
+                              "type": "string"
+                             }
+                            }
+                           ]
+                          }
+                         },
+                         "required": [
+                          "question"
+                         ]
+                        }
+                       },
+                       "required": [
+                        "kind",
+                        "approve",
+                        "reject"
+                       ]
+                      }
+                     ]
+                    }
+                   },
+                   "required": [
+                    "id",
+                    "question"
+                   ]
+                  }
+                 },
+                 "state": {
+                  "type": "string",
+                  "enum": [
+                   "open",
+                   "continued"
+                  ]
+                 }
+                },
+                "required": [
+                 "callId",
+                 "questions",
+                 "state"
+                ]
+               }
+              },
+              "settled": {
+               "description": "Calls an answer settled, in settlement order.",
+               "type": "array",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "callId": {
+                  "description": "The settled call.",
+                  "type": "string"
+                 },
+                 "answers": {
+                  "description": "The recorded batch, one entry per question; empty when the late reply carried none.",
+                  "type": "array",
+                  "items": {
+                   "type": "object",
+                   "properties": {
+                    "id": {
+                     "type": "string",
+                     "description": "The answered question id."
+                    },
+                    "selected": {
+                     "type": "array",
+                     "items": {
+                      "type": "string"
+                     },
+                     "description": "Selected option labels. May accompany custom text for a multi-select question."
+                    },
+                    "custom": {
+                     "description": "Optional free-text \"Other\" answer.",
+                     "type": "string"
+                    }
+                   },
+                   "required": [
+                    "id",
+                    "selected"
+                   ]
+                  }
+                 }
+                },
+                "required": [
+                 "callId",
+                 "answers"
+                ]
+               }
+              }
+             },
+             "required": [
+              "active",
+              "settled"
+             ]
+            },
+            "forgeChangeRequests": {
+             "description": "Every change request bound to the Session, hidden ones included, in binding order.",
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "url": {
+                "description": "Web URL as first recorded.",
+                "type": "string"
+               },
+               "origin": {
+                "description": "How the change request became bound.",
+                "type": "string",
+                "enum": [
+                 "created",
+                 "referenced",
+                 "discovered",
+                 "tracked"
+                ]
+               },
+               "dismissed": {
+                "description": "Whether a dismissal hides the binding.",
+                "type": "boolean"
+               }
+              },
+              "required": [
+               "url",
+               "origin",
+               "dismissed"
+              ]
+             }
+            },
+            "forgeWorktree": {
+             "description": "The worktree the panel created for the Session while the Session works in it, else null.",
+             "oneOf": [
+              {
+               "type": "null",
+               "const": null
+              },
+              {
+               "type": "object",
+               "properties": {
+                "path": {
+                 "description": "Canonical checkout directory.",
+                 "type": "string"
+                },
+                "branch": {
+                 "description": "Branch created for the checkout.",
+                 "type": "string"
+                },
+                "from": {
+                 "description": "Requested base branch, or null when the checkout started from HEAD of the source checkout.",
+                 "oneOf": [
+                  {
+                   "type": "null",
+                   "const": null
+                  },
+                  {
+                   "type": "string"
+                  }
+                 ]
+                },
+                "baseCommit": {
+                 "description": "Commit object name the branch started from.",
+                 "type": "string"
+                },
+                "repositoryRoot": {
+                 "description": "Canonical root of the source checkout.",
+                 "type": "string"
+                }
+               },
+               "required": [
+                "path",
+                "branch",
+                "from",
+                "baseCommit",
+                "repositoryRoot"
+               ]
+              }
+             ]
+            },
+            "worktree": {
+             "description": "Checkouts recorded in the Session's log, in creation order.",
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "worktree": {
+                "type": "object",
+                "properties": {
+                 "path": {
+                  "type": "string",
+                  "description": "Canonical absolute checkout directory in the filesystem provider's execution world."
+                 },
+                 "branch": {
+                  "type": "string",
+                  "description": "Newly created branch name."
+                 },
+                 "baseCommit": {
+                  "type": "string",
+                  "description": "Resolved commit object name; repository-local replacement refs can change its checked-out content."
+                 },
+                 "repositoryRoot": {
+                  "type": "string",
+                  "description": "Canonical root of the source checkout."
+                 }
+                },
+                "required": [
+                 "path",
+                 "branch",
+                 "baseCommit",
+                 "repositoryRoot"
+                ]
+               },
+               "owned": {
+                "description": "False for a creation inside the fork-inherited prefix.",
+                "type": "boolean"
+               }
+              },
+              "required": [
+               "worktree",
+               "owned"
+              ]
+             }
+            },
+            "forkLineage": {
+             "description": "Branch facts one reader was given for a branch of a shared Session.",
+             "type": "object",
+             "properties": {
+              "origin": {
+               "description": "How the Session came to exist; only `fork` is published under this key.",
+               "type": "string",
+               "const": "fork"
+              },
+              "sourceSessionId": {
+               "description": "Session the branch was cut from.",
+               "type": "string"
+              },
+              "authoredByViewer": {
+               "description": "True when the reader created the branch it is reading.",
+               "type": "boolean"
+              },
+              "workspaceReadOnly": {
+               "description": "True when the branch's workspace stays read-only for its reader.",
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "origin",
+              "sourceSessionId",
+              "authoredByViewer",
+              "workspaceReadOnly"
+             ]
+            },
+            "goal": {
+             "description": "The session's current goal and admitted-round count, or `null` before the first create and after a clear tombstone. `goal/change` supplies the whole lifecycle value; matching admitted `user/message` events advance `roundsStarted`.",
+             "oneOf": [
+              {
+               "type": "null",
+               "const": null
+              },
+              {
+               "type": "object",
+               "properties": {
+                "goal": {
+                 "description": "Current durable goal snapshot (the CAS ref for mutations rides on it).",
+                 "type": "object",
+                 "properties": {
+                  "objective": {
+                   "description": "Human-requested completion objective.",
+                   "type": "string"
+                  },
+                  "phase": {
+                   "description": "Durable lifecycle phase.",
+                   "type": "string",
+                   "enum": [
+                    "active",
+                    "paused",
+                    "blocked",
+                    "complete"
+                   ]
+                  },
+                  "blockedReason": {
+                   "description": "Present exactly while `phase` is `blocked`.",
+                   "type": "object",
+                   "properties": {
+                    "code": {
+                     "description": "Stable lower-kebab-case classification chosen by the blocking policy.",
+                     "type": "string"
+                    },
+                    "message": {
+                     "description": "Non-empty explanation shown to humans and models.",
+                     "type": "string"
+                    }
+                   },
+                   "required": [
+                    "code",
+                    "message"
+                   ]
+                  },
+                  "maxGoalRounds": {
+                   "description": "Total admitted goal-round cap.",
+                   "type": "number"
+                  },
+                  "id": {
+                   "description": "Stable goal identity.",
+                   "type": "string"
+                  },
+                  "revision": {
+                   "description": "Positive revision; every durable mutation increments it.",
+                   "type": "number"
+                  }
+                 },
+                 "required": [
+                  "objective",
+                  "phase",
+                  "maxGoalRounds",
+                  "id",
+                  "revision"
+                 ]
+                },
+                "roundsStarted": {
+                 "description": "Highest admitted round number for this goal.",
+                 "type": "number"
+                },
+                "createdAt": {
+                 "description": "Epoch milliseconds of the create mutation.",
+                 "type": "number"
+                },
+                "updatedAt": {
+                 "description": "Epoch milliseconds of the latest mutation.",
+                 "type": "number"
+                }
+               },
+               "required": [
+                "goal",
+                "roundsStarted",
+                "createdAt",
+                "updatedAt"
+               ]
+              }
+             ]
+            },
+            "plan": {
+             "description": "Plan collaboration state folded from the plan command lifecycle and `plan/mode` events.",
+             "type": "object",
+             "properties": {
+              "active": {
+               "type": "boolean"
+              },
+              "pending": {
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "active",
+              "pending"
+             ]
+            }
+           }
+          },
+          {
+           "type": "object",
+           "additionalProperties": {}
+          }
+         ]
+        }
+       },
+       "required": [
+        "asOfSeq",
+        "values"
+       ]
+      },
+      "assistantStream": {
+       "type": "object",
+       "properties": {
+        "revision": {
+         "type": "number"
+        },
+        "activeAttempt": {
+         "type": "object",
+         "properties": {
+          "attemptId": {
+           "type": "string"
+          },
+          "startedAfterSeq": {
+           "description": "Last durable Session seq observed when this attempt started.",
+           "type": "number"
+          },
+          "turn": {
+           "type": "number"
+          },
+          "step": {
+           "type": "number"
+          },
+          "nextIndex": {
+           "description": "Dense position expected for the next live chunk frame.",
+           "type": "number"
+          },
+          "stream": {
+           "description": "Compact detached stream accumulated at this opening revision.",
+           "type": "array",
+           "items": {}
+          }
+         },
+         "required": [
+          "attemptId",
+          "startedAfterSeq",
+          "turn",
+          "step",
+          "nextIndex",
+          "stream"
+         ]
+        }
+       },
+       "required": [
+        "revision"
+       ]
+      }
+     },
+     "required": [
+      "type",
+      "header",
+      "cursor",
+      "records",
+      "hasMore",
+      "projections"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "type": {
+       "type": "string",
+       "const": "assistant-stream"
+      },
+      "frame": {
+       "oneOf": [
+        {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string",
+           "const": "start"
+          },
+          "attemptId": {
+           "type": "string"
+          },
+          "revision": {
+           "type": "number"
+          },
+          "startedAfterSeq": {
+           "type": "number"
+          },
+          "turn": {
+           "type": "number"
+          },
+          "step": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "type",
+          "attemptId",
+          "revision",
+          "startedAfterSeq",
+          "turn",
+          "step"
+         ]
+        },
+        {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string",
+           "const": "chunk"
+          },
+          "attemptId": {
+           "type": "string"
+          },
+          "revision": {
+           "type": "number"
+          },
+          "index": {
+           "type": "number"
+          },
+          "time": {
+           "type": "number"
+          },
+          "chunk": {
+           "allOf": [
+            {}
+           ]
+          }
+         },
+         "required": [
+          "type",
+          "attemptId",
+          "revision",
+          "index",
+          "time",
+          "chunk"
+         ]
+        },
+        {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string",
+           "const": "end"
+          },
+          "attemptId": {
+           "type": "string"
+          },
+          "revision": {
+           "type": "number"
+          },
+          "index": {
+           "description": "Number of chunk frames represented by this terminal marker.",
+           "type": "number"
+          },
+          "outcome": {
+           "oneOf": [
+            {
+             "type": "object",
+             "properties": {
+              "kind": {
+               "type": "string",
+               "const": "committed"
+              },
+              "eventType": {
+               "type": "string",
+               "enum": [
+                "assistant/message",
+                "assistant/attempt"
+               ]
+              },
+              "seq": {
+               "type": "number"
+              }
+             },
+             "required": [
+              "kind",
+              "eventType",
+              "seq"
+             ]
+            },
+            {
+             "type": "object",
+             "properties": {
+              "kind": {
+               "type": "string",
+               "const": "abandoned"
+              }
+             },
+             "required": [
+              "kind"
+             ]
+            }
+           ]
+          }
+         },
+         "required": [
+          "type",
+          "attemptId",
+          "revision",
+          "index",
+          "outcome"
+         ]
+        }
+       ]
+      }
+     },
+     "required": [
+      "type",
+      "frame"
+     ]
+    }
+   ]
+  },
+  "SessionListRequest": {
+   "type": "object",
+   "properties": {
+    "cursor": {
+     "type": "string"
+    }
+   }
+  },
+  "SessionListResult": {
+   "type": "object",
+   "properties": {
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "agentAvailable": {
+        "description": "Whether this Session currently owns a live Agent.",
+        "type": "boolean"
+       },
+       "formatStatus": {
+        "description": "Current for attached Sessions; otherwise the persistence format status when reported.",
+        "type": "string",
+        "enum": [
+         "current",
+         "migration-required"
+        ]
+       },
+       "sessionId": {
+        "type": "string"
+       },
+       "updatedAt": {
+        "type": "number"
+       },
+       "running": {
+        "type": "boolean"
+       },
+       "blank": {
+        "type": "boolean"
+       },
+       "parentSessionId": {
+        "type": "string"
+       },
+       "origin": {
+        "type": "string",
+        "const": "subagent"
+       },
+       "cwd": {
+        "type": "string"
+       },
+       "projections": {
+        "type": "object",
+        "properties": {
+         "kind": {
+          "description": "`sequenced`: the Host's live registry produced the block for an attached Session, so `asOfSeq` is comparable with baselines and frames of the same connection. `cached`: a header-only listing viewed the block from the persisted projection cache, so `asOfSeq` is the stored record's own watermark and must not be compared with the connected Session's values.",
+          "type": "string",
+          "enum": [
+           "cached",
+           "sequenced"
+          ]
+         },
+         "asOfSeq": {
+          "description": "Watermark of the block in the sequence space named by `kind`.",
+          "type": "number"
+         },
+         "values": {
+          "description": "Provider-validated summary values present in the block; omitted keys remain unknown.",
+          "type": "object",
+          "properties": {
+           "subagent": {
+            "description": "Identity of a descriptor-backed subagent session. `null` ⟺ no valid descriptor (missing, malformed, or unrecognized-version — deliberately undistinguished). The sentinel is deliberately serializable: a value pushed over JSON transports must survive `JSON.stringify` losslessly, where an `undefined` field would be dropped and a stale identity would survive on the receiving side. The entry itself stays non-optional.",
+            "oneOf": [
+             {
+              "type": "null",
+              "const": null
+             },
+             {
+              "type": "object",
+              "properties": {
+               "mode": {
+                "type": "string",
+                "const": "one-shot",
+                "description": "A terminal one-shot child."
+               },
+               "label": {
+                "description": "Optional durable creation label from the child's descriptor.",
+                "type": "string"
+               },
+               "seq": {
+                "type": "number",
+                "description": "Seq of the `subagent/descriptor` event this identity was folded from. `session.isOwnSeq(seq)` proves the identity comes from the child's OWN log suffix — where a descriptor is immutable once appended — and not from a fork seed's replayed ancestor descriptor."
+               }
+              },
+              "required": [
+               "mode",
+               "seq"
+              ]
+             },
+             {
+              "type": "object",
+              "properties": {
+               "mode": {
+                "type": "string",
+                "const": "continuable",
+                "description": "A resumable conversation."
+               },
+               "label": {
+                "type": "string",
+                "description": "Durable creation label from the child's descriptor."
+               },
+               "seq": {
+                "type": "number",
+                "description": "Seq of the folded descriptor event; see the one-shot arm for the own-suffix proof."
+               }
+              },
+              "required": [
+               "mode",
+               "label",
+               "seq"
+              ]
+             }
+            ]
+           },
+           "inbox": {
+            "description": "Pending agent input reconstructed from durable inbox splices.",
+            "type": "object",
+            "properties": {
+             "next-turn": {
+              "type": "array",
+              "items": {}
+             },
+             "next-step": {
+              "type": "array",
+              "items": {}
+             }
+            },
+            "required": [
+             "next-turn",
+             "next-step"
+            ]
+           },
+           "modelSelection": {
+            "description": "Recorded model selection for the next model step and the latest request.",
+            "type": "object",
+            "properties": {
+             "lastUsed": {
+              "description": "Selection used by the latest recorded model request.",
+              "oneOf": [
+               {
+                "type": "null",
+                "const": null
+               },
+               {
+                "type": "object",
+                "properties": {
+                 "provider": {
+                  "type": "string",
+                  "description": "Registered provider route."
+                 },
+                 "model": {
+                  "type": "string",
+                  "description": "Provider-owned model id."
+                 },
+                 "reasoningEffort": {
+                  "description": "Adapter-owned reasoning effort, or provider/default behavior when absent.",
+                  "type": "string"
+                 }
+                },
+                "required": [
+                 "provider",
+                 "model"
+                ]
+               }
+              ]
+             },
+             "next": {
+              "description": "Selection the next model step uses; null while the Agent's initial options supply the route.",
+              "oneOf": [
+               {
+                "type": "null",
+                "const": null
+               },
+               {
+                "type": "object",
+                "properties": {
+                 "provider": {
+                  "type": "string",
+                  "description": "Registered provider route."
+                 },
+                 "model": {
+                  "type": "string",
+                  "description": "Provider-owned model id."
+                 },
+                 "reasoningEffort": {
+                  "description": "Adapter-owned reasoning effort, or provider/default behavior when absent.",
+                  "type": "string"
+                 }
+                },
+                "required": [
+                 "provider",
+                 "model"
+                ]
+               }
+              ]
+             }
+            },
+            "required": [
+             "lastUsed",
+             "next"
+            ]
+           },
+           "agentPreset": {
+            "description": "Preset the Session runs, or null when the deployment composes none.",
+            "oneOf": [
+             {
+              "type": "null",
+              "const": null
+             },
+             {
+              "type": "string"
+             }
+            ]
+           },
+           "agentTeam": {
+            "description": "Saved selection and non-deleted task board of the Team rooted at the projected Session.",
+            "type": "object",
+            "properties": {
+             "enabled": {
+              "type": "boolean"
+             },
+             "tasks": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string"
+                },
+                "revision": {
+                 "type": "number"
+                },
+                "subject": {
+                 "type": "string"
+                },
+                "description": {
+                 "type": "string"
+                },
+                "status": {
+                 "type": "string",
+                 "enum": [
+                  "completed",
+                  "pending",
+                  "in_progress",
+                  "deleted"
+                 ]
+                },
+                "blockedBy": {
+                 "type": "array",
+                 "items": {
+                  "type": "string"
+                 }
+                },
+                "writeScopes": {
+                 "type": "array",
+                 "items": {
+                  "type": "string"
+                 }
+                },
+                "ownerId": {
+                 "type": "string"
+                },
+                "ownerName": {
+                 "description": "Immutable agent path captured at assignment; absent on unnamed historical owners.",
+                 "type": "string"
+                },
+                "ready": {
+                 "type": "boolean"
+                },
+                "writeScopeWarnings": {
+                 "type": "array",
+                 "items": {
+                  "type": "string"
+                 }
+                }
+               },
+               "required": [
+                "id",
+                "revision",
+                "subject",
+                "description",
+                "status",
+                "blockedBy",
+                "writeScopes",
+                "ready",
+                "writeScopeWarnings"
+               ]
+              }
+             },
+             "failure": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "enabled",
+             "tasks"
+            ]
+           },
+           "workingDirectory": {
+            "description": "Recorded current directory for Session observations, or null when none is recorded.",
+            "oneOf": [
+             {
+              "type": "null",
+              "const": null
+             },
+             {
+              "type": "string"
+             }
+            ]
+           },
+           "subagentCatalog": {
+            "description": "Direct children in parent catalog event order, excluding fork-inherited facts.",
+            "type": "array",
+            "items": {
+             "oneOf": [
+              {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string"
+                },
+                "createdAt": {
+                 "type": "number"
+                },
+                "mode": {
+                 "description": "A terminal one-shot child.",
+                 "type": "string",
+                 "const": "one-shot"
+                },
+                "label": {
+                 "description": "Optional durable creation label from the parent catalog.",
+                 "type": "string"
+                }
+               },
+               "required": [
+                "id",
+                "createdAt",
+                "mode"
+               ]
+              },
+              {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string"
+                },
+                "createdAt": {
+                 "type": "number"
+                },
+                "mode": {
+                 "description": "An external execution without a local child Session.",
+                 "type": "string",
+                 "const": "external"
+                },
+                "label": {
+                 "description": "Optional durable creation label from the parent catalog.",
+                 "type": "string"
+                },
+                "name": {
+                 "description": "Name unique among the parent's children; absent on historical entries.",
+                 "type": "string"
+                }
+               },
+               "required": [
+                "id",
+                "createdAt",
+                "mode"
+               ]
+              },
+              {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string"
+                },
+                "createdAt": {
+                 "type": "number"
+                },
+                "mode": {
+                 "description": "A resumable conversation.",
+                 "type": "string",
+                 "const": "continuable"
+                },
+                "label": {
+                 "description": "Durable creation label from the parent catalog.",
+                 "type": "string"
+                },
+                "name": {
+                 "description": "Name unique among the parent's children; absent on historical entries.",
+                 "type": "string"
+                }
+               },
+               "required": [
+                "id",
+                "createdAt",
+                "mode",
+                "label"
+               ]
+              },
+              {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string"
+                },
+                "createdAt": {
+                 "type": "number"
+                },
+                "mode": {
+                 "type": "string",
+                 "const": "unknown"
+                },
+                "label": {
+                 "type": "string"
+                }
+               },
+               "required": [
+                "id",
+                "createdAt",
+                "mode"
+               ]
+              }
+             ]
+            }
+           },
+           "subagentTiming": {
+            "description": "Active-turn duration and latest closed-turn completion for a descriptor-backed subagent session.",
+            "type": "object",
+            "properties": {
+             "settledMs": {
+              "type": "number",
+              "description": "Milliseconds accumulated across completed turns after the child's own descriptor."
+             },
+             "active": {
+              "description": "Same-cut bounds of the currently open turn, when one has not reached `turn/end`.",
+              "type": "object",
+              "properties": {
+               "since": {
+                "type": "number",
+                "description": "Start of the open turn."
+               },
+               "through": {
+                "type": "number",
+                "description": "Latest event time folded into this projection cut."
+               }
+              },
+              "required": [
+               "since",
+               "through"
+              ]
+             },
+             "lastTurnCompleted": {
+              "description": "Whether the latest closed turn after the child's own descriptor completed normally; absent while a turn is open or before one closes.",
+              "type": "boolean"
+             }
+            },
+            "required": [
+             "settledMs"
+            ]
+           },
+           "title": {
+            "description": "The session's current normalized title — the latest `session/title` event's text (last-wins), or `null` before the first title lands. A plain string: the shape the client list rows consume.",
+            "oneOf": [
+             {
+              "type": "null",
+              "const": null
+             },
+             {
+              "type": "string"
+             }
+            ]
+           },
+           "permissions": {
+            "description": "The session's current permission, folded from the three whole-value knob events (`permission/preset`, `sandbox/mode`, `approval/policy`) over the composition defaults. Selectable options come from the process-level catalog Remote. Key absence means no permission service is composed — clients hide the control.",
+            "type": "object",
+            "properties": {
+             "currentValue": {
+              "type": "string",
+              "description": "The effective current value: a configured preset key, `auto`, or `custom`."
+             }
+            },
+            "required": [
+             "currentValue"
+            ]
+           },
+           "conversationContinuation": {
+            "description": "Eligible latest failed turn/end for an empty prompt, or null.",
+            "oneOf": [
+             {
+              "type": "null",
+              "const": null
+             },
+             {
+              "type": "number"
+             }
+            ]
+           },
+           "sessionListMetadata": {
+            "description": "Persisted facts used to summarize a Session without activating it.",
+            "type": "object",
+            "properties": {
+             "blank": {
+              "description": "Whether the folded prefix contains no turn.",
+              "type": "boolean"
+             },
+             "lastPromptAt": {
+              "description": "Latest human-authored prompt time in the folded prefix.",
+              "oneOf": [
+               {
+                "type": "null",
+                "const": null
+               },
+               {
+                "type": "number"
+               }
+              ]
+             }
+            },
+            "required": [
+             "blank",
+             "lastPromptAt"
+            ]
+           },
+           "tokenUsage": {
+            "description": "Provider-reported usage accumulated across the complete durable log.",
+            "type": "object",
+            "properties": {
+             "uncachedInputTokens": {
+              "type": "number"
+             },
+             "outputTokens": {
+              "type": "number"
+             },
+             "cacheReadTokens": {
+              "type": "number"
+             },
+             "cacheWriteTokens": {
+              "type": "number"
+             }
+            },
+            "required": [
+             "uncachedInputTokens",
+             "outputTokens",
+             "cacheReadTokens",
+             "cacheWriteTokens"
+            ]
+           },
+           "userQuestions": {
+            "description": "Timed questions that remain answerable in this Session, and the ones a late reply settled.",
+            "type": "object",
+            "properties": {
+             "active": {
+              "description": "Calls that can still take an answer, in ask order.",
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "callId": {
+                 "type": "string"
+                },
+                "questions": {
+                 "type": "array",
+                 "items": {
+                  "type": "object",
+                  "properties": {
+                   "id": {
+                    "type": "string",
+                    "description": "Stable caller-provided question id, echoed in the answer."
+                   },
+                   "question": {
+                    "type": "string",
+                    "description": "The question to display."
+                   },
+                   "detail": {
+                    "description": "Optional supporting detail rendered with the question but kept out of option labels.",
+                    "type": "string"
+                   },
+                   "header": {
+                    "description": "Optional short heading/group label.",
+                    "type": "string"
+                   },
+                   "options": {
+                    "description": "Optional choices the UI can render as a menu.",
+                    "type": "array",
+                    "items": {
+                     "type": "object",
+                     "properties": {
+                      "label": {
+                       "type": "string",
+                       "description": "User-facing label."
+                      },
+                      "description": {
+                       "description": "Optional extra context rendered by capable UIs.",
+                       "type": "string"
+                      }
+                     },
+                     "required": [
+                      "label"
+                     ]
+                    }
+                   },
+                   "multiSelect": {
+                    "description": "Whether more than one option may be selected. Defaults to single-select.",
+                    "type": "boolean"
+                   },
+                   "intent": {
+                    "description": "Optional presentation intent for capable UIs; absent asks for the generic option list.",
+                    "oneOf": [
+                     {
+                      "type": "object",
+                      "properties": {
+                       "kind": {
+                        "type": "string",
+                        "const": "plan-review",
+                        "description": "A plan submitted for review: `detail` is the plan markdown `ask()` requires, and the decision approves or declines it."
+                       },
+                       "approve": {
+                        "type": "string",
+                        "description": "The option label that approves the plan; every other option declines it. Named rather than positional so no UI infers the verdict from option order. An `approve` naming no option of its own question is rejected at `ask()`."
+                       },
+                       "callId": {
+                        "description": "Logged tool invocation whose arguments contain the reviewed plan.",
+                        "type": "string"
+                       }
+                      },
+                      "required": [
+                       "kind",
+                       "approve"
+                      ]
+                     },
+                     {
+                      "type": "object",
+                      "properties": {
+                       "kind": {
+                        "type": "string",
+                        "const": "approval",
+                        "description": "A blocking permission decision with fixed actions and no free-text answer."
+                       },
+                       "approve": {
+                        "type": "string",
+                        "description": "Option label granting the scope described by the caller."
+                       },
+                       "reject": {
+                        "type": "string",
+                        "description": "Option label refusing the requested access."
+                       },
+                       "always": {
+                        "description": "Optional persistent grant offered only when the caller supports it.",
+                        "type": "string"
+                       },
+                       "subject": {
+                        "description": "Metadata for human recognition; the caller admits icon sources, which the UI may load as URLs. Never an authorization identity.",
+                        "type": "object",
+                        "properties": {
+                         "name": {
+                          "type": "string"
+                         },
+                         "icon": {
+                          "type": "string"
+                         }
+                        },
+                        "required": [
+                         "name"
+                        ]
+                       },
+                       "display": {
+                        "description": "Localized question and limited-grant label; fixed cards own reject/always wording. Option labels remain answer values.",
+                        "type": "object",
+                        "properties": {
+                         "question": {
+                          "allOf": [
+                           {
+                            "type": "object",
+                            "properties": {
+                             "en": {
+                              "type": "string"
+                             }
+                            },
+                            "required": [
+                             "en"
+                            ]
+                           },
+                           {
+                            "type": "object",
+                            "additionalProperties": {
+                             "type": "string"
+                            }
+                           }
+                          ]
+                         },
+                         "detail": {
+                          "allOf": [
+                           {
+                            "type": "object",
+                            "properties": {
+                             "en": {
+                              "type": "string"
+                             }
+                            },
+                            "required": [
+                             "en"
+                            ]
+                           },
+                           {
+                            "type": "object",
+                            "additionalProperties": {
+                             "type": "string"
+                            }
+                           }
+                          ]
+                         },
+                         "approve": {
+                          "allOf": [
+                           {
+                            "type": "object",
+                            "properties": {
+                             "en": {
+                              "type": "string"
+                             }
+                            },
+                            "required": [
+                             "en"
+                            ]
+                           },
+                           {
+                            "type": "object",
+                            "additionalProperties": {
+                             "type": "string"
+                            }
+                           }
+                          ]
+                         }
+                        },
+                        "required": [
+                         "question"
+                        ]
+                       }
+                      },
+                      "required": [
+                       "kind",
+                       "approve",
+                       "reject"
+                      ]
+                     }
+                    ]
+                   }
+                  },
+                  "required": [
+                   "id",
+                   "question"
+                  ]
+                 }
+                },
+                "state": {
+                 "type": "string",
+                 "enum": [
+                  "open",
+                  "continued"
+                 ]
+                }
+               },
+               "required": [
+                "callId",
+                "questions",
+                "state"
+               ]
+              }
+             },
+             "settled": {
+              "description": "Calls an answer settled, in settlement order.",
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "callId": {
+                 "description": "The settled call.",
+                 "type": "string"
+                },
+                "answers": {
+                 "description": "The recorded batch, one entry per question; empty when the late reply carried none.",
+                 "type": "array",
+                 "items": {
+                  "type": "object",
+                  "properties": {
+                   "id": {
+                    "type": "string",
+                    "description": "The answered question id."
+                   },
+                   "selected": {
+                    "type": "array",
+                    "items": {
+                     "type": "string"
+                    },
+                    "description": "Selected option labels. May accompany custom text for a multi-select question."
+                   },
+                   "custom": {
+                    "description": "Optional free-text \"Other\" answer.",
+                    "type": "string"
+                   }
+                  },
+                  "required": [
+                   "id",
+                   "selected"
+                  ]
+                 }
+                }
+               },
+               "required": [
+                "callId",
+                "answers"
+               ]
+              }
+             }
+            },
+            "required": [
+             "active",
+             "settled"
+            ]
+           },
+           "forgeChangeRequests": {
+            "description": "Every change request bound to the Session, hidden ones included, in binding order.",
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "url": {
+               "description": "Web URL as first recorded.",
+               "type": "string"
+              },
+              "origin": {
+               "description": "How the change request became bound.",
+               "type": "string",
+               "enum": [
+                "created",
+                "referenced",
+                "discovered",
+                "tracked"
+               ]
+              },
+              "dismissed": {
+               "description": "Whether a dismissal hides the binding.",
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "url",
+              "origin",
+              "dismissed"
+             ]
+            }
+           },
+           "forgeWorktree": {
+            "description": "The worktree the panel created for the Session while the Session works in it, else null.",
+            "oneOf": [
+             {
+              "type": "null",
+              "const": null
+             },
+             {
+              "type": "object",
+              "properties": {
+               "path": {
+                "description": "Canonical checkout directory.",
+                "type": "string"
+               },
+               "branch": {
+                "description": "Branch created for the checkout.",
+                "type": "string"
+               },
+               "from": {
+                "description": "Requested base branch, or null when the checkout started from HEAD of the source checkout.",
+                "oneOf": [
+                 {
+                  "type": "null",
+                  "const": null
+                 },
+                 {
+                  "type": "string"
+                 }
+                ]
+               },
+               "baseCommit": {
+                "description": "Commit object name the branch started from.",
+                "type": "string"
+               },
+               "repositoryRoot": {
+                "description": "Canonical root of the source checkout.",
+                "type": "string"
+               }
+              },
+              "required": [
+               "path",
+               "branch",
+               "from",
+               "baseCommit",
+               "repositoryRoot"
+              ]
+             }
+            ]
+           },
+           "worktree": {
+            "description": "Checkouts recorded in the Session's log, in creation order.",
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "worktree": {
+               "type": "object",
+               "properties": {
+                "path": {
+                 "type": "string",
+                 "description": "Canonical absolute checkout directory in the filesystem provider's execution world."
+                },
+                "branch": {
+                 "type": "string",
+                 "description": "Newly created branch name."
+                },
+                "baseCommit": {
+                 "type": "string",
+                 "description": "Resolved commit object name; repository-local replacement refs can change its checked-out content."
+                },
+                "repositoryRoot": {
+                 "type": "string",
+                 "description": "Canonical root of the source checkout."
+                }
+               },
+               "required": [
+                "path",
+                "branch",
+                "baseCommit",
+                "repositoryRoot"
+               ]
+              },
+              "owned": {
+               "description": "False for a creation inside the fork-inherited prefix.",
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "worktree",
+              "owned"
+             ]
+            }
+           },
+           "forkLineage": {
+            "description": "Branch facts one reader was given for a branch of a shared Session.",
+            "type": "object",
+            "properties": {
+             "origin": {
+              "description": "How the Session came to exist; only `fork` is published under this key.",
+              "type": "string",
+              "const": "fork"
+             },
+             "sourceSessionId": {
+              "description": "Session the branch was cut from.",
+              "type": "string"
+             },
+             "authoredByViewer": {
+              "description": "True when the reader created the branch it is reading.",
+              "type": "boolean"
+             },
+             "workspaceReadOnly": {
+              "description": "True when the branch's workspace stays read-only for its reader.",
+              "type": "boolean"
+             }
+            },
+            "required": [
+             "origin",
+             "sourceSessionId",
+             "authoredByViewer",
+             "workspaceReadOnly"
+            ]
+           },
+           "goal": {
+            "description": "The session's current goal and admitted-round count, or `null` before the first create and after a clear tombstone. `goal/change` supplies the whole lifecycle value; matching admitted `user/message` events advance `roundsStarted`.",
+            "oneOf": [
+             {
+              "type": "null",
+              "const": null
+             },
+             {
+              "type": "object",
+              "properties": {
+               "goal": {
+                "description": "Current durable goal snapshot (the CAS ref for mutations rides on it).",
+                "type": "object",
+                "properties": {
+                 "objective": {
+                  "description": "Human-requested completion objective.",
+                  "type": "string"
+                 },
+                 "phase": {
+                  "description": "Durable lifecycle phase.",
+                  "type": "string",
+                  "enum": [
+                   "active",
+                   "paused",
+                   "blocked",
+                   "complete"
+                  ]
+                 },
+                 "blockedReason": {
+                  "description": "Present exactly while `phase` is `blocked`.",
+                  "type": "object",
+                  "properties": {
+                   "code": {
+                    "description": "Stable lower-kebab-case classification chosen by the blocking policy.",
+                    "type": "string"
+                   },
+                   "message": {
+                    "description": "Non-empty explanation shown to humans and models.",
+                    "type": "string"
+                   }
+                  },
+                  "required": [
+                   "code",
+                   "message"
+                  ]
+                 },
+                 "maxGoalRounds": {
+                  "description": "Total admitted goal-round cap.",
+                  "type": "number"
+                 },
+                 "id": {
+                  "description": "Stable goal identity.",
+                  "type": "string"
+                 },
+                 "revision": {
+                  "description": "Positive revision; every durable mutation increments it.",
+                  "type": "number"
+                 }
+                },
+                "required": [
+                 "objective",
+                 "phase",
+                 "maxGoalRounds",
+                 "id",
+                 "revision"
+                ]
+               },
+               "roundsStarted": {
+                "description": "Highest admitted round number for this goal.",
+                "type": "number"
+               },
+               "createdAt": {
+                "description": "Epoch milliseconds of the create mutation.",
+                "type": "number"
+               },
+               "updatedAt": {
+                "description": "Epoch milliseconds of the latest mutation.",
+                "type": "number"
+               }
+              },
+              "required": [
+               "goal",
+               "roundsStarted",
+               "createdAt",
+               "updatedAt"
+              ]
+             }
+            ]
+           },
+           "plan": {
+            "description": "Plan collaboration state folded from the plan command lifecycle and `plan/mode` events.",
+            "type": "object",
+            "properties": {
+             "active": {
+              "type": "boolean"
+             },
+             "pending": {
+              "type": "boolean"
+             }
+            },
+            "required": [
+             "active",
+             "pending"
+            ]
+           }
+          }
+         }
+        },
+        "required": [
+         "kind",
+         "asOfSeq",
+         "values"
+        ]
+       }
+      },
+      "required": [
+       "agentAvailable",
+       "sessionId",
+       "updatedAt",
+       "running",
+       "blank"
+      ]
+     }
+    }
+   },
+   "required": [
+    "items"
+   ]
+  },
+  "SessionModelCatalogResult": {
+   "type": "object",
+   "properties": {
+    "default": {
+     "type": "object",
+     "properties": {
+      "provider": {
+       "type": "string"
+      },
+      "model": {
+       "type": "string"
+      },
+      "reasoningEffort": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "provider",
+      "model"
+     ]
+    },
+    "routableProviders": {
+     "description": "Provider routes with at least one currently available catalog model.",
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "groups": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "models": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "name": {
+           "type": "string"
+          },
+          "description": {
+           "type": "string"
+          },
+          "reasoning": {
+           "type": "object",
+           "properties": {
+            "efforts": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "id": {
+                "type": "string"
+               },
+               "name": {
+                "type": "string"
+               },
+               "description": {
+                "type": "string"
+               }
+              },
+              "required": [
+               "id",
+               "name"
+              ]
+             }
+            },
+            "defaultEffort": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "efforts"
+           ]
+          },
+          "badge": {
+           "description": "Provider-authored label shown beside the name; display data only.",
+           "type": "object",
+           "properties": {
+            "text": {
+             "description": "One literal, or translations keyed by lowercase language id with a required English entry.",
+             "oneOf": [
+              {
+               "type": "string"
+              },
+              {
+               "allOf": [
+                {
+                 "type": "object",
+                 "properties": {
+                  "en": {
+                   "type": "string"
+                  }
+                 },
+                 "required": [
+                  "en"
+                 ]
+                },
+                {
+                 "type": "object",
+                 "additionalProperties": {
+                  "type": "string"
+                 }
+                }
+               ]
+              }
+             ]
+            },
+            "tone": {
+             "description": "Emphasis of the label.",
+             "type": "string",
+             "enum": [
+              "neutral",
+              "info",
+              "success",
+              "warning"
+             ]
+            }
+           },
+           "required": [
+            "text",
+            "tone"
+           ]
+          }
+         },
+         "required": [
+          "id",
+          "name"
+         ]
+        }
+       }
+      },
+      "required": [
+       "id",
+       "name",
+       "models"
+      ]
+     }
+    },
+    "failures": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "message": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "name",
+       "message"
+      ]
+     }
+    }
+   },
+   "required": [
+    "default",
+    "routableProviders",
+    "groups",
+    "failures"
+   ]
+  },
+  "SessionPromptRequest": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "description": "Client-minted identity persisted on the accepted inbox input, including empty continuation.",
+     "type": "string"
+    },
+    "sessionId": {
+     "type": "string"
+    },
+    "mode": {
+     "type": "string",
+     "enum": [
+      "queue",
+      "steer"
+     ]
+    },
+    "content": {
+     "description": "Non-whitespace text or attachments; an empty array continues an eligible failed idle Session.",
+     "type": "array",
+     "items": {
+      "oneOf": [
+       {
+        "type": "object",
+        "properties": {
+         "type": {
+          "type": "string",
+          "const": "text"
+         },
+         "text": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "type",
+         "text"
+        ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "type": {
+          "type": "string",
+          "const": "image"
+         },
+         "mediaType": {
+          "type": "string",
+          "enum": [
+           "image/png",
+           "image/jpeg",
+           "image/webp",
+           "image/gif"
+          ]
+         },
+         "data": {
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "type",
+         "mediaType",
+         "data"
+        ]
+       },
+       {
+        "type": "object",
+        "properties": {
+         "type": {
+          "type": "string",
+          "const": "file"
+         },
+         "receiptId": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "type",
+         "receiptId"
+        ]
+       }
+      ]
+     }
+    },
+    "clientTimeZone": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "requestId",
+    "sessionId",
+    "mode",
+    "content"
+   ]
+  },
+  "SessionPromptResult": {
+   "type": "object",
+   "properties": {
+    "accepted": {
+     "type": "boolean",
+     "const": true
+    }
+   },
+   "required": [
+    "accepted"
+   ]
+  },
+  "SessionRenameRequest": {
+   "type": "object",
+   "properties": {
+    "sessionId": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "sessionId",
+    "title"
+   ]
+  },
+  "SessionRenameResult": {
+   "type": "object",
+   "properties": {
+    "title": {
+     "type": "string"
+    },
+    "seq": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "title",
+    "seq"
+   ]
+  },
+  "SessionSelectModelRequest": {
+   "type": "object",
+   "properties": {
+    "sessionId": {
+     "type": "string"
+    },
+    "provider": {
+     "type": "string"
+    },
+    "model": {
+     "type": "string"
+    },
+    "reasoningEffort": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "sessionId",
+    "provider",
+    "model"
+   ]
+  },
+  "SessionSelectModelResult": {
+   "type": "object",
+   "properties": {
+    "selected": {
+     "type": "object",
+     "properties": {
+      "provider": {
+       "type": "string"
+      },
+      "model": {
+       "type": "string"
+      },
+      "reasoningEffort": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "provider",
+      "model"
+     ]
+    }
+   },
+   "required": [
+    "selected"
+   ]
+  },
+  "SessionUpdateQueueRequest": {
+   "type": "object",
+   "properties": {
+    "sessionId": {
+     "type": "string"
+    },
+    "itemId": {
+     "type": "string"
+    },
+    "action": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "type": "string",
+         "const": "edit"
+        },
+        "content": {
+         "description": "Non-empty text-only replacement content.",
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "type": {
+            "type": "string",
+            "const": "text"
+           },
+           "text": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "type",
+           "text"
+          ]
+         }
+        }
+       },
+       "required": [
+        "kind",
+        "content"
+       ]
+      },
+      {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "type": "string",
+         "const": "remove"
+        }
+       },
+       "required": [
+        "kind"
+       ]
+      },
+      {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "type": "string",
+         "const": "steer"
+        }
+       },
+       "required": [
+        "kind"
+       ]
+      }
+     ]
+    }
+   },
+   "required": [
+    "sessionId",
+    "itemId",
+    "action"
+   ]
+  },
+  "SessionUpdateQueueResult": {
+   "type": "object",
+   "properties": {
+    "accepted": {
+     "type": "boolean",
+     "const": true
+    }
+   },
+   "required": [
+    "accepted"
+   ]
+  },
+  "SkillsListRequest": {
+   "type": "object",
+   "properties": {
+    "sessionId": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "sessionId"
+   ]
+  },
+  "SkillsListResult": {
+   "type": "object",
+   "properties": {
+    "skills": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "path": {
+        "description": "Absolute SKILL.md path when supplied by a filesystem provider.",
+        "type": "string"
+       },
+       "name": {
+        "description": "Kebab-case identifier referenced as `/name`.",
+        "type": "string"
+       },
+       "description": {
+        "description": "Short routing description.",
+        "type": "string"
+       },
+       "whenToUse": {
+        "description": "Optional extra routing guidance.",
+        "type": "string"
+       },
+       "modelInvocable": {
+        "description": "Whether the same skill is also advertised to the model.",
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "name",
+       "description",
+       "modelInvocable"
+      ]
+     }
+    }
+   },
+   "required": [
+    "skills"
+   ]
+  },
+  "AccountCancelSignInAttemptId": {
+   "type": "string"
+  },
+  "AccountCancelSignInResult": {
+   "type": "object",
+   "properties": {
+    "status": {
+     "type": "string",
+     "enum": [
+      "signed-out",
+      "credential-stored"
+     ]
+    },
+    "links": {
+     "type": "object",
+     "properties": {
+      "usageUrl": {
+       "type": "string"
+      },
+      "topUpUrl": {
+       "type": "string"
+      },
+      "manageUrl": {
+       "description": "Peto: the Peto Web page listing this account's devices. Present only on Peto accounts, which are metered in Peto Web usage ({@link AccountUsage}) instead of wallets.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "usageUrl",
+      "topUpUrl"
+     ]
+    },
+    "attempt": {
+     "oneOf": [
+      {
+       "type": "null",
+       "const": null
+      },
+      {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "phase": {
+         "type": "string",
+         "enum": [
+          "failed",
+          "cancelled",
+          "initializing",
+          "waiting-browser",
+          "exchanging",
+          "committing",
+          "succeeded",
+          "expired"
+         ]
+        },
+        "authorizeUrl": {
+         "type": "string"
+        },
+        "expiresAt": {
+         "type": "number"
+        },
+        "errorCode": {
+         "type": "string",
+         "enum": [
+          "expired",
+          "no-response",
+          "network",
+          "protocol",
+          "storage"
+         ]
+        }
+       },
+       "required": [
+        "id",
+        "phase"
+       ]
+      }
+     ]
+    }
+   },
+   "required": [
+    "status",
+    "links",
+    "attempt"
+   ]
+  },
+  "AccountGetBalanceClient": {
+   "type": "object",
+   "properties": {
+    "version": {
+     "type": "string"
+    },
+    "locale": {
+     "description": "Active UI language; only its primary subtag selects the Platform wire locale.",
+     "type": "string"
+    },
+    "timezoneOffsetSeconds": {
+     "description": "Offset from UTC in seconds, positive east of Greenwich.",
+     "type": "number"
+    }
+   },
+   "required": [
+    "version",
+    "locale",
+    "timezoneOffsetSeconds"
+   ]
+  },
+  "AccountGetBalanceResult": {
+   "oneOf": [
+    {
+     "type": "null",
+     "const": null
+    },
+    {
+     "type": "object",
+     "properties": {
+      "status": {
+       "type": "string",
+       "const": "ready"
+      },
+      "value": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "currency": {
+          "type": "string",
+          "enum": [
+           "CNY",
+           "USD"
+          ]
+         },
+         "balance": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "currency",
+         "balance"
+        ]
+       }
+      },
+      "bonusWallets": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "currency": {
+          "type": "string",
+          "enum": [
+           "CNY",
+           "USD"
+          ]
+         },
+         "balance": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "currency",
+         "balance"
+        ]
+       }
+      },
+      "usage": {
+       "description": "Peto: Peto Web usage, present only on Peto accounts.",
+       "type": "object",
+       "properties": {
+        "plan": {
+         "description": "Plan name as Peto Web shows it, e.g. Free, Plus or Owner.",
+         "type": "string"
+        },
+        "unlimited": {
+         "description": "Owner accounts are never blocked.",
+         "type": "boolean"
+        },
+        "session": {
+         "type": "object",
+         "properties": {
+          "usedPercent": {
+           "description": "Share used, 0 to 100 (may pass 100 once the last request ran over).",
+           "type": "number"
+          },
+          "resetsAt": {
+           "description": "Instant the window restarts; absent while no request has started it.",
+           "type": "string"
+          }
+         },
+         "required": [
+          "usedPercent"
+         ]
+        },
+        "week": {
+         "type": "object",
+         "properties": {
+          "usedPercent": {
+           "description": "Share used, 0 to 100 (may pass 100 once the last request ran over).",
+           "type": "number"
+          },
+          "resetsAt": {
+           "description": "Instant the window restarts; absent while no request has started it.",
+           "type": "string"
+          },
+          "startedAt": {
+           "description": "Instant the week started, for the \"now\" mark on the week bar.",
+           "type": "string"
+          }
+         },
+         "required": [
+          "usedPercent"
+         ]
+        },
+        "blocked": {
+         "description": "Present while a limit blocks new requests.",
+         "type": "object",
+         "properties": {
+          "scope": {
+           "type": "string",
+           "enum": [
+            "session",
+            "global",
+            "week"
+           ]
+          },
+          "resetsAt": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "scope"
+         ]
+        },
+        "tokens": {
+         "description": "Peto Agent input and output tokens counted today, the conversation resent at every step included.",
+         "type": "number"
+        }
+       },
+       "required": [
+        "plan",
+        "unlimited",
+        "session",
+        "week",
+        "tokens"
+       ]
+      }
+     },
+     "required": [
+      "status",
+      "value",
+      "bonusWallets"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "status": {
+       "type": "string",
+       "const": "failed"
+      }
+     },
+     "required": [
+      "status"
+     ]
+    }
+   ]
+  },
+  "AccountGetProfileClient": {
+   "type": "object",
+   "properties": {
+    "version": {
+     "type": "string"
+    },
+    "locale": {
+     "description": "Active UI language; only its primary subtag selects the Platform wire locale.",
+     "type": "string"
+    },
+    "timezoneOffsetSeconds": {
+     "description": "Offset from UTC in seconds, positive east of Greenwich.",
+     "type": "number"
+    }
+   },
+   "required": [
+    "version",
+    "locale",
+    "timezoneOffsetSeconds"
+   ]
+  },
+  "AccountGetProfileResult": {
+   "oneOf": [
+    {
+     "type": "null",
+     "const": null
+    },
+    {
+     "type": "object",
+     "properties": {
+      "status": {
+       "type": "string",
+       "const": "ready"
+      },
+      "value": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "oneOf": [
+          {
+           "type": "null",
+           "const": null
+          },
+          {
+           "type": "string"
+          }
+         ]
+        },
+        "name": {
+         "oneOf": [
+          {
+           "type": "null",
+           "const": null
+          },
+          {
+           "type": "string"
+          }
+         ]
+        },
+        "contact": {
+         "oneOf": [
+          {
+           "type": "null",
+           "const": null
+          },
+          {
+           "type": "string"
+          }
+         ]
+        },
+        "avatarUrl": {
+         "description": "Profile image URL supplied by Platform, absent when no picture is configured.",
+         "oneOf": [
+          {
+           "type": "null",
+           "const": null
+          },
+          {
+           "type": "string"
+          }
+         ]
+        }
+       },
+       "required": [
+        "id",
+        "name",
+        "contact"
+       ]
+      }
+     },
+     "required": [
+      "status",
+      "value"
+     ]
+    },
+    {
+     "type": "object",
+     "properties": {
+      "status": {
+       "type": "string",
+       "const": "failed"
+      }
+     },
+     "required": [
+      "status"
+     ]
+    }
+   ]
+  },
+  "AccountGetStateResult": {
+   "type": "object",
+   "properties": {
+    "status": {
+     "type": "string",
+     "enum": [
+      "signed-out",
+      "credential-stored"
+     ]
+    },
+    "links": {
+     "type": "object",
+     "properties": {
+      "usageUrl": {
+       "type": "string"
+      },
+      "topUpUrl": {
+       "type": "string"
+      },
+      "manageUrl": {
+       "description": "Peto: the Peto Web page listing this account's devices. Present only on Peto accounts, which are metered in Peto Web usage ({@link AccountUsage}) instead of wallets.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "usageUrl",
+      "topUpUrl"
+     ]
+    },
+    "attempt": {
+     "oneOf": [
+      {
+       "type": "null",
+       "const": null
+      },
+      {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "phase": {
+         "type": "string",
+         "enum": [
+          "failed",
+          "cancelled",
+          "initializing",
+          "waiting-browser",
+          "exchanging",
+          "committing",
+          "succeeded",
+          "expired"
+         ]
+        },
+        "authorizeUrl": {
+         "type": "string"
+        },
+        "expiresAt": {
+         "type": "number"
+        },
+        "errorCode": {
+         "type": "string",
+         "enum": [
+          "expired",
+          "no-response",
+          "network",
+          "protocol",
+          "storage"
+         ]
+        }
+       },
+       "required": [
+        "id",
+        "phase"
+       ]
+      }
+     ]
+    }
+   },
+   "required": [
+    "status",
+    "links",
+    "attempt"
+   ]
+  },
+  "AccountSignOutClient": {
+   "type": "object",
+   "properties": {
+    "version": {
+     "type": "string"
+    },
+    "locale": {
+     "description": "Active UI language; only its primary subtag selects the Platform wire locale.",
+     "type": "string"
+    },
+    "timezoneOffsetSeconds": {
+     "description": "Offset from UTC in seconds, positive east of Greenwich.",
+     "type": "number"
+    }
+   },
+   "required": [
+    "version",
+    "locale",
+    "timezoneOffsetSeconds"
+   ]
+  },
+  "AccountSignOutResult": {
+   "type": "object",
+   "properties": {
+    "status": {
+     "type": "string",
+     "enum": [
+      "signed-out",
+      "credential-stored"
+     ]
+    },
+    "links": {
+     "type": "object",
+     "properties": {
+      "usageUrl": {
+       "type": "string"
+      },
+      "topUpUrl": {
+       "type": "string"
+      },
+      "manageUrl": {
+       "description": "Peto: the Peto Web page listing this account's devices. Present only on Peto accounts, which are metered in Peto Web usage ({@link AccountUsage}) instead of wallets.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "usageUrl",
+      "topUpUrl"
+     ]
+    },
+    "attempt": {
+     "oneOf": [
+      {
+       "type": "null",
+       "const": null
+      },
+      {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "phase": {
+         "type": "string",
+         "enum": [
+          "failed",
+          "cancelled",
+          "initializing",
+          "waiting-browser",
+          "exchanging",
+          "committing",
+          "succeeded",
+          "expired"
+         ]
+        },
+        "authorizeUrl": {
+         "type": "string"
+        },
+        "expiresAt": {
+         "type": "number"
+        },
+        "errorCode": {
+         "type": "string",
+         "enum": [
+          "expired",
+          "no-response",
+          "network",
+          "protocol",
+          "storage"
+         ]
+        }
+       },
+       "required": [
+        "id",
+        "phase"
+       ]
+      }
+     ]
+    }
+   },
+   "required": [
+    "status",
+    "links",
+    "attempt"
+   ]
+  },
+  "AccountStartSignInClient": {
+   "type": "object",
+   "properties": {
+    "version": {
+     "type": "string"
+    },
+    "locale": {
+     "description": "Active UI language; only its primary subtag selects the Platform wire locale.",
+     "type": "string"
+    },
+    "timezoneOffsetSeconds": {
+     "description": "Offset from UTC in seconds, positive east of Greenwich.",
+     "type": "number"
+    }
+   },
+   "required": [
+    "version",
+    "locale",
+    "timezoneOffsetSeconds"
+   ]
+  },
+  "AccountStartSignInCallbackOrigin": {
+   "type": "string"
+  },
+  "AccountStartSignInLoginSource": {
+   "type": "string",
+   "enum": [
+    "web",
+    "desktop"
+   ]
+  },
+  "AccountStartSignInResult": {
+   "type": "object",
+   "properties": {
+    "status": {
+     "type": "string",
+     "enum": [
+      "signed-out",
+      "credential-stored"
+     ]
+    },
+    "links": {
+     "type": "object",
+     "properties": {
+      "usageUrl": {
+       "type": "string"
+      },
+      "topUpUrl": {
+       "type": "string"
+      },
+      "manageUrl": {
+       "description": "Peto: the Peto Web page listing this account's devices. Present only on Peto accounts, which are metered in Peto Web usage ({@link AccountUsage}) instead of wallets.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "usageUrl",
+      "topUpUrl"
+     ]
+    },
+    "attempt": {
+     "oneOf": [
+      {
+       "type": "null",
+       "const": null
+      },
+      {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "phase": {
+         "type": "string",
+         "enum": [
+          "failed",
+          "cancelled",
+          "initializing",
+          "waiting-browser",
+          "exchanging",
+          "committing",
+          "succeeded",
+          "expired"
+         ]
+        },
+        "authorizeUrl": {
+         "type": "string"
+        },
+        "expiresAt": {
+         "type": "number"
+        },
+        "errorCode": {
+         "type": "string",
+         "enum": [
+          "expired",
+          "no-response",
+          "network",
+          "protocol",
+          "storage"
+         ]
+        }
+       },
+       "required": [
+        "id",
+        "phase"
+       ]
+      }
+     ]
+    }
+   },
+   "required": [
+    "status",
+    "links",
+    "attempt"
+   ]
+  },
+  "CommandsExecuteAgentId": {
+   "type": "string"
+  },
+  "CommandsExecuteLine": {
+   "type": "string"
+  },
+  "CommandsExecuteSubmittedAttachments": {
+   "type": "array",
+   "items": {
+    "oneOf": [
+     {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "const": "image"
+       },
+       "mediaType": {
+        "description": "Declared media type, verified against the decoded bytes during admission.",
+        "type": "string",
+        "enum": [
+         "image/png",
+         "image/jpeg",
+         "image/webp",
+         "image/gif"
+        ]
+       },
+       "data": {
+        "type": "string",
+        "description": "Canonical base64 encoding of the image bytes."
+       },
+       "name": {
+        "description": "Optional display name; it is never interpreted as a path.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "type",
+       "mediaType",
+       "data"
+      ]
+     },
+     {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "const": "file"
+       },
+       "receiptId": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "type",
+       "receiptId"
+      ]
+     }
+    ]
+   }
+  },
+  "CommandsExecuteResult": {
+   "oneOf": [
+    {},
+    {
+     "type": "object",
+     "properties": {
+      "commandId": {
+       "description": "Pairing id carried by this execution's lifecycle events.",
+       "type": "string"
+      },
+      "result": {
+       "description": "The handler's normalized outcome.",
+       "oneOf": [
+        {
+         "type": "object",
+         "properties": {
+          "kind": {
+           "type": "string",
+           "const": "success"
+          },
+          "text": {
+           "type": "string"
+          },
+          "sourceEventSeq": {
+           "description": "Earlier authoritative domain event that owns a richer presentation.",
+           "type": "number"
+          }
+         },
+         "required": [
+          "kind"
+         ]
+        },
+        {
+         "type": "object",
+         "properties": {
+          "kind": {
+           "type": "string",
+           "const": "error"
+          },
+          "text": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "kind",
+          "text"
+         ]
+        }
+       ]
+      }
+     },
+     "required": [
+      "commandId",
+      "result"
+     ]
+    }
+   ]
+  },
+  "CommandsListAgentId": {
+   "type": "string"
+  },
+  "CommandsListResult": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "definitionId": {
+      "description": "Stable plugin-owned identity; absent for definitions without identity-based client behavior.",
+      "type": "string"
+     },
+     "name": {
+      "description": "Lowercase command name without the leading slash.",
+      "type": "string"
+     },
+     "description": {
+      "description": "Human-readable summary used in discovery UI.",
+      "type": "string"
+     },
+     "input": {
+      "description": "Optional free-form input hint advertised to capable clients.",
+      "type": "object",
+      "properties": {
+       "hint": {
+        "description": "Placeholder shown before the user supplies free-form input.",
+        "type": "string"
+       },
+       "attachments": {
+        "description": "Whether composer attachments may accompany an invocation. Absent or false = the executor rejects an invocation carrying attachments and capable composers refuse the submission before dispatch. A declaring command's handler receives the admitted durable blocks and owns every further grammar decision, including rejecting sub-commands that cannot use them.",
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "hint"
+      ]
+     }
+    },
+    "required": [
+     "name",
+     "description"
+    ]
+   }
+  },
+  "PermissionPresetsCatalogResult": {
+   "type": "object",
+   "properties": {
+    "options": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "value": {
+        "type": "string",
+        "description": "Stable option value: a configured preset key, live `auto`, or derived `custom`."
+       },
+       "name": {
+        "type": "string",
+        "description": "The display label."
+       },
+       "description": {
+        "description": "One user-facing sentence on what the value means; omitted when not configured.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value",
+       "name"
+      ]
+     },
+     "description": "Every currently selectable preset, in contribution order."
+    },
+    "defaultOptions": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "value": {
+        "type": "string",
+        "description": "Stable option value: a configured preset key, live `auto`, or derived `custom`."
+       },
+       "name": {
+        "type": "string",
+        "description": "The display label."
+       },
+       "description": {
+        "description": "One user-facing sentence on what the value means; omitted when not configured.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "value",
+       "name"
+      ]
+     },
+     "description": "Configured presets eligible as defaults for future sessions."
+    },
+    "defaultPreset": {
+     "type": "string",
+     "description": "Effective default when the Config field is omitted."
+    }
+   },
+   "required": [
+    "options",
+    "defaultOptions",
+    "defaultPreset"
+   ]
+  }
+ }
+}

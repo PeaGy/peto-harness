@@ -1,0 +1,11 @@
+xai-ratatui-textarea is first-party code maintained by xAI for the Grok TUI.
+
+Copyright 2023-2026 xAI
+Licensed under the Apache License, Version 2.0 (see the repository root LICENSE).
+
+This crate is not a wholesale redistribution of third-party source. Dependencies
+such as ratatui are declared in Cargo.toml; their licenses appear in the
+repository root THIRD-PARTY-NOTICES file.
+
+Copied into peto-harness (peto-cli) from https://github.com/xai-org/grok-build on 2026-12-12.
+changes: the demo example and its dev-dependencies were removed; the crate uses this workspace's dependency versions.
