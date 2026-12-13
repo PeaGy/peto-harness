@@ -10,6 +10,7 @@ mod composer;
 mod engine;
 mod git;
 mod input;
+mod install;
 mod lang;
 mod picker;
 mod remote;
@@ -21,6 +22,7 @@ mod wire_tests;
 
 use std::{
     io::{Write, stdout},
+    path::PathBuf,
     process::ExitCode,
     time::Duration,
 };
@@ -42,6 +44,7 @@ use tokio::{sync::mpsc, time::interval};
 
 use app::{App, Start, VERSION, receive, working_directory};
 use engine::Engine;
+use install::{Outcome, Source};
 use lang::tr;
 use ui::theme::Theme;
 
@@ -50,6 +53,8 @@ enum Action {
     EngineServe,
     EngineStatus,
     EngineStop,
+    Install(Option<PathBuf>),
+    Licenses,
     Version,
     Help,
 }
@@ -76,6 +81,9 @@ fn parse(arguments: &[String]) -> Result<Action> {
         ["engine", "serve"] => return Ok(Action::EngineServe),
         ["engine", "status"] => return Ok(Action::EngineStatus),
         ["engine", "stop"] => return Ok(Action::EngineStop),
+        ["setup" | "update"] => return Ok(Action::Install(None)),
+        ["setup" | "update", "--from", folder] => return Ok(Action::Install(Some(folder.into()))),
+        ["licenses"] => return Ok(Action::Licenses),
         ["--version" | "-V"] => return Ok(Action::Version),
         ["--help" | "-h" | "help"] => return Ok(Action::Help),
         _ => {}
@@ -129,6 +137,21 @@ async fn run(action: Action) -> Result<()> {
             println!("{text}");
             Ok(())
         }
+        Action::Install(folder) => {
+            let source = folder.map_or_else(Source::server, |folder| Ok(Source::Folder(folder)))?;
+            match install_here(&source).await? {
+                Outcome::Current(version) => {
+                    println!("{} {version}", tr("Đang là bản mới nhất:", "Already the newest:"))
+                }
+                Outcome::Installed(version) => println!("{} {version}", tr("Đã cài bản", "Installed version")),
+            }
+            Ok(())
+        }
+        Action::Licenses => {
+            // `println!` would panic when a pager closes early.
+            let _ = stdout().write_all(include_bytes!(concat!(env!("OUT_DIR"), "/notices.txt")));
+            Ok(())
+        }
         Action::Version => {
             println!("peto {VERSION}");
             Ok(())
@@ -139,11 +162,15 @@ async fn run(action: Action) -> Result<()> {
                  peto --resume [mã phiên]  mở lại một phiên\n\
                  peto engine status        xem engine chạy nền\n\
                  peto engine stop          tắt engine chạy nền\n\
+                 peto update               cập nhật lên bản mới nhất\n\
+                 peto licenses             giấy phép của các thư viện\n\
                  peto --version            xem phiên bản",
                 "peto [folder]               open Peto Agent in this folder\n\
                  peto --resume [session id]  open a past session\n\
                  peto engine status          show the background engine\n\
                  peto engine stop            stop the background engine\n\
+                 peto update                 update to the newest version\n\
+                 peto licenses               licences of the libraries\n\
                  peto --version              show the version",
             );
             println!("{help}");
@@ -152,7 +179,24 @@ async fn run(action: Action) -> Result<()> {
     }
 }
 
+/// Installs with one progress line.
+async fn install_here(source: &Source) -> Result<Outcome> {
+    let outcome = install::install(source, |progress| {
+        let _ = write!(stdout(), "\r{:<60}", progress.text()).and_then(|()| stdout().flush());
+    });
+    let outcome = outcome.await;
+    print!("\r{:<60}\r", "");
+    outcome
+}
+
 async fn open(cwd: String, start: Start) -> Result<()> {
+    if !install::has_engine() {
+        install_here(&Source::server()?).await?;
+        if !install::has_engine() {
+            bail!("{}", tr("Đã cài bản mới, bạn mở lại nhé.", "A new version was installed; open it again."));
+        }
+    }
+    std::thread::spawn(install::clean_up);
     let engine = Engine::locate()?;
     let _screen = ScreenGuard::enter()?;
     let mut terminal = Terminal::new(CrosstermBackend::new(stdout()))?;
@@ -160,6 +204,7 @@ async fn open(cwd: String, start: Start) -> Result<()> {
     let (background, early) = input::ask_background();
     let mut app = App::new(cwd, start, Theme::choose(background), Some(engine), sender.clone());
     app.connect();
+    app.look_for_update();
     input::read_into(sender, early);
 
     let mut ticks = interval(Duration::from_millis(110));

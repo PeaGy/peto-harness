@@ -7,7 +7,7 @@ use std::{
         Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
     },
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 
 use anyhow::{Context, Result, anyhow, bail};
@@ -21,7 +21,7 @@ use tokio::{
 };
 
 use super::{Engine, Reply, Request, Status, data_directory, idle_minutes, windows};
-use crate::lang::tr;
+use crate::{install, lang::tr};
 
 const HOST_SCRIPT: &str = include_str!("../../../../engine/host.mjs");
 const READY_PREFIX: &str = "PETO_ENGINE ";
@@ -86,6 +86,9 @@ pub fn python_environment() -> String {
 }
 
 async fn run_engine(engine: &Engine, shared: &Arc<Shared>) -> Result<()> {
+    // An update removes engines that nobody holds.
+    let _hold = install::hold_engine(&engine.manifest_path);
+    let program = program_time();
     let data = data_directory()?;
     let script = data.join("engine-host.mjs");
     std::fs::write(&script, HOST_SCRIPT)?;
@@ -141,7 +144,7 @@ async fn run_engine(engine: &Engine, shared: &Arc<Shared>) -> Result<()> {
     };
     tokio::select! {
         status = child.wait() => return Err(anyhow!("{} ({})", tr("engine tắt bất ngờ", "the engine stopped unexpectedly"), status?)),
-        () = idle(shared) => {}
+        () = idle(shared, program) => {}
         () = shared.stop.notified() => {}
         // A closed stdin means the engine is leaving; its exit is the better report.
         Err(_) = report => drop(child.wait().await),
@@ -154,14 +157,21 @@ async fn run_engine(engine: &Engine, shared: &Arc<Shared>) -> Result<()> {
     Ok(())
 }
 
-/// Returns once no window has been attached for the whole idle time.
-async fn idle(shared: &Shared) {
+/// When the program file was written. An update puts another file in its place.
+fn program_time() -> Option<SystemTime> {
+    std::fs::metadata(std::env::current_exe().ok()?).ok()?.modified().ok()
+}
+
+/// Returns once no window has been attached for the whole idle time. After an update no new window comes here, so the
+/// engine then stops with its last window.
+async fn idle(shared: &Shared, program: Option<SystemTime>) {
     let limit = Duration::from_secs(idle_minutes() * 60);
     loop {
         if shared.windows.load(Ordering::SeqCst) > 0 {
             shared.changed.notified().await;
             continue;
         }
+        let limit = if program_time() == program { limit } else { Duration::from_secs(1) };
         tokio::select! {
             () = sleep(limit) => return,
             () = shared.changed.notified() => {}

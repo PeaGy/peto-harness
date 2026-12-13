@@ -292,15 +292,28 @@ impl<'a> Block<'a> {
     }
 }
 
+/// What the first screen says about this window.
+pub struct Names<'a> {
+    pub version: &'a str,
+    pub newer: Option<&'a str>,
+    pub folder: &'a str,
+    pub account: &'a str,
+}
+
 /// The first screen of an empty conversation, with Peto's picture where it fits.
-pub fn welcome(theme: &Theme, version: &str, cwd: &str, account: &str, width: u16, height: u16) -> Vec<Line<'static>> {
+pub fn welcome(theme: &Theme, names: &Names, width: u16, height: u16) -> Vec<Line<'static>> {
     const LOGO: [&str; 2] = ["█▀█ █▀▀ ▀█▀ █▀█", "█▀▀ ██▄  █  █▄█"];
     let art = mascot::fitting(width as usize, height as usize);
     let room = (width as usize).saturating_sub(art.first().map_or(0, |row| row.len() + 3) + 4);
     let mut words: Vec<Vec<Span<'static>>> = LOGO.map(|line| vec![bold(line, theme.primary)]).into();
     words.push(vec![]);
-    words.push(vec![bold("Peto Agent", theme.text), plain(format!(" {version}"), theme.muted)]);
-    let place = if account.is_empty() { cwd.to_string() } else { format!("{cwd}  ·  {account}") };
+    let mut name = vec![bold("Peto Agent", theme.text), plain(format!(" {}", names.version), theme.muted)];
+    if let Some(newer) = names.newer {
+        name.push(plain(format!("  ·  {} {newer}, /update", tr("có bản", "new version")), theme.warning));
+    }
+    words.push(name);
+    let Names { folder, account, .. } = names;
+    let place = if account.is_empty() { folder.to_string() } else { format!("{folder}  ·  {account}") };
     words.push(vec![plain(clip(&place, room), theme.muted)]);
     words.push(vec![]);
     let hints = [

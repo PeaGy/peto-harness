@@ -8,6 +8,7 @@ This folder is a Cargo workspace outside the pnpm workspace. No upstream file de
 
 `peto` → named pipe → supervisor (`peto engine serve`) → engine child → loopback HTTP and one WebSocket.
 
+- A released `peto` runs exactly the engine it was built with: the build embeds the engine's id, and `install.rs` keeps that engine in `%LOCALAPPDATA%\PetoAgent\next\engine\<id>`. Development builds name one with `PETO_ENGINE`.
 - The supervisor starts with the first window, serves every later window of the same Harness home, and stops the engine 30 minutes after the last one closes (`PETO_ENGINE_IDLE_MINUTES`). A cold start takes seconds; attaching takes milliseconds.
 - The engine boots from `engine/host.mjs` on the app's own `desktop` profile, so sign-in, settings, MCP servers, skills and sessions are shared with the app. The app may run at the same time.
 - Only one process can write to a session. Each window tells the supervisor which session it shows; `host.mjs` disposes the agent of a session that no window shows once it is idle, which releases the write lock for the app. The harness has no API for this, so `host.mjs` collects the disposers by wrapping `AgentRegistry.create` and `resume`; check that after a merge. The app keeps every session it opened until it quits, and `peto` then gets `session/writer-held`.
@@ -22,6 +23,8 @@ This folder is a Cargo workspace outside the pnpm workspace. No upstream file de
 | `crates/peto/src/remote.rs` | Remote API transport |
 | `crates/peto/src/session.rs` | Fold of `session/follow` into what is shown |
 | `crates/peto/src/app.rs` | State and input handling; `request.rs`, `picker.rs`, `composer.rs`, `commands.rs` hold its parts |
+| `crates/peto/src/install.rs` | Installing and updating: download, check, unpack, swap, remove what nobody uses |
+| `crates/pack/` | Writes the engine archive |
 | `crates/peto/src/git.rs` | Uncommitted changes for `/diff` |
 | `crates/peto/src/ui/` | Drawing (ratatui), look A; `highlight.rs` colours code with syntect and bat's syntaxes |
 | `crates/peto/src/api.rs` | Generated Remote API types |
@@ -46,8 +49,18 @@ Rust comes from `rust-toolchain.toml`; linking needs the Visual Studio C++ tools
 ```powershell
 cargo test --workspace
 cargo clippy --workspace
-powershell -ExecutionPolicy Bypass -File scripts\install-trial.ps1   # installs `peto-moi` beside the released `peto`
 ```
+
+A development build needs an engine: `node scripts/pack-engine.mjs <win-unpacked> <folder>` makes one from an unpacked desktop build (`apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/win-unpacked`), and `PETO_ENGINE=<folder>\engine.json` names it.
+
+## Release
+
+1. Set the version in `crates/peto/Cargo.toml`. Versions compare as semantic versions and `peto` never goes back to an older one.
+2. `node scripts/build-release.mjs <win-unpacked>` writes `dist/<version>/`: the program, the engine archive (about 125 MB) and `peto-cli.json`. Use a desktop build of the same commit as this folder; `peto-cli.json` records the desktop build's commit.
+3. Try it: `dist\<version>\peto-<version>-win-x64.exe setup --from dist\<version>` installs `peto-moi` from that folder.
+4. Upload the three files to a GitHub Release tagged `cli-v<version>` in this repository. Peto Web reads `peto-cli.json` (`backend/features/agent/cli_release.py`), serves `/install-moi.ps1`, and answers `peto update` and `/update` within ten minutes. Turn the release back into a draft to withdraw it.
+
+The engine archive leaves out the app's window, bundled Python, LibreOffice and speech recognition, so document conversion and dictation are unavailable in the terminal. An update downloads the engine only when its id changed. Files are checked against SHA-256 values from Peto Web; nothing is signed, as with the desktop app.
 
 | Variable | Effect |
 |---|---|
@@ -57,7 +70,9 @@ powershell -ExecutionPolicy Bypass -File scripts\install-trial.ps1   # installs 
 | `PETO_THEME=light` or `dark` | Colours; otherwise the terminal's background decides |
 | `PETO_LANG=en`, `PETO_NO_BELL=1`, `PETO_NO_BROWSER=1` | Interface language, bell, opening the browser |
 | `PETO_APP` | Desktop app that `/app` opens |
+| `PETO_SERVER` | Server asked for releases; HTTPS, or HTTP on this computer |
+| `PETO_NO_UPDATE_CHECK=1` | Never ask by itself whether a newer version exists |
 
 ## Not here yet
 
-`/undo`, `/fork`, `/timeline`, MCP and skill panels, the user's own API keys, `/export`, older history than the latest 500 messages, a packaged engine, updates, macOS and Linux. Two engines of different versions on one home are untested; release `peto` and the app from the same commit.
+`/undo`, `/fork`, `/timeline`, MCP and skill panels, the user's own API keys, `/export`, older history than the latest 500 messages, Windows on ARM, macOS and Linux. The app and `peto` may run different engine versions on one home; that is untested across upstream merges, so release both from the same commit.

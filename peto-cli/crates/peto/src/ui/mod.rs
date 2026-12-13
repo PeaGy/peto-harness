@@ -94,7 +94,14 @@ fn conversation(app: &mut App, frame: &mut Frame, area: Rect) {
     let theme = app.theme;
     let empty = app.session.entries.is_empty() && app.session.live.is_none();
     let mut lines = if empty {
-        transcript::welcome(theme, VERSION, &short_path(&app.session.cwd), &app.account_name, area.width, area.height)
+        let folder = short_path(&app.session.cwd);
+        let names = transcript::Names {
+            version: VERSION,
+            newer: app.newer.as_deref(),
+            folder: &folder,
+            account: &app.account_name,
+        };
+        transcript::welcome(theme, &names, area.width, area.height)
     } else {
         let mut lines = vec![Line::default()];
         lines.extend(transcript::lines(
@@ -154,6 +161,9 @@ fn status_line(app: &App) -> Line<'static> {
         if seconds < 60 { format!("{seconds}s") } else { format!("{}m{:02}s", seconds / 60, seconds % 60) }
     };
     let mut spans = vec![Span::raw("  ")];
+    if let Some(step) = &app.installing {
+        return Line::from(plain(format!("  {} · {step}", tr("Cập nhật", "Updating")), theme.info));
+    }
     if app.request.is_some() {
         spans.push(plain(tr("Peto đang chờ bạn trả lời", "Peto is waiting for your answer"), theme.warning));
         return Line::from(spans);

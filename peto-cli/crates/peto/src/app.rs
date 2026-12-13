@@ -21,6 +21,7 @@ use crate::{
     engine::{self, Attachment, Engine},
     git,
     input::Input,
+    install::{self, Outcome as Installed, Source},
     lang::{self, tr},
     picker::{Choice, Kind, Pick, Picker, fold},
     remote::{CallError, Item, Remote, Stream},
@@ -67,6 +68,10 @@ pub enum Msg {
     CommandDone(Result<String, String>),
     Error(String),
     Note(String),
+    /// A version newer than this one exists.
+    Newer(String),
+    Installing(install::Progress),
+    Installed(Result<Installed, String>),
 }
 
 impl From<Input> for Msg {
@@ -201,6 +206,10 @@ pub struct App {
     pub overlay: Option<Overlay>,
     pub menu: Option<Menu>,
     pub notice: Option<(String, Instant)>,
+    /// The version an update would bring.
+    pub newer: Option<String>,
+    /// What a running update is doing.
+    pub installing: Option<String>,
     pub connecting: Option<Instant>,
     pub turn_started: Option<Instant>,
     pub account: Option<api::AccountGetStateResult>,
@@ -263,6 +272,8 @@ impl App {
             overlay: None,
             menu: None,
             notice: None,
+            newer: None,
+            installing: None,
             connecting: None,
             turn_started: None,
             account: None,
@@ -541,6 +552,23 @@ impl App {
                 self.open_session(id, cwd);
             }
             Msg::Note(text) => self.note(text),
+            Msg::Newer(version) => self.newer = Some(version),
+            Msg::Installing(progress) => self.installing = Some(progress.text()),
+            Msg::Installed(result) => {
+                self.installing = None;
+                match result {
+                    Ok(Installed::Current(version)) => {
+                        self.note(format!("{} {version}.", tr("Đang là bản mới nhất:", "Already the newest:")));
+                    }
+                    Ok(Installed::Installed(version)) => {
+                        self.newer = None;
+                        let hint = tr("Thoát rồi mở lại để dùng.", "Leave and open it again to use it.");
+                        self.session
+                            .notice(&format!("{} {version}. {hint}", tr("Đã cài bản", "Installed version")), false);
+                    }
+                    Err(error) => self.session.notice(&error, true),
+                }
+            }
             Msg::Sent(Ok(())) => {}
             Msg::Sent(Err(error)) => {
                 self.turn_started = None;
@@ -1078,6 +1106,7 @@ impl App {
                 let messages = |_: Value| Msg::CommandDone(Ok(tr("Đã đăng xuất.", "Signed out.").into()));
                 self.ask("account/signOut", json!({ "client": client() }), messages);
             }
+            Local::Update => self.update(),
             Local::Help => self.overlay = Some(Overlay::Help),
             Local::Exit => self.quit = true,
         }
@@ -1335,6 +1364,35 @@ impl App {
         }
     }
 
+    fn update(&mut self) {
+        if install::ENGINE_ID.is_none() {
+            return self
+                .note(tr("Bản đang phát triển không tự cập nhật.", "A development build does not update itself."));
+        }
+        if self.installing.is_some() {
+            return;
+        }
+        self.installing = Some(tr("Hỏi bản mới", "Asking for the newest version").into());
+        let messages = self.messages.clone();
+        tokio::spawn(async move {
+            let report = messages.clone();
+            let work = async {
+                install::install(&Source::server()?, move |progress| drop(report.send(Msg::Installing(progress)))).await
+            };
+            let _ = messages.send(Msg::Installed(work.await.map_err(|error| format!("{error:#}"))));
+        });
+    }
+
+    /// Asks in the background whether an update exists.
+    pub fn look_for_update(&self) {
+        let messages = self.messages.clone();
+        tokio::spawn(async move {
+            if let Some(version) = install::newer_version().await {
+                let _ = messages.send(Msg::Newer(version));
+            }
+        });
+    }
+
     fn copy_answer(&mut self, text: &str) {
         let Ok(number) = (if text.is_empty() { Ok(1) } else { text.parse::<usize>() }) else {
             return self.note(tr("Gõ: /copy hoặc /copy 2", "Type: /copy or /copy 2"));
@@ -1369,14 +1427,14 @@ impl App {
         self.note(text);
         let messages = self.messages.clone();
         tokio::spawn(async move {
-            // A second start of the app hands over to the running one and ends. That one read its session list before
-            // this session changed, and does not read it again.
+            // A second start of the app hands over to the running one and ends. Builds before December 2026 read their
+            // session list once, so they do not know this session.
             for _ in 0..25 {
                 tokio::time::sleep(Duration::from_millis(200)).await;
                 if matches!(app.try_wait(), Ok(Some(_))) {
                     let text = tr(
-                        "App đang mở sẵn nên có thể chưa thấy phiên này. Thoát hẳn app, cả ở khay hệ thống, rồi mở lại.",
-                        "The app was already open and may not list this session yet. Quit it fully, then open it again.",
+                        "App đang mở sẵn. Chưa thấy phiên này thì cập nhật app, hoặc thoát hẳn app rồi mở lại.",
+                        "The app was already open. If it does not list this session, update it, or quit it fully and open it again.",
                     );
                     let _ = messages.send(Msg::Note(text.into()));
                     return;

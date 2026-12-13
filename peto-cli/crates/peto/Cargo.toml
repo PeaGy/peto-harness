@@ -1,6 +1,6 @@
 [package]
 name = "peto"
-version = "1.0.0-dev.1"
+version = "1.0.0-dev.2"
 description = "Terminal client of the Peto Agent engine"
 edition.workspace = true
 license.workspace = true
@@ -16,17 +16,21 @@ futures-util = "0.3"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 pulldown-cmark = { version = "0.13", default-features = false }
 ratatui = { workspace = true, features = ["crossterm", "unstable-widget-ref"] }
-reqwest = { version = "0.12", default-features = false, features = ["json"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "native-tls", "stream", "system-proxy"] }
+semver = "1"
 serde = { workspace = true }
 serde_json = { workspace = true }
+sha2 = "0.10"
+tar = { workspace = true }
 syntect = { version = "5", default-features = false, features = ["parsing", "regex-onig"] }
 textwrap = { workspace = true }
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
 tokio-tungstenite = "0.28"
-two-face = { version = "0.5", default-features = false, features = ["syntect-onig"] }
+two-face = { workspace = true }
 unicode-width = { workspace = true }
 uuid = { version = "1", features = ["v4"] }
 xai-ratatui-textarea = { path = "../xai-ratatui-textarea" }
+zstd = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [

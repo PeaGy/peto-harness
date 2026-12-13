@@ -18,6 +18,7 @@ pub enum Local {
     Details,
     Login,
     Logout,
+    Update,
     Help,
     Exit,
 }
@@ -39,7 +40,7 @@ pub struct Offer {
 }
 
 /// Names (the first is shown), then what it does.
-fn locals() -> [(Local, &'static [&'static str], &'static str); 15] {
+fn locals() -> [(Local, &'static [&'static str], &'static str); 16] {
     [
         (Local::New, &["/new", "/moi", "/clear"], tr("Bắt đầu hội thoại mới", "Start a new conversation")),
         (Local::Resume, &["/resume"], tr("Mở lại một phiên, cả phiên từ app", "Open a session, the app's too")),
@@ -58,6 +59,7 @@ fn locals() -> [(Local, &'static [&'static str], &'static str); 15] {
         ),
         (Local::Login, &["/login"], tr("Đăng nhập tài khoản Peto", "Sign in to Peto")),
         (Local::Logout, &["/logout"], tr("Đăng xuất, cả trong app", "Sign out, in the app too")),
+        (Local::Update, &["/update"], tr("Cập nhật peto lên bản mới nhất", "Update peto to the newest version")),
         (Local::Help, &["/help"], tr("Các lệnh và phím", "Commands and keys")),
         (Local::Exit, &["/exit", "/quit", "/thoat"], tr("Thoát", "Leave")),
     ]

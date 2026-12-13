@@ -17,7 +17,7 @@ use std::{
 use anyhow::{Context, Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
 
-use crate::lang::tr;
+use crate::{install, lang::tr};
 
 pub use client::{Attachment, attach, status, stop};
 pub use supervisor::serve;
@@ -86,12 +86,13 @@ pub struct Status {
 }
 
 impl Engine {
-    /// Finds the engine this `peto` should run: `PETO_ENGINE` names an `engine.json`, otherwise it sits beside the
-    /// executable in `engine/`.
+    /// Finds the engine this `peto` should run: `PETO_ENGINE` names an `engine.json`, otherwise it is the installed engine
+    /// this program was built with.
     pub fn locate() -> Result<Engine> {
-        let manifest_path = match env::var_os("PETO_ENGINE") {
-            Some(path) => PathBuf::from(path),
-            None => env::current_exe()?.parent().unwrap_or(Path::new(".")).join("engine/engine.json"),
+        let manifest_path = match (env::var_os("PETO_ENGINE"), install::ENGINE_ID) {
+            (Some(path), _) => PathBuf::from(path),
+            (None, Some(id)) => install::engine_folder(id)?.join("engine.json"),
+            (None, None) => bail!("a development build needs PETO_ENGINE, the path of an engine.json"),
         };
         let text = fs::read_to_string(&manifest_path)
             .with_context(|| format!("{} {}", tr("không thấy engine ở", "no engine at"), manifest_path.display()))?;

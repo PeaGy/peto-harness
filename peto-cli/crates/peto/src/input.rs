@@ -24,8 +24,8 @@ pub enum Input {
 const PASTE_LENGTH: usize = 12;
 /// Waiting this long after a key is not noticeable, and keeps the start of a paste with the rest of it.
 const KEY_GAP: Duration = Duration::from_millis(5);
-/// Once a run looks pasted, the rest may still be on its way from the terminal.
-const PASTE_GAP: Duration = Duration::from_millis(25);
+/// Once a run looks pasted, the rest may still be on its way from the terminal, with long gaps on a busy computer.
+const PASTE_GAP: Duration = Duration::from_millis(120);
 
 /// The terminal answers within a few milliseconds, or not at all.
 const ANSWER_LIMIT: Duration = Duration::from_millis(250);
