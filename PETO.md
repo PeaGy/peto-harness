@@ -267,6 +267,14 @@ feed from Peto Web instead of signing builds.
   - Checked in `dsh web` against a fake Peto server: refusing a `pwsh`, `read` and `grep` call on a fake `.env` kept the
     key out of every model request, allowing one sent it, and an ordinary file did not ask. It is not a security
     boundary: a script that opens the file itself passes. Limits are in the package README.
+- Sessions from the terminal (2026-12-13). The planned `peto` command runs its own engine on this home, and no Host event
+  reaches the app, which read its Session list only on connect. `packages/api/session-controller/src/client/index.ts`
+  now calls the existing `sessions.refresh()` when the window gains focus or becomes visible
+  (`src/client/refresh-on-return.ts`, test in `client-apply.client.spec.ts`).
+  - Checked with two built engines on one throwaway home: the second engine's Session was missing until a focus event,
+    then listed without a loading flicker.
+  - Such a Session appears under "Ungrouped": folder membership lives in `workspace.json`, which the CLI does not write.
+  - Not changed: the app holds the write lock of every Session it opened until it quits (upstream's design).
 - App name (stage 2, 2026-11-05). The app is "Peto Agent", as on the Welcome screen; "Built on DeepSeek Harness" is the
   About credit. Engine-level names stay upstream's: the `dsh` command and its help, the SDKs, package descriptions shown
   on the Plugins page, "DSH plugin" in Creator mode, docs and notes. The data locations do not stay upstream's (see

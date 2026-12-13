@@ -5,6 +5,7 @@ import type {} from '@deepseek-ai/dsh-agent/types'
 import type { ConnectionHandle } from '@deepseek-ai/dsh-client-connection/client'
 import type {} from '@deepseek-ai/dsh-client-file-upload/client'
 import { typertOwnedValue } from '@deepseek-ai/dsh-typert-protocol'
+import { refreshOnReturn } from './refresh-on-return.ts'
 import { createSessionControlStream } from './transport.ts'
 import { ClientSessions } from './sessions/service.ts'
 import type { SessionRemotes } from './sessions/remotes.ts'
@@ -138,6 +139,10 @@ export function apply(ctx: Context): void {
   }
   ctx.effect(() => connection.generation.subscribe(connected), 'session-controller.client.generation')
   connected()
+  // Peto: the `peto` command adds Sessions to this home from its own engine (PETO.md "Sessions from the terminal").
+  ctx.effect(() => refreshOnReturn(() => {
+    if (connection.generation.getSnapshot() !== undefined) void sessions.refresh()
+  }), 'session-controller.client.return')
   ctx.typert.contexts.registerClient('agent', {
     identity: candidate => sessions.sessionOf(candidate)?.sessionId,
     resolve: (sessionId) => {
