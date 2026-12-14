@@ -228,6 +228,11 @@ feed from Peto Web instead of signing builds.
     off between the app and Cloudflare while small requests went through; compressed, an upload takes a fraction of the
     time. Peto Web's agent endpoints read gzip bodies from the same day, so Peto Web must be deployed before a ph build
     that compresses: an older Peto Web answers a compressed body with 400.
+  - `llm-peto-account` caps each request image at 256 KiB (`requestImageMaxBytes`, 2026-12-14; pi-ai's own cap is
+    768 KiB). Computer Use keeps adding window screenshots and every step resends them all; a Spotify window went from
+    705 KB to 199 KB at full size. Busy full-screen images, such as games, are also shrunk by up to 14%, and large
+    photos by up to 37%. Computer Use maps click coordinates from the image it sends, so they stay correct. Peto Web
+    turns the resulting WebP into JPEG for Grok.
   - `tsconfig.base.json` (regenerated aliases), `tsconfig.host.json` (two references) and `pnpm-lock.yaml` (two
     workspace importers, no new external packages).
 - Agent identity (2026-11-05; before it the agent answered "I'm lead … running in DeepSeek Harness"):

@@ -153,6 +153,21 @@ it('sends large steps gzip-compressed and small ones as they are', async () => {
   expect(JSON.stringify(large?.body)).toContain(long)
 })
 
+it('caps the bytes of one request image without lowering its dimensions', async () => {
+  const image = {
+    attachmentId: `sha256:${'a'.repeat(64)}`, mediaType: 'image/png', bytes: 700_000, width: 1920, height: 1080,
+  } as Parameters<LlmRuntime['imageRequestTarget']>[2]
+  const server = await gateway()
+  const { ctx } = await host(server)
+  await ctx.llm.listModels('peto')
+  expect(ctx.llm.imageRequestTarget('peto', 'peto', image)).toEqual({
+    width: 1920, height: 1080, maxImageBytes: 256 * 1024, imageTargetBytes: 256 * 1024,
+  })
+  const tuned = await host(server, () => TOKEN, { requestImageMaxBytes: 100_000 })
+  await tuned.ctx.llm.listModels('peto')
+  expect(tuned.ctx.llm.imageRequestTarget('peto', 'peto', image).maxImageBytes).toBe(100_000)
+})
+
 it('reports used-up daily steps as the account quota and leaves other failures alone', async () => {
   const server = await gateway()
   const { ctx } = await host(server)

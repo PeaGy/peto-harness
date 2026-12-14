@@ -50,6 +50,8 @@ export interface Config {
   modelsRetryMs?: number
   /** Deadline for one web search through Peto Web. */
   searchTimeoutMs?: number
+  /** Encoded-byte cap of one request image; a larger image is recompressed, then shrunk, before it is sent. */
+  requestImageMaxBytes?: number
 }
 /** Validated deployment choices. */
 export const Config = Schema.object({
@@ -59,6 +61,10 @@ export const Config = Schema.object({
   modelsMaxAgeMs: Schema.number().min(0).max(86_400_000).default(300_000),
   modelsRetryMs: Schema.number().min(0).max(3_600_000).default(10_000),
   searchTimeoutMs: Schema.number().min(1).max(300_000).default(60_000),
+  // Every step resends every image, so a session with many screenshots uploads megabytes per step. Window screenshots
+  // up to 1920x1080 usually keep their full size under this cap. The maximum is pi-ai's equal share of its 20 MiB request
+  // budget, which would win over a larger value.
+  requestImageMaxBytes: Schema.number().step(1).min(1).max(768 * 1024).default(256 * 1024),
 })
 
 /**
@@ -179,7 +185,13 @@ export function apply(ctx: Context, config: Config): void {
   const resolved = Config(config)
   const baseURL = resolveBaseURL(resolved.baseURL)
   const build = (models: readonly PiAiModelProfile[]): ReadonlyMap<string, ResolvedPiAiProviderProfile> => resolveProfiles({
-    [PROVIDER]: { displayName: resolved.displayName, api: 'openai-responses', baseURL, models: [...models] },
+    [PROVIDER]: {
+      displayName: resolved.displayName,
+      api: 'openai-responses',
+      baseURL,
+      requestImageMaxBytes: resolved.requestImageMaxBytes,
+      models: [...models],
+    },
   }, 'deferred')
   /** The token the current catalog was listed with; undefined while signed out. */
   let listedFor: string | undefined
