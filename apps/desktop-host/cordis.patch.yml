@@ -1,0 +1,6 @@
+- insert:
+    # Peto: off. Every 20 minutes it asks harness.deepseek.com for settings, sending the anonymous user id and a hash of
+    # the account id, and the answer can recommend an update channel or enable experimental plugins.
+    - id: remote-config
+      name: '@deepseek-ai/dsh-remote-config'
+      disabled: true

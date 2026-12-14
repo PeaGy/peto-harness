@@ -19,3 +19,9 @@ it('keeps Session telemetry, Desktop product analytics and the DeepSeek question
   expect(web.get('product-analytics')?.disabled).toBe(true)
   expect(web.get('ui-settings-account')?.config).toEqual({ contactFormUrl: '' })
 })
+
+it('keeps DeepSeek remote settings and the DeepSeek chat import off', () => {
+  const desktop = rows('../../../../apps/desktop-host/cordis.patch.yml')
+  expect(desktop.get('remote-config')?.disabled).toBe(true)
+  expect(rows('../cordis.patch.yml').get('deepseek-chat-import')?.disabled).toBe(true)
+})

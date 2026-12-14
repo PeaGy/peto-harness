@@ -20,6 +20,7 @@ import type {} from '@deepseek-ai/dsh-deepseek-account'
 import type {} from '@deepseek-ai/dsh-fs'
 import { PiAiAdapter, authContextFrom, credentialStoreFrom, resolveProfiles } from '@deepseek-ai/dsh-llm-pi-ai'
 import type { PiAiAdapterOptions, PiAiModelProfile, ResolvedPiAiProviderProfile } from '@deepseek-ai/dsh-llm-pi-ai'
+import { installAccountTasks } from './account-tasks.ts'
 import { gzipRequests } from './compress.ts'
 import { listingRequest, parseListing } from './listing.ts'
 import { PetoSearchProvider, type WebSeam } from './search.ts'
@@ -187,7 +188,18 @@ export function apply(ctx: Context, config: Config): void {
   let profiles = build([])
   let loading: Promise<boolean> | undefined
 
-  const token = async (): Promise<string | undefined> => ctx.get('deepseekAccount')?.resolveToken(baseURL)
+  /** The account's credential for the gateway: the bare token pi-ai and the listing send, and its invalidation. */
+  const credential = async (): Promise<{ readonly token: string; readonly reject: () => Promise<void> } | undefined> => {
+    const released = await ctx.get('deepseekAccount')?.resolveRequestCredential(baseURL)
+    const value = /^Bearer (.+)$/u.exec(released?.headers.authorization ?? '')?.[1]
+    return released === undefined || value === undefined ? undefined : { token: value, reject: () => released.reject() }
+  }
+  const token = async (): Promise<string | undefined> => (await credential())?.token
+  /** Drop a token the gateway refused, unless a newer sign-in replaced it. */
+  const rejectToken = async (refused: string): Promise<void> => {
+    const current = await credential()
+    if (current?.token === refused) await current.reject()
+  }
   const resolveApiKey = async (): Promise<string> => {
     const current = await token()
     if (current === undefined) throw new LlmError('Sign in to Peto to use its models.', 'MISSING_CREDENTIAL')
@@ -216,7 +228,7 @@ export function apply(ctx: Context, config: Config): void {
       if (response instanceof Error || !response.ok) {
         failed = { token: current, at: now }
         if (!(response instanceof Error) && response.status === 401) {
-          await ctx.get('deepseekAccount')?.rejectToken(current)
+          await rejectToken(current)
         }
         ctx.logger.warn('llm-peto-account: model listing failed (%s)', response instanceof Error ? response.name : `HTTP ${response.status}`)
         if (current === listedFor) return false
@@ -271,13 +283,14 @@ export function apply(ctx: Context, config: Config): void {
     web.registerSearchProvider(new PetoSearchProvider(() => ({
       baseURL,
       token,
-      rejectToken: async (value) => { await ctx.get('deepseekAccount')?.rejectToken(value) },
+      rejectToken,
       timeoutMs: resolved.searchTimeoutMs,
       originalQuestion: () => latestUserQuestion(scope),
     })))
   })
   ctx.on('credentials/record-updated', refresh)
   ctx.on('deepseek-account/signed-out', refresh)
+  installAccountTasks(ctx, PROVIDER)
   refresh()
 }
 

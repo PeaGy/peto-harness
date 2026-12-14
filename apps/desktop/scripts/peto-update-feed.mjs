@@ -7,7 +7,7 @@
  * without a feed: Squirrel.Mac refuses unsigned updates.
  */
 
-import { resolveDesktopAutoUpdateTarget, resolveDesktopUpdateChannel } from './desktop-auto-update-environment.mjs'
+import { resolveDesktopAutoUpdateTarget, resolveDesktopUpdateChannel } from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
 
 /** Feed path on the policy origin; Peto Web serves `<channel>.yml` beneath it. */
 export const PETO_UPDATE_FEED_PATH = '/api/agent/desktop/update/'

@@ -24,7 +24,7 @@
       "path": "../llm-pi-ai"
     },
     {
-      "path": "../../credentials/deepseek-account"
+      "path": "../../account/deepseek-account"
     },
     {
       "path": "../../fs/fs"

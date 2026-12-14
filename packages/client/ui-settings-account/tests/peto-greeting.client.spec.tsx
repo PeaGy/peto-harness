@@ -2,7 +2,7 @@
 /** Peto: the blank home greets the account by time of day. */
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots'
+import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { AccountDetails, AccountView } from '@deepseek-ai/dsh-deepseek-account/types'
 import type {} from '../src/client/index.ts'
 import type { AccountSnapshot } from '../src/client/AccountSection.tsx'
