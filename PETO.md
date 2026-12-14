@@ -46,6 +46,8 @@ A build given to anyone must not keep talking to DeepSeek. Each item below is on
   can recommend an update channel or enable experimental plugins.
 - **DeepSeek chat import.** Off (DSH 0.3.0-rc.1 merge): the General settings row offers the signed-in account as its
   source, which is a Peto account here.
+- **Computer Use.** Built in and off by default since the DSH 0.3.0-rc.2 merge (`packages/bundle/web-app/cua.patch.yml`,
+  switch in Plugins). It contacts no server. A Windows installer build compiles its helper and needs the .NET 10 SDK.
 - **DeepSeek account and Platform pages.** `packages/account/deepseek-account`,
   `packages/llm/llm-deepseek-account` and the embedded Platform views use `platform.deepseek.com` and `api.deepseek.com`.
   Replaced by Peto sign-in (next section); with it the Platform pages never open.
@@ -380,7 +382,7 @@ feed from Peto Web instead of signing builds.
     sign in again. The `dsh://` scheme stays shared; it only focuses the window (`dsh://open`), and the app installed
     or launched last answers it.
   - Client copy: `packages/client/ui-settings-account` (account page and first-run onboarding), `ui-plugin-manager`
-    (install warning), `ui-sidebar-documentpreview` (Office preview notice), `packages/experimental/cua` (approval
+    (install warning), `ui-sidebar-documentpreview` (Office preview notice), `packages/computer-use/cua` (approval
     notice). The onboarding credit step and the account page are Peto's now ("Account card" below).
   - `packages/client/ui-settings-models`: the first-run "Preview Notice" was DeepSeek's own letter; it is rewritten as
     Peto's notice ("Peto Agent is still in preview … built on DeepSeek Harness 0.2 …") in all eight languages.

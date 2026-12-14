@@ -69,7 +69,7 @@ describe('chat agent preset', () => {
     if (failures.length > 1) throw new AggregateError(failures, 'chat preset smoke teardown failed')
   })
 
-  it('sends the Peto chat prompt, the two web tools, and one reminder behind the user input', () => {
+  it('sends the Peto chat prompt, the web tools, and one reminder behind the user input', () => {
     const session = agentHandle.agent.session
     const requestHeader = session.requestHeader()
     if (requestHeader === undefined) throw new Error('the chat agent issued no model request')
@@ -79,7 +79,8 @@ describe('chat agent preset', () => {
       : [])
 
     expect(system?.content).toEqual([{ type: 'text', text: expect.stringMatching(/^You are Peto, an AI assistant powered by the .+ model\. /u) as string }])
-    expect(requestHeader.tools?.map(tool => tool.name)).toEqual(['web_fetch', 'web_search'])
+    // Peto's search provider is ready only with a signed-in Peto account, so this signed-out run offers no web_search.
+    expect(requestHeader.tools?.map(tool => tool.name)).toEqual(['web_fetch'])
     expect(injected.map(message => message.kind)).toEqual(['runtime-context', 'latest-reminder'])
     expect(injected[1]?.text).toMatch(/^<system-reminder>\n\d{4}-\d{2}-\d{2},[^,\n]+,,Web,[^,\n]+\n<\/system-reminder>$/u)
     expect(scaffold.ctx.agentPresets.serviceFor(agentHandle.agent, 'compaction')).toBeDefined()
