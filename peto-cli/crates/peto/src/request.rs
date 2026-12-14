@@ -37,11 +37,20 @@ pub struct Question {
     pub text: String,
     /// Longer Markdown to read first, such as a plan.
     pub detail: String,
-    pub options: Vec<(String, String)>,
+    pub options: Vec<Choice>,
     pub multiple: bool,
     pub checked: Vec<bool>,
     /// Free text typed instead of, or beside, the options.
     pub custom: String,
+}
+
+/// One option of a question.
+pub struct Choice {
+    /// What the engine expects back.
+    value: String,
+    /// What the user reads.
+    pub label: String,
+    pub description: String,
 }
 
 /// What a key decided.
@@ -174,7 +183,7 @@ impl Request {
         let Kind::Questions { items, index, answers } = &mut self.kind else { return Decision::Waiting };
         let question = &items[*index];
         let custom = question.custom.trim();
-        let label = |(label, _): &(String, String)| label.clone();
+        let label = |choice: &Choice| choice.value.clone();
         let labels: Vec<String> = if question.multiple {
             let checked = question.options.iter().zip(&question.checked).filter(|(_, checked)| **checked);
             checked.map(|(option, _)| label(option)).collect()
@@ -206,7 +215,8 @@ impl Approval {
     /// stream brings the call it is about.
     pub fn wording(&self, session: &Session) -> Wording {
         let args = session.arguments(&self.call).cloned().unwrap_or_default();
-        let (verb, target) = describe(&self.tool, &args);
+        // The whole path: what is allowed must not depend on the folder it is read in.
+        let (verb, target) = describe(&self.tool, &args, "");
         let justification = args["justification"].as_str().unwrap_or_default();
         let (title, reason) = if justification.is_empty() {
             (tr("Peto cần bạn cho phép", "Peto needs your permission"), explain(&self.reason))
@@ -245,17 +255,52 @@ fn explain(reason: &str) -> String {
 impl Question {
     fn parse(value: &Value) -> Question {
         let string = |key: &str| value[key].as_str().unwrap_or_default().to_string();
+        let review = value["intent"]["kind"] == "plan-review";
         let option = |item: &Value| {
             let field = |key: &str| item[key].as_str().unwrap_or_default().to_string();
-            (field("label"), field("description"))
+            let value = field("label");
+            let (label, description) = match value.strip_suffix(" (Recommended)") {
+                Some(label) => (format!("{label} {}", tr("(nên chọn)", "(recommended)")), field("description")),
+                None => (value.clone(), field("description")),
+            };
+            Choice { value, label, description }
         };
-        let options: Vec<_> = value["options"].as_array().into_iter().flatten().map(option).collect();
+        let options: Vec<Choice> = value["options"].as_array().into_iter().flatten().map(option).collect();
+        if review {
+            return Question::plan_review(string("id"), options, value["intent"]["approve"].as_str());
+        }
         Question {
             id: string("id"),
             header: string("header"),
             text: string("question"),
             detail: string("detail"),
             multiple: value["multiSelect"] == true,
+            checked: vec![false; options.len()],
+            options,
+            custom: String::new(),
+        }
+    }
+
+    /// The plan itself is in the conversation, where it can be read to its end.
+    fn plan_review(id: String, mut options: Vec<Choice>, approve: Option<&str>) -> Question {
+        for choice in &mut options {
+            let (label, description) = if Some(choice.value.as_str()) == approve {
+                (tr("Duyệt", "Approve"), tr("bắt đầu làm theo kế hoạch", "start on the plan"))
+            } else {
+                (tr("Chưa, bàn tiếp", "Not yet"), tr("hoặc gõ góp ý bên dưới", "or type what to change below"))
+            };
+            (choice.label, choice.description) = (label.into(), description.into());
+        }
+        Question {
+            id,
+            header: tr("Duyệt kế hoạch", "Plan review").into(),
+            text: tr(
+                "Làm theo kế hoạch ở trên nhé? PageUp để đọc lại từ đầu.",
+                "Follow the plan above? PageUp goes back to its start.",
+            )
+            .into(),
+            detail: String::new(),
+            multiple: false,
             checked: vec![false; options.len()],
             options,
             custom: String::new(),
@@ -293,6 +338,29 @@ mod tests {
         assert_eq!(shown("c1").command, "$ type .env");
         assert!(shown("c1").reason.starts_with(".env có thể chứa khóa"));
         assert!(shown("unknown").command.contains("không đọc được nội dung"));
+    }
+
+    #[test]
+    fn a_plan_review_answers_in_the_engines_words() {
+        let mut request = questions(json!([{
+            "id": "r", "question": "Approve this plan and leave plan mode?", "detail": "# Kế hoạch",
+            "options": [{ "label": "Approve" }, { "label": "Keep planning" }],
+            "intent": { "kind": "plan-review", "approve": "Approve" },
+        }]));
+        let Kind::Questions { items, .. } = &request.kind else { panic!() };
+        assert_eq!((items[0].options[0].label.as_str(), items[0].detail.as_str()), ("Duyệt", ""));
+        let answer = json!({ "answers": [{ "id": "r", "selected": ["Keep planning"] }] });
+        assert_eq!(press(&mut request, KeyCode::Char('2')), Decision::Answer(answer));
+    }
+
+    #[test]
+    fn a_recommended_option_keeps_its_value() {
+        let options = json!([{ "label": "Một (Recommended)" }, { "label": "Hai" }]);
+        let mut request = questions(json!([{ "id": "a", "question": "?", "options": options }]));
+        let Kind::Questions { items, .. } = &request.kind else { panic!() };
+        assert_eq!(items[0].options[0].label, "Một (nên chọn)");
+        let answer = json!({ "answers": [{ "id": "a", "selected": ["Một (Recommended)"] }] });
+        assert_eq!(press(&mut request, KeyCode::Enter), Decision::Answer(answer));
     }
 
     #[test]

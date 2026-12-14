@@ -6,7 +6,7 @@ use ratatui::{
 use serde_json::Value;
 
 use super::{
-    layout::{clean, clip, diff_row, panel_row, panel_width, wrap, wrap_plain},
+    layout::{clean, clip, diff_row, line_diff, panel_row, panel_width, wrap, wrap_plain},
     markdown, mascot,
     theme::{Theme, bold, plain},
 };
@@ -38,7 +38,7 @@ pub fn lines(session: &Session, asked: Option<&str>, theme: &Theme, width: u16, 
             out.push(Line::default());
         }
         previous = Some(compact);
-        out.extend(cached(entry, theme, width, expanded));
+        out.extend(cached(entry, &session.cwd, theme, width, expanded));
     }
     if let Some(live) = &session.live {
         let text = live.text.trim_end();
@@ -55,33 +55,38 @@ pub fn lines(session: &Session, asked: Option<&str>, theme: &Theme, width: u16, 
 fn hidden(content: &Content, expanded: bool) -> bool {
     match content {
         // The current task list sits above the prompt.
-        Content::Tool(tool) => tool.name == "todo_write" && tool.state != ToolState::Failed,
+        Content::Tool(tool) => {
+            // Asking where it is changes nothing that a person follows.
+            let only_asks = tool.name == "working_directory" && tool.args["cd"].is_null();
+            (tool.name == "todo_write" || only_asks) && tool.state != ToolState::Failed
+        }
         Content::Think(_) => !expanded,
         _ => false,
     }
 }
 
 fn is_compact(content: &Content) -> bool {
-    matches!(content, Content::Tool(tool) if !is_block(tool))
+    matches!(content, Content::Tool(tool) if !is_block(tool) && tool.name != "ask_user_question")
 }
 
 fn is_block(tool: &Tool) -> bool {
-    matches!(tool.name.as_str(), "pwsh" | "bash" | "edit" | "write" | "apply_patch") || tool.state == ToolState::Failed
+    let shown = matches!(tool.name.as_str(), "pwsh" | "bash" | "edit" | "write" | "apply_patch" | "exit_plan_mode");
+    shown || tool.state == ToolState::Failed
 }
 
-fn cached(entry: &Entry, theme: &Theme, width: u16, expanded: bool) -> Vec<Line<'static>> {
+fn cached(entry: &Entry, cwd: &str, theme: &Theme, width: u16, expanded: bool) -> Vec<Line<'static>> {
     let mut cache = entry.cache.borrow_mut();
     if let Some((at, mode, lines)) = cache.as_ref()
         && (*at, *mode) == (width, expanded)
     {
         return lines.clone();
     }
-    let lines = render(&entry.content, theme, width as usize, expanded);
+    let lines = render(&entry.content, cwd, theme, width as usize, expanded);
     *cache = Some((width, expanded, lines.clone()));
     lines
 }
 
-fn render(content: &Content, theme: &Theme, width: usize, expanded: bool) -> Vec<Line<'static>> {
+fn render(content: &Content, cwd: &str, theme: &Theme, width: usize, expanded: bool) -> Vec<Line<'static>> {
     match content {
         Content::User { text, images } => {
             let row = |spans| panel_row(spans, theme.primary, theme.panel, width);
@@ -112,7 +117,9 @@ fn render(content: &Content, theme: &Theme, width: usize, expanded: bool) -> Vec
                 })
                 .collect()
         }
-        Content::Tool(tool) => Block::new(tool, theme, width, expanded).lines(),
+        Content::Tool(tool) => {
+            Block { tool, cwd, theme, width, inner: panel_width(width), expanded, rows: vec![] }.lines()
+        }
     }
 }
 
@@ -125,13 +132,26 @@ fn indented(mut spans: Vec<Span<'static>>) -> Line<'static> {
     Line::from(spans)
 }
 
-/// Verb and object of a tool call, as shown in the conversation and in approval requests.
-pub fn describe(name: &str, args: &Value) -> (String, String) {
+/// A path below `folder` without that folder. Models name files by their whole path.
+fn below(path: &str, folder: &str) -> String {
+    let plain = |text: &str| text.replace('/', "\\").to_lowercase();
+    let start = folder.trim_end_matches(['/', '\\']);
+    let inside = !start.is_empty()
+        && path.is_char_boundary(start.len().min(path.len()))
+        && path.len() > start.len() + 1
+        && plain(&path[..start.len()]) == plain(start)
+        && path[start.len()..].starts_with(['/', '\\']);
+    if inside { path[start.len() + 1..].replace('\\', "/") } else { path.into() }
+}
+
+/// Verb and object of a tool call, as shown in the conversation and in approval requests. Paths in `cwd` are shortened.
+pub fn describe(name: &str, args: &Value, cwd: &str) -> (String, String) {
     let field = |key: &str| args[key].as_str().unwrap_or_default().to_string();
+    let file = |key: &str| below(&field(key), cwd);
     let verb = |vietnamese, english| tr(vietnamese, english).to_string();
     match name {
         "read" => {
-            let mut target = field("file_path");
+            let mut target = file("file_path");
             if let Some(first) = args["offset"].as_u64() {
                 target += &format!(":{first}");
                 if let Some(count) = args["limit"].as_u64() {
@@ -140,11 +160,11 @@ pub fn describe(name: &str, args: &Value) -> (String, String) {
             }
             (verb("Đọc", "Read"), target)
         }
-        "read_image" => (verb("Xem ảnh", "View image"), field("file_path")),
-        "edit" | "apply_patch" => (verb("Sửa", "Edit"), field("file_path")),
-        "write" => (verb("Viết", "Write"), field("file_path")),
+        "read_image" => (verb("Xem ảnh", "View image"), file("file_path")),
+        "edit" | "apply_patch" => (verb("Sửa", "Edit"), file("file_path")),
+        "write" => (verb("Viết", "Write"), file("file_path")),
         "grep" => {
-            let place = field("path");
+            let place = file("path");
             let place = if place.is_empty() { place } else { format!("  {} {place}", tr("trong", "in")) };
             (verb("Tìm", "Search"), format!("“{}”{place}", field("pattern")))
         }
@@ -158,7 +178,8 @@ pub fn describe(name: &str, args: &Value) -> (String, String) {
             (verb("Giao việc", "Delegate"), if task.is_empty() { field("prompt") } else { task })
         }
         "ask_user_question" => (verb("Hỏi bạn", "Ask you"), String::new()),
-        "working_directory" => (verb("Chuyển thư mục", "Change directory"), field("path")),
+        "exit_plan_mode" => (verb("Trình kế hoạch", "Present the plan"), String::new()),
+        "working_directory" => (verb("Chuyển thư mục", "Change directory"), file("cd")),
         "job_output" | "job_kill" | "job_list" => (verb("Lệnh nền", "Background command"), field("job_id")),
         _ => {
             let first = args.as_object().and_then(|args| args.values().find_map(Value::as_str)).unwrap_or_default();
@@ -170,6 +191,7 @@ pub fn describe(name: &str, args: &Value) -> (String, String) {
 /// Lays out one tool call.
 struct Block<'a> {
     tool: &'a Tool,
+    cwd: &'a str,
     theme: &'a Theme,
     width: usize,
     inner: usize,
@@ -177,15 +199,14 @@ struct Block<'a> {
     rows: Vec<Line<'static>>,
 }
 
-impl<'a> Block<'a> {
-    fn new(tool: &'a Tool, theme: &'a Theme, width: usize, expanded: bool) -> Self {
-        Block { tool, theme, width, inner: panel_width(width), expanded, rows: vec![] }
-    }
-
+impl Block<'_> {
     fn lines(mut self) -> Vec<Line<'static>> {
-        let (verb, target) = describe(&self.tool.name, &self.tool.args);
+        let (verb, target) = describe(&self.tool.name, &self.tool.args, self.cwd);
         let target = clean(&target).replace('\n', " ");
         let theme = self.theme;
+        if self.tool.name == "ask_user_question" && self.tool.state == ToolState::Done {
+            return self.answers();
+        }
         if !is_block(self.tool) {
             let mark = if self.tool.state == ToolState::Running { "~ " } else { "→ " };
             let room = self.width.saturating_sub(8 + verb.chars().count());
@@ -213,13 +234,18 @@ impl<'a> Block<'a> {
                 self.output(theme.muted);
                 return self.rows;
             }
+            "exit_plan_mode" => {
+                // Always whole: this is what the user is asked to approve.
+                for spans in markdown::render(argument("plan"), theme, self.inner) {
+                    self.row(spans);
+                }
+            }
             "edit" => {
                 self.heading(&verb, &target, String::new());
-                let side = |text: &str, sign| {
-                    text.lines().map(|line| diff_row(sign, line, theme, self.width)).collect::<Vec<_>>()
-                };
-                let mut diff = side(argument("old_string"), '-');
-                diff.extend(side(argument("new_string"), '+'));
+                let mut diff: Vec<_> = line_diff(argument("old_string"), argument("new_string"))
+                    .into_iter()
+                    .map(|(sign, line)| diff_row(sign, line, theme, self.width))
+                    .collect();
                 let cut = self.cut(diff.len(), SHORT_BLOCK * 2);
                 diff.truncate(diff.len() - cut);
                 diff.into_iter().for_each(|spans| self.row(spans));
@@ -238,6 +264,38 @@ impl<'a> Block<'a> {
             self.output(theme.error);
         }
         self.rows
+    }
+
+    /// The questions Peto asked and what the user answered.
+    fn answers(self) -> Vec<Line<'static>> {
+        let theme = self.theme;
+        let result: Value = serde_json::from_str(&self.tool.output).unwrap_or_default();
+        let given = |id: &Value| {
+            let answer = result["answers"].as_array().into_iter().flatten().find(|answer| answer["id"] == *id)?;
+            let mut parts: Vec<&str> =
+                answer["selected"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+            parts.extend(answer["custom"].as_str());
+            Some(parts.join(", ").replace(" (Recommended)", ""))
+        };
+        let mut rows = vec![];
+        for question in self.tool.args["questions"].as_array().into_iter().flatten() {
+            let text = clean(question["question"].as_str().unwrap_or_default());
+            let mut asked = wrap_plain(&text, theme.muted, self.width.saturating_sub(8)).into_iter();
+            if let Some(mut first) = asked.next() {
+                first.insert(0, plain("? ", theme.muted));
+                rows.push(indented(first));
+            }
+            rows.extend(asked.map(|mut spans| {
+                spans.insert(0, Span::raw("  "));
+                indented(spans)
+            }));
+            let answer = given(&question["id"]).unwrap_or_default();
+            for mut spans in wrap_plain(&clean(&answer), theme.text, self.width.saturating_sub(8)) {
+                spans.insert(0, Span::raw("  "));
+                rows.push(indented(spans));
+            }
+        }
+        rows
     }
 
     fn row(&mut self, spans: Vec<Span<'static>>) {
@@ -275,8 +333,20 @@ impl<'a> Block<'a> {
             return;
         }
         let text = clean(&self.tool.output);
-        let lines: Vec<&str> = text.lines().map(str::trim_end).filter(|line| !line.is_empty()).collect();
-        if lines == ["(no output)"] {
+        let blocked = tr("Bị chặn: ngoài phạm vi dự án.", "Blocked: outside the project.");
+        // The bracketed lines are notes to the model.
+        let readable = |line: &'_ str| match line {
+            "[stderr]" => None,
+            _ if line.starts_with("[sandbox: file access denied") => Some(blocked.to_string()),
+            _ if line.starts_with("[sandbox: escalation available") => None,
+            _ => match line.strip_prefix("[exit code: ").and_then(|rest| rest.strip_suffix(']')) {
+                Some(code) => Some(format!("{} {code}", tr("Mã thoát", "Exit code"))),
+                None => Some(line.to_string()),
+            },
+        };
+        let lines = text.lines().map(str::trim_end).filter(|line| !line.is_empty());
+        let lines: Vec<String> = lines.filter_map(readable).collect();
+        if lines.iter().all(|line| line == "(no output)") {
             return;
         }
         // The end of a command's output is the part that says how it went.
@@ -284,7 +354,7 @@ impl<'a> Block<'a> {
         self.more(cut);
         for line in &lines[cut..] {
             if self.expanded {
-                wrap(vec![plain(*line, color)], self.inner).into_iter().for_each(|spans| self.row(spans));
+                wrap(vec![plain(line.as_str(), color)], self.inner).into_iter().for_each(|spans| self.row(spans));
             } else {
                 self.row(vec![plain(clip(line, self.inner), color)]);
             }
@@ -342,4 +412,49 @@ pub fn welcome(theme: &Theme, names: &Names, width: u16, height: u16) -> Vec<Lin
         out.push(Line::from([vec![Span::raw(" ")], spans].concat()));
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{super::theme::DARK, *};
+
+    fn shown(name: &str, args: Value, output: &str) -> Vec<String> {
+        let state = ToolState::Done;
+        let tool = Tool { call: "c".into(), name: name.into(), args, state, output: output.into() };
+        let lines = render(&Content::Tool(tool), "C:\\Dự Án", &DARK, 80, false);
+        lines.iter().map(|line| line.to_string().replace('┃', "").trim().to_string()).collect()
+    }
+
+    #[test]
+    fn paths_in_the_project_are_short() {
+        assert_eq!(shown("read", json!({ "file_path": "c:/dự án/src/a.rs" }), ""), ["→ Đọc src/a.rs"]);
+        assert_eq!(shown("read", json!({ "file_path": "C:\\Dự Án khác\\a.rs" }), ""), ["→ Đọc C:\\Dự Án khác\\a.rs"]);
+        assert_eq!(below("C:\\ê", "C:\\Dự Án"), "C:\\ê");
+        assert_eq!(describe("write", &json!({ "file_path": "C:\\Dự Án\\a" }), "").1, "C:\\Dự Án\\a");
+    }
+
+    #[test]
+    fn a_plan_is_shown_whole() {
+        let plan = format!("# Kế hoạch\n\n{}", (0..60).map(|n| format!("- bước {n}\n")).collect::<String>());
+        let rows = shown("exit_plan_mode", json!({ "plan": plan }), "{}");
+        assert!(rows.first().unwrap().contains("Kế hoạch") && rows.last().unwrap().contains("bước 59"));
+    }
+
+    #[test]
+    fn questions_keep_their_answers() {
+        let args = json!({ "questions": [{ "id": "a", "question": "Màu gì?" }, { "id": "b", "question": "Tên?" }] });
+        let output =
+            r#"{"answers":[{"id":"a","selected":["Xanh (Recommended)"]},{"id":"b","selected":[],"custom":"Gửi"}]}"#;
+        assert_eq!(shown("ask_user_question", args, output), ["? Màu gì?", "Xanh", "? Tên?", "Gửi"]);
+    }
+
+    #[test]
+    fn notes_to_the_model_become_words_for_people() {
+        let output = "[stderr]\nlỗi\n[sandbox: file access denied under workspace-write mode]\n\
+                      [sandbox: escalation available — retry]\n[exit code: 1]";
+        let rows = shown("pwsh", json!({ "command": "x" }), output);
+        assert_eq!(rows, ["$ x", "lỗi", "Bị chặn: ngoài phạm vi dự án.", "Mã thoát 1"]);
+    }
 }

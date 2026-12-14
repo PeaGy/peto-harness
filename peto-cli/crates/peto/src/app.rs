@@ -576,10 +576,11 @@ impl App {
             }
             Msg::CommandDone(Ok(text)) => {
                 if !text.is_empty() {
-                    self.session.notice(&text, false);
+                    self.session.notice(&lang::reply(&text), false);
                 }
             }
-            Msg::CommandDone(Err(error)) | Msg::Error(error) => self.session.notice(&error, true),
+            Msg::CommandDone(Err(error)) => self.session.notice(&lang::reply(&error), true),
+            Msg::Error(error) => self.session.notice(&error, true),
         }
     }
 

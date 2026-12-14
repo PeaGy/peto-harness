@@ -128,10 +128,13 @@ pub fn panel_width(width: usize) -> usize {
     width.saturating_sub(PANEL_FRAME + 1).max(8)
 }
 
-/// A removed or added line on its own background across the panel.
+/// A removed or added line on its own background across the panel, or an unchanged one without.
 pub fn diff_row(sign: char, text: &str, theme: &Theme, width: usize) -> Vec<Span<'static>> {
-    let (color, background) =
-        if sign == '-' { (theme.removed, theme.removed_bg) } else { (theme.added, theme.added_bg) };
+    let (color, background) = match sign {
+        '-' => (theme.removed, theme.removed_bg),
+        '+' => (theme.added, theme.added_bg),
+        _ => return vec![plain(clip(&format!("{sign} {}", clean(text)), panel_width(width)), theme.muted)],
+    };
     let inner = panel_width(width);
     let text = clip(&clean(text), inner.saturating_sub(2));
     let rest = " ".repeat(inner.saturating_sub(text.width() + 2));
@@ -141,9 +144,74 @@ pub fn diff_row(sign: char, text: &str, theme: &Theme, width: usize) -> Vec<Span
     ]
 }
 
+/// Compares two versions of a passage by line: `-` removed, `+` added, a space for unchanged lines close to a change, and
+/// `⋮` where unchanged lines are left out.
+pub fn line_diff<'a>(old: &'a str, new: &'a str) -> Vec<(char, &'a str)> {
+    const CONTEXT: usize = 2;
+    let (old, new): (Vec<&str>, Vec<&str>) = (old.lines().collect(), new.lines().collect());
+    if old.len() * new.len() > 4_000_000 {
+        return old.into_iter().map(|line| ('-', line)).chain(new.into_iter().map(|line| ('+', line))).collect();
+    }
+    // Length of the longest common subsequence of every pair of endings.
+    let mut common = vec![vec![0u32; new.len() + 1]; old.len() + 1];
+    for (at, line) in old.iter().enumerate().rev() {
+        for (other, candidate) in new.iter().enumerate().rev() {
+            common[at][other] = if line == candidate {
+                common[at + 1][other + 1] + 1
+            } else {
+                common[at + 1][other].max(common[at][other + 1])
+            };
+        }
+    }
+    let (mut at, mut other, mut all) = (0, 0, vec![]);
+    while at < old.len() || other < new.len() {
+        if at < old.len() && other < new.len() && old[at] == new[other] {
+            all.push((' ', old[at]));
+            (at, other) = (at + 1, other + 1);
+        } else if at < old.len() && (other == new.len() || common[at + 1][other] >= common[at][other + 1]) {
+            all.push(('-', old[at]));
+            at += 1;
+        } else {
+            all.push(('+', new[other]));
+            other += 1;
+        }
+    }
+    let near = |index: usize| {
+        let around = index.saturating_sub(CONTEXT)..=(index + CONTEXT).min(all.len() - 1);
+        all[around].iter().any(|(sign, _)| *sign != ' ')
+    };
+    let mut shown = vec![];
+    for (index, row) in all.iter().enumerate() {
+        if near(index) {
+            shown.push(*row);
+        } else if shown.last().is_some_and(|(sign, _)| *sign != '⋮') {
+            shown.push(('⋮', ""));
+        }
+    }
+    if shown.last().is_some_and(|(sign, _)| *sign == '⋮') {
+        shown.pop();
+    }
+    shown
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_diff_marks_only_what_changed() {
+        let old = "def a():\n    return 1\n\n\ndef b():\n    return 2";
+        let new = "def a():\n    return 1\n\n\ndef b():\n    if x:\n        return 0\n    return 2";
+        let expected =
+            [(' ', ""), (' ', "def b():"), ('+', "    if x:"), ('+', "        return 0"), (' ', "    return 2")];
+        assert_eq!(line_diff(old, new), expected);
+        assert_eq!(line_diff("a", "b"), [('-', "a"), ('+', "b")]);
+        assert_eq!(line_diff("", "b"), [('+', "b")]);
+        let far: Vec<String> = (0..20).map(|line| line.to_string()).collect();
+        let (old, new) = (far.join("\n"), far.join("\n").replace("0\n1\n", "x\n1\n").replace("\n19", "\ny"));
+        let signs: String = line_diff(&old, &new).into_iter().map(|(sign, _)| sign).collect();
+        assert_eq!(signs, "-+  ⋮  -+");
+    }
 
     fn text(lines: Vec<Vec<Span>>) -> Vec<String> {
         lines.iter().map(|line| line.iter().map(|span| span.content.as_ref()).collect()).collect()

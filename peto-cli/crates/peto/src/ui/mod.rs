@@ -204,7 +204,7 @@ fn activity(app: &App) -> String {
     });
     match running {
         Some(tool) => {
-            let (verb, target) = transcript::describe(&tool.name, &tool.args);
+            let (verb, target) = transcript::describe(&tool.name, &tool.args, &app.session.cwd);
             let target = clean(&target).replace('\n', " ");
             format!("{verb} {}", clip(&target, 50)).trim().to_string()
         }
@@ -345,7 +345,8 @@ fn request_rows(app: &App, request: &Request, width: usize, room: usize) -> Rows
                 rows.extend(detail.into_iter().map(|spans| (row(spans), None)));
             }
             rows.push((row(vec![]), None));
-            for (at, (text, description)) in question.options.iter().enumerate() {
+            for (at, choice) in question.options.iter().enumerate() {
+                let (text, description) = (&choice.label, &choice.description);
                 let chosen = at == request.selected && question.custom.is_empty();
                 let mark = match (question.multiple, question.checked[at], chosen) {
                     (true, true, _) => "☑ ".to_string(),
