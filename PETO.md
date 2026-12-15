@@ -49,6 +49,9 @@ A build given to anyone must not keep talking to DeepSeek. Each item below is on
 - **Computer Use.** Built in and off by default since the DSH 0.3.0-rc.2 merge (`packages/bundle/web-app/cua.patch.yml`,
   switch in Plugins). It contacts no server. A Windows installer build compiles its helpers and needs
   the .NET 10 SDK, the Visual C++ tools and PowerShell 7 (`pwsh`).
+  `packages/computer-use/cua-windows/src/guidance.ts` adds Peto's working rules after live runs on 2026-12-15: a
+  covered window may return an old picture, ask which application owns a window instead of requesting every one, keep
+  the window objects, stop after two input methods, and ask the user to raise a window that Windows refuses to raise.
 - **DeepSeek account and Platform pages.** `packages/account/deepseek-account`,
   `packages/llm/llm-deepseek-account` and the embedded Platform views use `platform.deepseek.com` and `api.deepseek.com`.
   Replaced by Peto sign-in (next section); with it the Platform pages never open.

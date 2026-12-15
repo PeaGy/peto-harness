@@ -13,6 +13,8 @@ const methodDetails = new Map<string, string>([
   ['app.launch', 'A single-instance application may only activate its existing instance. The launched instance may be associated with a different application ID.'],
   ['getAccessibilityTree', 'Set the node count or depth for one read. Windows accepts maxElements from 1 to 10000 and maxDepth from 1 to 100. Omitted limits use the provider settings; maxDepth=1 includes only the window root. If the tree is truncated, select a narrower window or increase the relevant limit. includeMenus expands menu contents. Element IDs are UI Automation RuntimeIds formatted as slash-separated integer strings, such as "12/345/6". Pass the complete string unchanged as elementId. Each element lists all its supported patterns, not action names. Disabled is an observed state, not a prohibition on attempting an operation.'],
   ['listActions', 'Actions use case-sensitive Pattern.Action names, such as "Invoke.Invoke", "Toggle.Toggle", and "ExpandCollapse.Expand". Each pattern has a known set of native UI Automation operations. One pattern can expose multiple actions. Use a known operation of an advertised pattern directly; call listActions when you need to confirm the exposed operations. Query methods are not exposed through performAction.'],
+  // Peto: a covered Spotify window kept one frame for 100 seconds, and the model reported a click that worked as failed.
+  ['getScreenshot', 'A window behind other windows may stop drawing, so its screenshot can repeat an old picture; apps built on a browser engine commonly do this. An unchanged screenshot of such a window does not show that an action failed. Compare the window title from app.getWindows() or read a fresh accessibility tree before you repeat the action or try another route; repeating an action that worked performs it twice.'],
   ['invoke', 'The provider chooses default action for well-known patterns. A failed operation is not retried through another pattern or simulated input.'],
   ['typeText', 'Type literal text at the app\'s current focus. Sends text one UTF-16 code unit at a time; surrogate pairs and multi-code-point characters or sequences may not be supported, and target programs may not respond to line breaks or other control characters.'],
   ['paste', 'Write text or HTML to the system clipboard, overwriting the existing contents without restoring them, and send Ctrl+V to the target window as the paste convention.'],
@@ -39,6 +41,16 @@ ${COMMON_GUIDANCE.replace(/^CuaAppInfo = .*$/m,
   })}`
 
 /**
+ * Peto: habits that cost the most in live runs of 2026-12-15: ten permission questions to find one window, a new window
+ * object in every program, and 28 steps on a button that did nothing.
+ */
+const workingRules = `Find the right window without asking for every application. listApps() shows no window titles, and each getApp() on a new application interrupts the user with a permission question. Select only an application that the request names or that clearly owns the window. If none clearly does, ask the user which application it is.
+
+Keep the app and window objects in top-level variables and use them in later programs. Another getApp() or getWindow() returns an object without the earlier tree or screenshot, so its element and coordinate input fails until you read again.
+
+Stop when the result is known. Once the title or the tree shows the new state, report it; do not raise the window only to refresh its picture. If a control keeps its state in a fresh tree after two different input methods, tell the user what you tried and what the window still shows. If you need the foreground and get FOREGROUND_DENIED, or a covered window shows no usable content, ask the user to bring that window to the front and stop there. In these cases do not look for another way in through processes, source code, files or the shell unless the user asks.`
+
+/**
  * Describes the Windows input routes available to the model.
  * @param systemInput Whether the profile allows explicit system input.
  * @param inputGap Per-action quiet interval, wait budget and input events for this connection.
@@ -62,7 +74,7 @@ export function windowsGuidance(systemInput: boolean, inputGap: Config['inputGap
   if (systemInput) waiting.push(`${requirement('An action using `useSystemInput: true`', inputGap.useSystemInput)} Explicit releases skip this check.`)
   waiting.push('', 'Application launch uses the activate() policy because Windows may bring the application to the foreground.',
     'USER_ACTIVE means the helper exhausted the wait budget and the action was not dispatched. Continue with background work if possible, or wait for the user before retrying.')
-  const paragraphs = [catalog.replace(PLATFORM_INPUT_NOTES, `${notes}\n\n`), waiting.join('\n')]
+  const paragraphs = [catalog.replace(PLATFORM_INPUT_NOTES, `${notes}\n\n`), waiting.join('\n'), workingRules]
   if (activityEnabled) paragraphs.push('After you read or act on a window, a notice identifies the first subsequent interaction by another agent or external input during its watch interval. Check the window before using an earlier observation.')
   return paragraphs.join('\n\n')
 }

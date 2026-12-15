@@ -4,6 +4,22 @@ import { COMMON_GUIDANCE, PLATFORM_INPUT_NOTES } from '@deepseek-ai/dsh-cua/guid
 import { GUIDANCE, PLATFORM_GUIDANCE, windowsGuidance } from '../src/guidance.ts'
 import { Config } from '../src/index.ts'
 
+it('warns that a covered window can repeat an old screenshot', () => {
+  for (const systemInput of [false, true]) {
+    const entry = windowsGuidance(systemInput).split('\n').find(line => line.startsWith('- getScreenshot('))
+    expect(entry).toContain('An unchanged screenshot of such a window does not show that an action failed.')
+  }
+})
+
+it('limits permission questions, repeated selection and retries on a control that does not respond', () => {
+  for (const text of [windowsGuidance(false), windowsGuidance(true)]) {
+    expect(text).toContain('If none clearly does, ask the user which application it is.')
+    expect(text).toContain('Keep the app and window objects in top-level variables and use them in later programs.')
+    expect(text).toContain('after two different input methods, tell the user what you tried')
+    expect(text).toContain('ask the user to bring that window to the front and stop there')
+  }
+})
+
 it('prefixes concise platform guidance before the shared catalog', () => {
   expect(GUIDANCE.startsWith(`${PLATFORM_GUIDANCE}\n\nUse cua`)).toBe(true)
   expect(PLATFORM_GUIDANCE).not.toContain('##')
