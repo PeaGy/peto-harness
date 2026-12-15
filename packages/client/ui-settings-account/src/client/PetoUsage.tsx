@@ -3,8 +3,8 @@
  * week, shared with Peto Web Chat, replaced the daily step count on 2026-12-11 (owner's pick "A mới", mockup
  * https://claude.ai/artifact/JjfEJPW1765DUtJULJJTUb). Devices are listed on Peto Web, Settings → Tài khoản.
  */
-import { IconRightUpOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { Translate } from '@deepseek-ai/dsh-client-ui-slots'
+import { IconRightUpOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { Translate } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { AccountDetails, AccountUsageWindow } from '@deepseek-ai/dsh-deepseek-account/types'
 import type { AccountKey } from './locales.ts'
 import { formatPercent, formatReset, formatTokens, usageLevel, weekElapsed } from './peto-usage.ts'

@@ -25,6 +25,7 @@ const COLD_BOOT_TIMEOUT_MS = 60_000
 const sid = (value: string): SessionId => value as SessionId
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 
@@ -78,6 +79,42 @@ describe('Session Controller Client apply', () => {
     await vi.waitFor(() => { expect(connected).toHaveBeenCalledOnce() })
     await client.reload(SELF)
     expect(connected).toHaveBeenCalledTimes(2)
+  })
+
+  it('lists a Session another process created when the user returns to the window, and stops after unload', async ({ mock, start }) => {
+    const row = (id: string, updatedAt: number) =>
+      ({ sessionId: sid(id), updatedAt, running: false, blank: false, agentAvailable: false })
+    mock.remote.session.list.mockResolvedValue(ok({ items: [row('from-app', 1)] }))
+    const { client } = await bench(start)
+    // The assembled client boots without a page; only this row is mounted again with one.
+    const page = Object.assign(new EventTarget(), { visibilityState: 'visible' })
+    const view = new EventTarget()
+    vi.stubGlobal('window', view)
+    vi.stubGlobal('document', page)
+    await client.reload(SELF)
+    const sessions = client.ctx.sessions as ClientSessions
+    await vi.waitFor(() => { expect(sessions.list.getSnapshot().ids).toEqual(['from-app']) })
+
+    mock.remote.session.list.mockResolvedValue(ok({ items: [row('from-terminal', 2), row('from-app', 1)] }))
+    view.dispatchEvent(new Event('focus'))
+    await vi.waitFor(() => { expect(sessions.list.getSnapshot().ids).toEqual(['from-terminal', 'from-app']) })
+
+    const refresh = vi.spyOn(sessions, 'refresh')
+    page.visibilityState = 'hidden'
+    page.dispatchEvent(new Event('visibilitychange'))
+    expect(refresh).not.toHaveBeenCalled()
+    page.visibilityState = 'visible'
+    page.dispatchEvent(new Event('visibilitychange'))
+    expect(refresh).toHaveBeenCalledOnce()
+
+    const generation = vi.spyOn(client.connection.generation, 'getSnapshot').mockReturnValue(undefined)
+    view.dispatchEvent(new Event('focus'))
+    expect(refresh).toHaveBeenCalledOnce()
+    generation.mockRestore()
+
+    await client.unload(SELF)
+    view.dispatchEvent(new Event('focus'))
+    expect(refresh).toHaveBeenCalledOnce()
   })
 
   it('keeps immediate control projections when the ready notification follows their baseline', async ({ mock, start }) => {

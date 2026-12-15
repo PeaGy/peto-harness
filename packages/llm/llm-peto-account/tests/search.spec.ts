@@ -61,9 +61,16 @@ async function host(server: Gateway, token: () => string | undefined = () => TOK
   await ctx.plugin(LlmRuntime)
   const rejected: string[] = []
   ctx.provide('deepseekAccount', {
-    resolveToken: (url: string) => Promise.resolve(new URL(url).origin === new URL(server.baseURL).origin ? token() : undefined),
-    rejectToken: (value: string) => { rejected.push(value); return Promise.resolve() },
-  } as DeepSeekAccount)
+    resolveRequestCredential: (url: string) => {
+      const value = new URL(url).origin === new URL(server.baseURL).origin ? token() : undefined
+      return Promise.resolve(value === undefined ? undefined : {
+        headers: { authorization: `Bearer ${value}` },
+        revoked: new AbortController().signal,
+        reject: () => { rejected.push(value); return Promise.resolve() },
+      })
+    },
+    registerRunningTaskReport: () => () => {},
+  } as Partial<DeepSeekAccount> as DeepSeekAccount)
   const providers: WebSearchProvider[] = []
   ctx.provide('web', { registerSearchProvider: (provider: WebSearchProvider) => { providers.push(provider); return () => {} } } as never)
   if (question !== undefined) {

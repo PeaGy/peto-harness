@@ -5,6 +5,7 @@ import type {} from '@deepseek-ai/dsh-agent/types'
 import type { ConnectionHandle } from '@deepseek-ai/dsh-client-connection/client'
 import type {} from '@deepseek-ai/dsh-client-file-upload/client'
 import { typertOwnedValue } from '@deepseek-ai/dsh-typert-protocol'
+import { refreshOnReturn } from './refresh-on-return.ts'
 import { createSessionControlStream } from './transport.ts'
 import { ClientSessions } from './sessions/service.ts'
 import type { SessionRemotes } from './sessions/remotes.ts'
@@ -87,6 +88,15 @@ export interface SessionReferenceSourceMap {
 /** Declaration-merge-extensible labels carried by independent Client references. */
 export type SessionReferenceSource = Extract<keyof SessionReferenceSourceMap, string>
 
+/**
+ * Owner-declared parts of a retained Session beyond its history stream, each counted independently.
+ * Owners extend it by augmenting this package's canonical `/client` module specifier; the Controller assigns no meaning to a key.
+ */
+export interface SessionRetainFacetMap {}
+
+/** Declaration-merge-extensible facet names a reference may retain. */
+export type SessionRetainFacet = Extract<keyof SessionRetainFacetMap, string>
+
 declare module '@deepseek-ai/cordis' {
   interface Context {
     /** Client Session object layer and Agent scope owner. */
@@ -138,6 +148,10 @@ export function apply(ctx: Context): void {
   }
   ctx.effect(() => connection.generation.subscribe(connected), 'session-controller.client.generation')
   connected()
+  // Peto: the `peto` command adds Sessions to this home from its own engine (PETO.md "Sessions from the terminal").
+  ctx.effect(() => refreshOnReturn(() => {
+    if (connection.generation.getSnapshot() !== undefined) void sessions.refresh()
+  }), 'session-controller.client.return')
   ctx.typert.contexts.registerClient('agent', {
     identity: candidate => sessions.sessionOf(candidate)?.sessionId,
     resolve: (sessionId) => {

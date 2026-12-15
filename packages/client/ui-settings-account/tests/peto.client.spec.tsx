@@ -3,7 +3,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots'
+import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { QuotaNoticeOwnerProps } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { AccountDetails, AccountUsage, AccountView } from '@deepseek-ai/dsh-deepseek-account/types'
 import type { ThemeSnapshot } from '@deepseek-ai/dsh-client-ui-theme/client'
@@ -50,7 +50,6 @@ function section(status: AccountView['status'], details?: Partial<AccountDetails
   const operations: AccountSectionInjected = {
     hooks: {
       account: { getSnapshot: () => snapshot, subscribe: () => () => {} },
-      theme: { getSnapshot: () => theme, subscribe: () => () => {} },
     },
     hasRunningAccountTasks: vi.fn(async () => false), showLogin: vi.fn(), setOnboarding: vi.fn(),
     refreshAccount: vi.fn(() => Promise.resolve()), avatarFailed: vi.fn(),
@@ -157,7 +156,7 @@ function onboarding() {
       status: 'ready', visible: true, error: null, creditFunded: false,
       progress: { version: 1, step: 'credit', purpose: null, process: null, completion: null, usage: 'compact', developerTools: false },
     })
-    return <DesktopOnboarding locale="en" state={state} t={key => en[key]} complete={vi.fn(async () => true)} retry={vi.fn(async () => true)}
+    return <DesktopOnboarding locale="en" colorScheme="light" reducedMotion={false} state={state} t={key => en[key]} complete={vi.fn(async () => true)} retry={vi.fn(async () => true)}
       update={async (change) => {
         const saved = await update(change)
         setState(current => ({ ...current, progress: { ...current.progress, ...change } }))

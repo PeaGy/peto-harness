@@ -21,6 +21,7 @@
   padding: 1px 10px;
   border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 999px;
+  corner-shape: round;
   font-size: 12px;
   line-height: 18px;
   color: var(--dsw-alias-label-secondary);
@@ -58,6 +59,7 @@
   position: relative;
   height: 6px;
   border-radius: 999px;
+  corner-shape: round;
   background: var(--dsw-alias-border-l2);
 }
 

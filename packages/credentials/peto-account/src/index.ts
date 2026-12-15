@@ -13,10 +13,10 @@ import Schema from '@deepseek-ai/schemastery'
 import { z } from 'zod'
 import { TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import {
-  installAccountTaskCancellation, isRunningAccountTask, type AccountDetails, type AccountUserId, type AccountView,
+  type AccountDetails, type AccountRequestCredential, type AccountUserId, type AccountView,
   type AccountClientMetadata, type AccountNotification, type AccountNotificationBatch, type AccountNotificationEvent,
-  type AccountNotificationId, type AccountUpdate, type AccountUsage, type PlatformSession, type SignInAttemptId,
-  type SignInAttemptView,
+  type AccountNotificationId, type AccountUpdate, type AccountUsage,
+  type ChatHistoryExportAccess, type PlatformSession, type SignInAttemptId, type SignInAttemptView,
 } from '@deepseek-ai/dsh-deepseek-account'
 import { credentialKey } from '@deepseek-ai/dsh-credentials'
 import type { AuthorizationSession } from '@deepseek-ai/dsh-authorization'
@@ -112,13 +112,15 @@ export class PetoAccount extends TypertRemoteService {
   /** The `/api/agent/me` read the profile and balance queries of one refresh share. */
   private meRead: { readonly token: string; readonly lifetime: AbortController; readonly result: Promise<MeRead> } | undefined
   private detailsLifetime = new AbortController()
+  private readonly runningTaskReports = new Set<() => boolean>()
+  /** Aborted at the next sign-out; request credentials of the current sign-in carry its signal. */
+  private signedOut = new AbortController()
   private closed = false
   private removing: Promise<AccountView> | undefined
 
   /** @param ctx - Host with authorization and credentials services. @param config - deployment options. */
   constructor(ctx: Context, config: Config) {
     super(ctx, 'deepseekAccount', { namespace: 'account' })
-    installAccountTaskCancellation(ctx)
     const resolved = Config(config)
     this.origin = serverOrigin(resolved.server, resolved.allowLoopbackHttp)
     this.formerOrigins = new Set(resolved.formerServers.map(value => serverOrigin(value, resolved.allowLoopbackHttp)))
@@ -375,7 +377,7 @@ export class PetoAccount extends TypertRemoteService {
         if (stored.server === this.origin) this.revoke(stored.token)
       }
       this.attempt = undefined
-      this.ctx.emit('deepseek-account/signed-out')
+      this.publishSignedOut()
       this.changed('snapshot')
       return this.getState()
     })().finally(() => { this.removing = undefined })
@@ -383,11 +385,22 @@ export class PetoAccount extends TypertRemoteService {
   }
 
   /**
+   * Register a report of running work that signing out would interrupt; the Peto model route registers one.
+   * @param report - answers whether such work is running now.
+   * @returns the disposer removing the report.
+   */
+  registerRunningTaskReport(report: () => boolean): () => void {
+    this.runningTaskReports.add(report)
+    return () => { this.runningTaskReports.delete(report) }
+  }
+
+  /**
    * Inspect running work before sign-out.
-   * @returns whether a running task's latest request uses the account route; false without the agents service.
+   * @returns whether a registered report says a running task uses the account; false without reports.
    */
   hasRunningAccountTasks(): boolean {
-    return this.ctx.get('agents')?.list().some(isRunningAccountTask) ?? false
+    for (const report of this.runningTaskReports) if (report()) return true
+    return false
   }
 
   /**
@@ -487,6 +500,45 @@ export class PetoAccount extends TypertRemoteService {
     await this.expireCredential(token, lifetime)
   }
 
+  /**
+   * Release the account credential for one request, only when its destination is this Peto Web. DeepSeek consumers ask
+   * the same service for DeepSeek origins and get nothing, so the device token never leaves for another server.
+   * @param url - actual request destination or API base URL.
+   * @returns the request credential, or undefined for other origins or a signed-out account.
+   */
+  async resolveRequestCredential(url: string): Promise<AccountRequestCredential | undefined> {
+    // Captured before the token is read, so a sign-out during the read aborts this credential's signal.
+    const revoked = this.signedOut.signal
+    const token = await this.resolveToken(url)
+    if (token === undefined) return undefined
+    return {
+      headers: { authorization: `Bearer ${token}` },
+      revoked,
+      // The request may outlive this instance; the service mounted at that time owns the grant.
+      reject: async () => {
+        const account = this.ctx.get('deepseekAccount') as unknown as PetoAccount | undefined
+        await account?.rejectToken(token).catch(() => undefined)
+      },
+    }
+  }
+
+  /**
+   * Peto accounts hold no DeepSeek chat history.
+   * @param _client - identity of the requesting UI.
+   * @returns an export access that answers null, as for a signed-out account.
+   */
+  openChatHistoryExport(_client: AccountClientMetadata): ChatHistoryExportAccess {
+    return { request: () => Promise.resolve(null), read: () => Promise.resolve(null) }
+  }
+
+  /** Announce a completed sign-out; listeners run before the requests that still carry the token end. */
+  private publishSignedOut(): void {
+    const signedOut = this.signedOut
+    this.signedOut = new AbortController()
+    try { this.ctx.emit('deepseek-account/signed-out') }
+    finally { signedOut.abort() }
+  }
+
   /** @returns null: Peto Web has no embedded account pages; its own browser session owns them. */
   getPlatformSession(): Promise<PlatformSession | null> {
     return Promise.resolve(null)
@@ -526,7 +578,7 @@ export class PetoAccount extends TypertRemoteService {
       await this.ctx.credentials.deleteRecord(KEY)
       this.ctx.emit('deepseek-account/session-expired')
       this.attempt = undefined
-      this.ctx.emit('deepseek-account/signed-out')
+      this.publishSignedOut()
       this.changed('snapshot')
       return this.getState()
     })().finally(() => { this.removing = undefined })

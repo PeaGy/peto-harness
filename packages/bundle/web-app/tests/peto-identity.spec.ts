@@ -50,11 +50,20 @@ it('names the deployment persona Peto without the harness opener', () => {
   expect(rows[0]?.['config']).toEqual({ includeHarnessIdentity: false, personaPrefix: PERSONA })
 })
 
+it('keeps the account Remote descriptors that the Peto account service answers', () => {
+  const rows = bundlePatches().filter(patch => patch['id'] === 'typert-loader')
+  expect(rows).toHaveLength(1)
+  expect((rows[0]?.['config'] as { packages: string[] }).packages).toContain('@deepseek-ai/dsh-deepseek-account')
+})
+
 it('names every coding preset persona Peto', () => {
   const personas = presetPersonas()
-  expect([...personas.keys()].sort()).toEqual(['cordis', 'minimal', 'ptc', 'standard'])
+  expect([...personas.keys()].sort()).toEqual(['chat', 'cordis', 'minimal', 'ptc', 'standard'])
   for (const id of ['standard', 'ptc']) expect(personas.get(id)).toEqual({ prefix: PERSONA })
   expect(personas.get('cordis')).toEqual({ prefix: `${PERSONA} ${CREATOR_INTENT}` })
+  // Upstream's Chat mode says the assistant is DeepSeek, made by DeepSeek.
+  expect(personas.get('chat')).toMatchObject({ complete: true, includeRuntimeContext: false })
+  expect(personas.get('chat')?.prefix).toMatch(/^You are Peto, an AI assistant powered by the \{\{model\}\} model\. /)
   // The minimal preset owns its complete prompt, which names no product.
   expect(personas.get('minimal')).toEqual({
     prefix: 'You are a helpful software engineer assistant.', complete: true, includeRuntimeContext: false,

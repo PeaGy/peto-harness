@@ -20,6 +20,7 @@ import type {} from '@deepseek-ai/dsh-deepseek-account'
 import type {} from '@deepseek-ai/dsh-fs'
 import { PiAiAdapter, authContextFrom, credentialStoreFrom, resolveProfiles } from '@deepseek-ai/dsh-llm-pi-ai'
 import type { PiAiAdapterOptions, PiAiModelProfile, ResolvedPiAiProviderProfile } from '@deepseek-ai/dsh-llm-pi-ai'
+import { installAccountTasks } from './account-tasks.ts'
 import { gzipRequests } from './compress.ts'
 import { listingRequest, parseListing } from './listing.ts'
 import { PetoSearchProvider, type WebSeam } from './search.ts'
@@ -49,6 +50,8 @@ export interface Config {
   modelsRetryMs?: number
   /** Deadline for one web search through Peto Web. */
   searchTimeoutMs?: number
+  /** Encoded-byte cap of one request image; a larger image is recompressed, then shrunk, before it is sent. */
+  requestImageMaxBytes?: number
 }
 /** Validated deployment choices. */
 export const Config = Schema.object({
@@ -58,6 +61,10 @@ export const Config = Schema.object({
   modelsMaxAgeMs: Schema.number().min(0).max(86_400_000).default(300_000),
   modelsRetryMs: Schema.number().min(0).max(3_600_000).default(10_000),
   searchTimeoutMs: Schema.number().min(1).max(300_000).default(60_000),
+  // Every step resends every image, so a session with many screenshots uploads megabytes per step. Window screenshots
+  // up to 1920x1080 usually keep their full size under this cap. The maximum is pi-ai's equal share of its 20 MiB request
+  // budget, which would win over a larger value.
+  requestImageMaxBytes: Schema.number().step(1).min(1).max(768 * 1024).default(256 * 1024),
 })
 
 /**
@@ -178,7 +185,13 @@ export function apply(ctx: Context, config: Config): void {
   const resolved = Config(config)
   const baseURL = resolveBaseURL(resolved.baseURL)
   const build = (models: readonly PiAiModelProfile[]): ReadonlyMap<string, ResolvedPiAiProviderProfile> => resolveProfiles({
-    [PROVIDER]: { displayName: resolved.displayName, api: 'openai-responses', baseURL, models: [...models] },
+    [PROVIDER]: {
+      displayName: resolved.displayName,
+      api: 'openai-responses',
+      baseURL,
+      requestImageMaxBytes: resolved.requestImageMaxBytes,
+      models: [...models],
+    },
   }, 'deferred')
   /** The token the current catalog was listed with; undefined while signed out. */
   let listedFor: string | undefined
@@ -187,7 +200,18 @@ export function apply(ctx: Context, config: Config): void {
   let profiles = build([])
   let loading: Promise<boolean> | undefined
 
-  const token = async (): Promise<string | undefined> => ctx.get('deepseekAccount')?.resolveToken(baseURL)
+  /** The account's credential for the gateway: the bare token pi-ai and the listing send, and its invalidation. */
+  const credential = async (): Promise<{ readonly token: string; readonly reject: () => Promise<void> } | undefined> => {
+    const released = await ctx.get('deepseekAccount')?.resolveRequestCredential(baseURL)
+    const value = /^Bearer (.+)$/u.exec(released?.headers.authorization ?? '')?.[1]
+    return released === undefined || value === undefined ? undefined : { token: value, reject: () => released.reject() }
+  }
+  const token = async (): Promise<string | undefined> => (await credential())?.token
+  /** Drop a token the gateway refused, unless a newer sign-in replaced it. */
+  const rejectToken = async (refused: string): Promise<void> => {
+    const current = await credential()
+    if (current?.token === refused) await current.reject()
+  }
   const resolveApiKey = async (): Promise<string> => {
     const current = await token()
     if (current === undefined) throw new LlmError('Sign in to Peto to use its models.', 'MISSING_CREDENTIAL')
@@ -216,7 +240,7 @@ export function apply(ctx: Context, config: Config): void {
       if (response instanceof Error || !response.ok) {
         failed = { token: current, at: now }
         if (!(response instanceof Error) && response.status === 401) {
-          await ctx.get('deepseekAccount')?.rejectToken(current)
+          await rejectToken(current)
         }
         ctx.logger.warn('llm-peto-account: model listing failed (%s)', response instanceof Error ? response.name : `HTTP ${response.status}`)
         if (current === listedFor) return false
@@ -271,13 +295,14 @@ export function apply(ctx: Context, config: Config): void {
     web.registerSearchProvider(new PetoSearchProvider(() => ({
       baseURL,
       token,
-      rejectToken: async (value) => { await ctx.get('deepseekAccount')?.rejectToken(value) },
+      rejectToken,
       timeoutMs: resolved.searchTimeoutMs,
       originalQuestion: () => latestUserQuestion(scope),
     })))
   })
   ctx.on('credentials/record-updated', refresh)
   ctx.on('deepseek-account/signed-out', refresh)
+  installAccountTasks(ctx, PROVIDER)
   refresh()
 }
 

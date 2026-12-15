@@ -89,9 +89,16 @@ async function host(server: Gateway, token: () => string | undefined = () => TOK
   await ctx.plugin(LlmRuntime)
   const rejected: string[] = []
   ctx.provide('deepseekAccount', {
-    resolveToken: (url: string) => Promise.resolve(new URL(url).origin === server.origin ? token() : undefined),
-    rejectToken: (value: string) => { rejected.push(value); return Promise.resolve() },
-  } as DeepSeekAccount)
+    resolveRequestCredential: (url: string) => {
+      const value = new URL(url).origin === server.origin ? token() : undefined
+      return Promise.resolve(value === undefined ? undefined : {
+        headers: { authorization: `Bearer ${value}` },
+        revoked: new AbortController().signal,
+        reject: () => { rejected.push(value); return Promise.resolve() },
+      })
+    },
+    registerRunningTaskReport: () => () => {},
+  } as Partial<DeepSeekAccount> as DeepSeekAccount)
   const updates: string[] = []
   ctx.on('llm/models-updated', (provider) => { updates.push(provider) })
   await ctx.plugin(Peto, { baseURL: `${server.baseURL}/`, ...config })
@@ -144,6 +151,21 @@ it('sends large steps gzip-compressed and small ones as they are', async () => {
   expect(small?.encoding).toBeUndefined()
   expect(large?.encoding).toBe('gzip')
   expect(JSON.stringify(large?.body)).toContain(long)
+})
+
+it('caps the bytes of one request image without lowering its dimensions', async () => {
+  const image = {
+    attachmentId: `sha256:${'a'.repeat(64)}`, mediaType: 'image/png', bytes: 700_000, width: 1920, height: 1080,
+  } as Parameters<LlmRuntime['imageRequestTarget']>[2]
+  const server = await gateway()
+  const { ctx } = await host(server)
+  await ctx.llm.listModels('peto')
+  expect(ctx.llm.imageRequestTarget('peto', 'peto', image)).toEqual({
+    width: 1920, height: 1080, maxImageBytes: 256 * 1024, imageTargetBytes: 256 * 1024,
+  })
+  const tuned = await host(server, () => TOKEN, { requestImageMaxBytes: 100_000 })
+  await tuned.ctx.llm.listModels('peto')
+  expect(tuned.ctx.llm.imageRequestTarget('peto', 'peto', image).maxImageBytes).toBe(100_000)
 })
 
 it('reports used-up daily steps as the account quota and leaves other failures alone', async () => {

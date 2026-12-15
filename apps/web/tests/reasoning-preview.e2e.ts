@@ -74,6 +74,16 @@ it.each(['plain', 'signature'])('shows completed paragraph first lines with a ri
       await board.waitFor()
       expect(await board.locator('canvas').count()).toBe(1)
       expect(await board.locator('svg').count()).toBe(0)
+      const prompt = (await page.locator('[data-chat-flow-kind="user"]').getByText('Show a streamed reasoning preview.', { exact: true }).boundingBox())!
+      const running = (await page.locator('[data-chat-running]').boundingBox())!
+      await page.mouse.move(prompt.x + 1, prompt.y + prompt.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(running.x + running.width - 4, running.y + running.height - 4, { steps: 10 })
+      await page.mouse.up()
+      const selected = await page.evaluate(() => window.getSelection()?.toString() ?? '')
+      expect(selected).toContain('Show a streamed reasoning preview.')
+      expect(selected).not.toContain('Thinking')
+      await page.evaluate(() => { window.getSelection()?.removeAllRanges() })
       const expectStillBoard = async (motion: string) => {
         await expect.poll(() => board.getAttribute('data-peto-running-icon')).toBe(motion)
         const first = await board.screenshot({ animations: 'allow' })

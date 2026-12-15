@@ -18,7 +18,7 @@ async function harness(options: { answer?: ApprovalOutcome; config?: SecretFileG
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
   await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
-  await ctx.plugin(AgentLoop, { agents: [] })
+  await ctx.plugin(AgentLoop, {})
   await ctx.plugin(ApprovalService, { policy: 'ask' })
   if (options.presets !== false) {
     ctx.provide('shell', {

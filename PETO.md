@@ -41,13 +41,24 @@ A build given to anyone must not keep talking to DeepSeek. Each item below is on
   collector.
 - **Feedback questionnaire.** Off (stage 3): the account menu's Feedback opened DeepSeek's Feishu form prefilled with
   the account id and device details.
-- **DeepSeek account and Platform pages.** `packages/credentials/deepseek-account-platform`,
+- **Remote settings.** Off (DSH 0.3.0-rc.1 merge): `remote-config` in `apps/desktop-host/cordis.patch.yml` asks
+  `harness.deepseek.com` every 20 minutes, sending the anonymous user id and a hash of the account id, and the answer
+  can recommend an update channel or enable experimental plugins.
+- **DeepSeek chat import.** Off (DSH 0.3.0-rc.1 merge): the General settings row offers the signed-in account as its
+  source, which is a Peto account here.
+- **Computer Use.** Built in and off by default since the DSH 0.3.0-rc.2 merge (`packages/bundle/web-app/cua.patch.yml`,
+  switch in Plugins). It contacts no server. A Windows installer build compiles its helpers and needs
+  the .NET 10 SDK, the Visual C++ tools and PowerShell 7 (`pwsh`).
+- **DeepSeek account and Platform pages.** `packages/account/deepseek-account`,
   `packages/llm/llm-deepseek-account` and the embedded Platform views use `platform.deepseek.com` and `api.deepseek.com`.
   Replaced by Peto sign-in (next section); with it the Platform pages never open.
 - **Kept, because the user chooses them:** the DeepSeek model provider and DeepSeek web search behind the user's own
   DeepSeek API key (Add API key), and links to DeepSeek's API docs in those settings. Without a key they make no request.
 - **Windows signing.** `apps/desktop/windows-signing` targets DeepSeek's certificate. Unsigned builds work but trigger
   SmartScreen; that is acceptable for the owner's own use.
+
+On every merge, list the new plugin rows and the new hosts in product code before building: upstream adds both without
+a conflict. `packages/bundle/web-app/tests/peto-privacy.spec.ts` pins the rows above.
 
 ## Peto sign-in
 
@@ -90,6 +101,12 @@ The sign-in and model route in this repo (built 2026-11-05, two new packages):
   work unchanged. Sign-in is the device code above; the token is a `peto-account/default` grant in the
   harness credential store, bound to `server` and handed only to URLs on it. Sign-out revokes it through
   `POST /api/agent/logout`. A refusal on the web ends the attempt as cancelled.
+  Since DSH 0.3.0-rc.1 consumers ask `resolveRequestCredential(url)`: `PetoAccount` answers only for its own server, so
+  `dsh-deepseek-auth` gets nothing for DeepSeek origins. Running work is reported through
+  `registerRunningTaskReport`; `llm-peto-account/src/account-tasks.ts` reports and, on sign-out, ends Agents on the
+  `peto` route (before, only DeepSeek's route id was matched). `openChatHistoryExport` answers null.
+  The `typert-loader` row must list `@deepseek-ai/dsh-deepseek-account` in **both** the base and the web-app patch: the
+  web-app row replaces the base list, and without it the app shows a signed-in account as signed out.
 - `packages/llm/llm-peto-account` (`@deepseek-ai/dsh-llm-peto-account`) registers route `peto`: pi-ai's
   `PiAiAdapter` in `openai-responses` form against `baseURL`, API key = the account token, catalog from the gateway's
   `/models` (loaded before every lookup and request, reloaded on sign-in/out). The default Agent model is `peto/peto`.
@@ -211,6 +228,11 @@ feed from Peto Web instead of signing builds.
     off between the app and Cloudflare while small requests went through; compressed, an upload takes a fraction of the
     time. Peto Web's agent endpoints read gzip bodies from the same day, so Peto Web must be deployed before a ph build
     that compresses: an older Peto Web answers a compressed body with 400.
+  - `llm-peto-account` caps each request image at 256 KiB (`requestImageMaxBytes`, 2026-12-14; pi-ai's own cap is
+    768 KiB). Computer Use keeps adding window screenshots and every step resends them all; a Spotify window went from
+    705 KB to 199 KB at full size. Busy full-screen images, such as games, are also shrunk by up to 14%, and large
+    photos by up to 37%. Computer Use maps click coordinates from the image it sends, so they stay correct. Peto Web
+    turns the resulting WebP into JPEG for Grok.
   - `tsconfig.base.json` (regenerated aliases), `tsconfig.host.json` (two references) and `pnpm-lock.yaml` (two
     workspace importers, no new external packages).
 - Agent identity (2026-11-05; before it the agent answered "I'm lead … running in DeepSeek Harness"):
@@ -239,8 +261,12 @@ feed from Peto Web instead of signing builds.
     checkout:", "Current … Web GUI URL:", with "Peto Agent" for "DeepSeek Harness"). On a merge that conflicts there,
     take upstream's file and replace those phrases again (done for rc.3; the replacement reproduced every earlier Peto
     session exactly).
-  - Not changed: the headless, SDK and ACP bundles keep upstream's persona and opener (they serve the `dsh` CLI and
+  - Not changed: the headless, SDK (without a preset) and ACP bundles keep upstream's persona and opener (they serve the `dsh` CLI and
     SDK, not the app).
+  - Chat mode (DSH 0.3.0-rc.1 merge). Upstream's new `chat` preset says the assistant is DeepSeek, made by DeepSeek;
+    `presets/chat.patch.yml` gives it a Peto prompt, and its description names Peto instead of DeepSeek's website
+    (`ui-agent-preset` `locales.ts`). `packages/bundle/sdk-preset/presets` is generated from these presets
+    (`gen-sdk-preset-patches`), so the SDK presets introduce Peto too.
   - Product questions (2026-12-12). Asked "bạn có bản CLI không?", Peto loaded `dsh-doc` first, spent 26 steps in the
     harness docs and sources, and offered `dsh` and DeepSeek's npm package without naming the `peto` CLI: nothing in the
     app told it about Peto's products. Two changes:
@@ -267,6 +293,14 @@ feed from Peto Web instead of signing builds.
   - Checked in `dsh web` against a fake Peto server: refusing a `pwsh`, `read` and `grep` call on a fake `.env` kept the
     key out of every model request, allowing one sent it, and an ordinary file did not ask. It is not a security
     boundary: a script that opens the file itself passes. Limits are in the package README.
+- Sessions from the terminal (2026-12-13). The planned `peto` command runs its own engine on this home, and no Host event
+  reaches the app, which read its Session list only on connect. `packages/api/session-controller/src/client/index.ts`
+  now calls the existing `sessions.refresh()` when the window gains focus or becomes visible
+  (`src/client/refresh-on-return.ts`, test in `client-apply.client.spec.ts`).
+  - Checked with two built engines on one throwaway home: the second engine's Session was missing until a focus event,
+    then listed without a loading flicker.
+  - Such a Session appears under "Ungrouped": folder membership lives in `workspace.json`, which the CLI does not write.
+  - Not changed: the app holds the write lock of every Session it opened until it quits (upstream's design).
 - App name (stage 2, 2026-11-05). The app is "Peto Agent", as on the Welcome screen; "Built on DeepSeek Harness" is the
   About credit. Engine-level names stay upstream's: the `dsh` command and its help, the SDKs, package descriptions shown
   on the Plugins page, "DSH plugin" in Creator mode, docs and notes. The data locations do not stay upstream's (see
@@ -354,7 +388,7 @@ feed from Peto Web instead of signing builds.
     sign in again. The `dsh://` scheme stays shared; it only focuses the window (`dsh://open`), and the app installed
     or launched last answers it.
   - Client copy: `packages/client/ui-settings-account` (account page and first-run onboarding), `ui-plugin-manager`
-    (install warning), `ui-sidebar-documentpreview` (Office preview notice), `packages/experimental/cua` (approval
+    (install warning), `ui-sidebar-documentpreview` (Office preview notice), `packages/computer-use/cua` (approval
     notice). The onboarding credit step and the account page are Peto's now ("Account card" below).
   - `packages/client/ui-settings-models`: the first-run "Preview Notice" was DeepSeek's own letter; it is rewritten as
     Peto's notice ("Peto Agent is still in preview … built on DeepSeek Harness 0.2 …") in all eight languages.
@@ -373,14 +407,9 @@ feed from Peto Web instead of signing builds.
 - Account card (stage 4, 2026-11-06; the owner picked "B · Thanh hạn mức" of three mockups,
   https://claude.ai/artifact/4XMy3XBePSop8KJUthSj1g). Peto accounts are metered in daily Peto Agent steps, so the
   account surfaces show steps instead of DeepSeek wallets and top-up:
-  - `packages/credentials/deepseek-account/src/types.ts` (shared types, additive): `AccountLinks.manageUrl` (present
+  - `packages/account/deepseek-account/src/types.ts` (shared types, additive): `AccountLinks.manageUrl` (present
     only on Peto accounts; the UI keys its Peto layout on it), `AccountSteps`/`AccountStepCost`, and optional
     `steps` on the ready balance. No new Remote method: steps travel as the balance.
-  - `packages/experimental/deepseek-chat-import/src/client/mount.ts` (DSH 0.2.2-rc.3 merge): the trailing blank line
-    upstream ships is removed, because the pre-commit whitespace check refuses it. Take upstream's file on a conflict.
-  - `packages/credentials/deepseek-account/src/index.ts` (since the DSH 0.2.2-rc.3 merge): re-exports
-    `installAccountTaskCancellation` and `isRunningAccountTask`, which the root no longer exports, so `PetoAccount`
-    shares the sign-out task policy.
   - `packages/credentials/peto-account`: `getBalance` reads `/api/agent/me` (`steps_used`, `steps_limit`,
     `steps_reset_at`, `tokens_used`, `models[].label/step_cost`); profile and balance of one refresh share one request.
     A failed or unusable answer is a failed balance; a 401 expires the credential as before. `manageUrl` is
