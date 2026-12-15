@@ -117,6 +117,10 @@ pub struct Session {
     pub queue: Vec<Queued>,
     /// Tokens the next request sends and the model's window.
     pub context: Option<(f64, f64)>,
+    /// Estimated tokens of the system prompt, tool descriptions and conversation.
+    pub breakdown: Option<(f64, f64, f64)>,
+    /// What the session used so far: uncached input, output, cache reads, cache writes.
+    pub usage: Option<(f64, f64, f64, f64)>,
     /// Turns the user started, oldest first, as far as the history shown reaches.
     pub turns: Vec<Turn>,
     /// Entries before this one are not drawn; a side question shows only what follows it.
@@ -326,6 +330,22 @@ impl Session {
             "contextPressure" => {
                 let tokens = value["projectedTokens"].as_f64().or(value["pressureTokens"].as_f64());
                 self.context = tokens.zip(value["contextWindow"].as_f64()).filter(|(_, window)| *window > 0.0);
+            }
+            "contextBreakdown" => {
+                let part = |name: &str| value[name].as_f64().unwrap_or(0.0);
+                self.breakdown =
+                    value.is_object().then(|| (part("systemTokens"), part("toolsTokens"), part("messageTokens")));
+            }
+            "tokenUsage" => {
+                let part = |name: &str| value[name].as_f64().unwrap_or(0.0);
+                self.usage = value.is_object().then(|| {
+                    (
+                        part("uncachedInputTokens"),
+                        part("outputTokens"),
+                        part("cacheReadTokens"),
+                        part("cacheWriteTokens"),
+                    )
+                });
             }
             "todos" => {
                 let todo = |item: &Value| Todo { text: string(&item["content"]), status: string(&item["status"]) };

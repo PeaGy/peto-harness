@@ -125,6 +125,8 @@ pub fn stop_reading() {
 }
 
 pub fn read_into<T: From<Input> + Send + 'static>(sender: UnboundedSender<T>, early: Vec<Event>) {
+    // A reader stopped for an editor reads again.
+    STOP.store(false, std::sync::atomic::Ordering::Relaxed);
     let reader = std::thread::spawn(move || {
         let mut run = Run::default();
         for input in early.into_iter().flat_map(|event| run.add(event)).collect::<Vec<_>>() {

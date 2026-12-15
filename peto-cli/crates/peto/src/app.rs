@@ -30,6 +30,8 @@ use crate::{
     ui::{layout::clip, theme::Theme},
 };
 
+pub mod more;
+
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// A second press within this time confirms leaving or stopping.
 const CONFIRM: Duration = Duration::from_secs(2);
@@ -61,6 +63,16 @@ pub enum Msg {
     /// The side question has its own session now.
     SideOpened(String),
     SideFollow(u64, Item),
+    /// Checks of `/doctor` that needed the engine or git.
+    Checks(Vec<more::Check>),
+    Jobs(Vec<Value>),
+    Servers(more::Servers),
+    Providers(Vec<more::Provider>),
+    KeySaved(String),
+    /// Skills of the session; `true` opens their list.
+    Skills(Vec<commands::Command>, bool),
+    Branches(Vec<String>),
+    Commits(Vec<(String, String)>),
     Account(Box<api::AccountGetStateResult>),
     AccountName(String),
     Usage(Usage),
@@ -122,6 +134,10 @@ pub enum Overlay {
     Picker(Picker),
     /// The side question of `/btw`, with its answer.
     Side,
+    Context,
+    Doctor,
+    /// A key being typed for `/connect`.
+    Key,
     Usage,
     Help,
     SignIn,
@@ -262,6 +278,17 @@ pub struct App {
     blank: blank::Blank,
     /// The open side question.
     pub side: Option<Side>,
+    pub checks: Vec<more::Check>,
+    servers: more::Servers,
+    providers: Vec<more::Provider>,
+    pub key: Option<more::KeyEntry>,
+    /// Skills a person can call by name, offered in the `/` menu.
+    skills: Vec<commands::Command>,
+    /// The sign-in panel has opened by itself once.
+    offered_sign_in: bool,
+    /// Text for the editor of `/editor`; the main loop takes it.
+    pub edit: Option<String>,
+    edit_images: Vec<crate::clipboard::Picture>,
     messages: UnboundedSender<Msg>,
 }
 
@@ -333,6 +360,14 @@ impl App {
             confirm_stop: None,
             blank: blank::Blank::default(),
             side: None,
+            checks: vec![],
+            servers: more::Servers::default(),
+            providers: vec![],
+            key: None,
+            skills: vec![],
+            offered_sign_in: false,
+            edit: None,
+            edit_images: vec![],
             messages,
         }
     }
@@ -452,6 +487,7 @@ impl App {
         self.follow();
         let args = json!({ "agentId": id });
         self.ask("commands/list", args, |list: api::CommandsListResult| Msg::Commands(commands::from_engine(&list.0)));
+        self.load_skills(false);
     }
 
     fn follow(&mut self) {
@@ -564,6 +600,26 @@ impl App {
                 self.note(note);
             }
             Msg::SideOpened(id) => self.follow_side(id),
+            Msg::Checks(more) => {
+                if matches!(self.overlay, Some(Overlay::Doctor)) {
+                    self.checks.extend(more);
+                }
+            }
+            Msg::Jobs(jobs) => self.open_jobs(jobs),
+            Msg::Servers(found) => self.open_servers(found),
+            Msg::Providers(providers) => self.open_providers(providers),
+            Msg::KeySaved(note) => {
+                self.note(note);
+                self.ask("models/catalog", json!({}), |catalog| Msg::Models(Box::new(catalog)));
+            }
+            Msg::Skills(skills, open) => {
+                self.skills = skills;
+                if open {
+                    self.open_skills();
+                }
+            }
+            Msg::Branches(branches) => self.open_branches(branches),
+            Msg::Commits(commits) => self.open_commits(commits),
             Msg::SideFollow(generation, item) => self.side_followed(generation, item),
             Msg::Account(state) => self.account_state(*state),
             Msg::AccountName(name) => self.account_name = name,
@@ -644,7 +700,9 @@ impl App {
             });
             self.ask("models/catalog", json!({}), |catalog| Msg::Models(Box::new(catalog)));
             self.refresh_usage();
-        } else if !signed_in && self.overlay.is_none() {
+        } else if !signed_in && self.overlay.is_none() && !std::mem::replace(&mut self.offered_sign_in, true) {
+            // Once per window: a panel that comes back on every account change would take keys meant for the prompt,
+            // and the user's own API keys work without an account. /login opens it again.
             self.overlay = Some(Overlay::SignIn);
         }
         // The browser step finishes outside this program, so an open attempt is asked about until it settles.
@@ -764,8 +822,13 @@ impl App {
             request.paste(text);
             return;
         }
+        if matches!(self.overlay, Some(Overlay::Key)) {
+            return self.key_paste(text);
+        }
         if let Some(Overlay::Picker(picker)) = &mut self.overlay {
-            picker.query.push_str(text.lines().next().unwrap_or_default());
+            if picker.searchable() {
+                picker.query.push_str(text.lines().next().unwrap_or_default());
+            }
             return;
         }
         if self.overlay.is_some() {
@@ -1164,6 +1227,16 @@ impl App {
             Local::Fork => self.fork(),
             Local::Side => self.ask_aside(rest),
             Local::Export => self.export(),
+            Local::Context => self.show_context(),
+            Local::Doctor => self.doctor(),
+            Local::Jobs => self.jobs(),
+            Local::Mcp => self.mcp(rest),
+            Local::Skills => self.load_skills(true),
+            Local::Connect => self.connect_keys(),
+            Local::Init => self.init(),
+            Local::Remember => self.remember(rest),
+            Local::Editor => self.open_editor(),
+            Local::Review => self.review(rest),
             Local::Details => self.expanded ^= true,
             Local::Login => self.overlay = Some(Overlay::SignIn),
             Local::Logout => {
@@ -1179,6 +1252,9 @@ impl App {
     // ---- panels
 
     fn overlay_key(&mut self, key: KeyEvent) {
+        if matches!(self.overlay, Some(Overlay::Key)) {
+            return self.key_input(key);
+        }
         match &mut self.overlay {
             Some(Overlay::Picker(picker)) => {
                 let kind = picker.kind;
@@ -1368,6 +1444,12 @@ impl App {
             }
             Kind::Permissions => self.run_engine_command(format!("/permission {}", choice.id)),
             Kind::Rewind => self.rewind(&choice.id),
+            Kind::Jobs => self.job_chosen(&choice),
+            Kind::Servers => self.server_chosen(&choice.id),
+            Kind::ServerAction => self.server_action(&choice.id),
+            Kind::Skills => self.composer.set(&format!("{} ", choice.id)),
+            Kind::Providers => self.provider_chosen(&choice.id),
+            Kind::Review | Kind::ReviewBase | Kind::ReviewCommit => self.review_chosen(kind, &choice),
             Kind::Restart if choice.id == "now" => self.restart(),
             Kind::Restart => {
                 self.note(tr("Bản mới chạy từ lần mở peto sau.", "The new version runs from the next start."))
@@ -1853,7 +1935,9 @@ impl App {
         }
         match &trigger {
             Trigger::Command(word) => {
-                let offers = commands::matching(word, &self.commands, &self.uses, self.session.running);
+                // Skills are typed like commands; the engine loads one when a prompt starts with its name.
+                let offered: Vec<commands::Command> = self.commands.iter().chain(&self.skills).cloned().collect();
+                let offers = commands::matching(word, &offered, &self.uses, self.session.running);
                 let safe = |offer: &commands::Offer| !commands::needs_full_name(&offer.name);
                 let complete = commands::local(&format!("/{word}")).is_some();
                 let selected = match offers.first() {

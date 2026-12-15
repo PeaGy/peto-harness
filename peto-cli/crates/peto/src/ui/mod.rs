@@ -538,6 +538,9 @@ fn overlay(app: &mut App, frame: &mut Frame, area: Rect) {
         Overlay::Help => (tr("Lệnh và phím", "Commands and keys").into(), help_rows(app, inner)),
         Overlay::SignIn => (tr("Đăng nhập Peto", "Sign in to Peto").into(), sign_in_rows(app, inner)),
         Overlay::Side => (tr("Hỏi bên lề", "Side question").into(), side_rows(app, inner, area.height as usize)),
+        Overlay::Context => (tr("Ngữ cảnh", "Context").into(), context_rows(app, inner)),
+        Overlay::Doctor => (tr("Kiểm tra", "Checks").into(), doctor_rows(app, inner)),
+        Overlay::Key => (tr("Khóa API", "API key").into(), key_rows(app, inner)),
         Overlay::Changes(_) => return,
     };
     let theme = app.theme;
@@ -618,6 +621,121 @@ fn picker_rows(app: &App, picker: &Picker, width: usize, height: usize) -> Rows 
         let text = format!("{}/{}", picker.selected + 1, choices.len());
         rows.push((Line::from(plain(text, theme.faint)), None));
     }
+    rows
+}
+
+/// `12345` as `12,3 nghìn`, `1234567` as `1,2 triệu`.
+fn tokens(count: f64) -> String {
+    let (value, unit) = match count {
+        ..1000.0 => return grouped(count.max(0.0).round() as u64),
+        ..1_000_000.0 => (count / 1000.0, tr("nghìn", "k")),
+        _ => (count / 1_000_000.0, tr("triệu", "M")),
+    };
+    let number = format!("{value:.1}");
+    let number = number.strip_suffix(".0").unwrap_or(&number).replace('.', tr(",", "."));
+    format!("{number}{}{unit}", tr(" ", ""))
+}
+
+/// How full the context is, what fills it, and what the whole session used.
+fn context_rows(app: &App, width: usize) -> Rows {
+    let theme = app.theme;
+    let session = &app.session;
+    let line = |spans: Vec<Span<'static>>| (Line::from(spans), None);
+    let mut rows: Rows = vec![];
+    match session.context {
+        Some((used, window)) => {
+            let percent = (used / window * 100.0).clamp(0.0, 100.0);
+            let bar = width.saturating_sub(10).min(40);
+            let filled = ((percent / 100.0 * bar as f64).round() as usize).min(bar);
+            let color = if percent >= 80.0 { theme.warning } else { theme.primary };
+            rows.push(line(vec![
+                plain("━".repeat(filled), color),
+                plain("━".repeat(bar - filled), theme.border),
+                bold(format!("  {}%", percent.round()), theme.text),
+            ]));
+            let text = format!("{} / {} token", tokens(used), tokens(window));
+            rows.push(line(vec![plain(text, theme.muted)]));
+        }
+        None => rows.push(line(vec![plain(
+            tr("Chưa có số đo; gửi một tin trước.", "Nothing measured yet; send a message first."),
+            theme.muted,
+        )])),
+    }
+    if let Some((system, tools, messages)) =
+        session.breakdown.filter(|(system, tools, messages)| system + tools + messages > 0.0)
+    {
+        rows.push((Line::default(), None));
+        rows.push(line(vec![plain(tr("Gồm khoảng", "Made of roughly"), theme.text)]));
+        let parts = [
+            (tr("Lời nhắc hệ thống", "System prompt"), system),
+            (tr("Mô tả công cụ", "Tool descriptions"), tools),
+            (tr("Hội thoại", "Conversation"), messages),
+        ];
+        for (name, count) in parts {
+            rows.push(line(vec![plain(format!("  {name:<20}"), theme.muted), plain(tokens(count), theme.text)]));
+        }
+    }
+    if let Some((input, output, read, written)) = session.usage {
+        rows.push((Line::default(), None));
+        let text = format!(
+            "{}: {} {} ({} {}), {} {}",
+            tr("Cả phiên", "Whole session"),
+            tokens(input + read + written),
+            tr("vào", "in"),
+            tokens(read),
+            tr("từ cache", "cached"),
+            tokens(output),
+            tr("ra", "out"),
+        );
+        rows.extend(wrap_plain(&text, theme.muted, width).into_iter().map(|spans| (Line::from(spans), None)));
+    }
+    rows.push((Line::default(), None));
+    let hint = tr("Gần đầy thì /compact tóm tắt phần đầu.", "When it is nearly full, /compact summarizes the start.");
+    rows.push(line(vec![plain(hint, theme.faint)]));
+    rows
+}
+
+fn doctor_rows(app: &App, width: usize) -> Rows {
+    let theme = app.theme;
+    let mut rows: Rows = vec![];
+    for check in &app.checks {
+        let (mark, color) = if check.ok { ("✓", theme.ok) } else { ("!", theme.warning) };
+        let text = format!("{:<10} {}", check.name, check.detail);
+        for (index, spans) in wrap_plain(&text, theme.text, width.saturating_sub(2)).into_iter().enumerate() {
+            let lead = if index == 0 { plain(format!("{mark} "), color) } else { Span::raw("  ") };
+            rows.push((Line::from([vec![lead], spans].concat()), None));
+        }
+    }
+    if app.checks.len() < 5 {
+        rows.push((Line::from(plain(tr("Đang kiểm tra…", "Checking…"), theme.faint)), None));
+    }
+    rows
+}
+
+fn key_rows(app: &App, width: usize) -> Rows {
+    let theme = app.theme;
+    let Some(entry) = &app.key else { return vec![] };
+    let line = |spans: Vec<Span<'static>>| (Line::from(spans), None);
+    let dots = "•".repeat(entry.typed.chars().count().min(width.saturating_sub(4)));
+    let mut rows = vec![
+        line(vec![
+            bold(entry.provider.name.clone(), theme.text),
+            plain(format!("  {}", entry.provider.key), theme.muted),
+        ]),
+        (Line::default(), None),
+        line(vec![plain(dots, theme.text), plain("█", theme.primary)]),
+        (Line::default(), None),
+    ];
+    let mut hint = tr("Enter lưu · Esc huỷ", "Enter saves · Esc cancels").to_string();
+    if entry.provider.configured {
+        hint.push_str(tr(" · Ctrl+X xoá khóa đang có", " · Ctrl+X removes the stored key"));
+    }
+    rows.push(line(vec![plain(hint, theme.muted)]));
+    let shared = tr(
+        "Khóa lưu trên máy này, dùng chung với app Peto Agent; không gửi lên máy chủ Peto.",
+        "The key stays on this computer, shared with the Peto Agent app, and never goes to Peto's server.",
+    );
+    rows.extend(wrap_plain(shared, theme.faint, width).into_iter().map(|spans| (Line::from(spans), None)));
     rows
 }
 

@@ -11,6 +11,14 @@ pub enum Kind {
     Restart,
     /// A turn to go back before.
     Rewind,
+    Jobs,
+    Servers,
+    ServerAction,
+    Skills,
+    Providers,
+    Review,
+    ReviewBase,
+    ReviewCommit,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -47,7 +55,7 @@ impl Picker {
 
     /// Short lists of answers take no search words.
     pub fn searchable(&self) -> bool {
-        self.kind != Kind::Restart
+        !matches!(self.kind, Kind::Restart | Kind::ServerAction | Kind::Review)
     }
 
     pub fn visible(&self) -> Vec<&Choice> {

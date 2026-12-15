@@ -7,6 +7,7 @@ mod blank;
 mod clipboard;
 mod commands;
 mod composer;
+mod editor;
 mod engine;
 mod git;
 mod input;
@@ -232,7 +233,7 @@ async fn open(cwd: String, start: Start) -> Result<Option<Vec<String>>> {
     let mut app = App::new(cwd, start, Theme::choose(background), Some(engine), sender.clone());
     app.connect();
     app.look_for_update();
-    input::read_into(sender, early);
+    input::read_into(sender.clone(), early);
 
     let mut ticks = interval(Duration::from_millis(110));
     let mut batch = vec![];
@@ -258,6 +259,11 @@ async fn open(cwd: String, start: Start) -> Result<Option<Vec<String>>> {
                         return Ok(None);
                     }
                     batch.drain(..).for_each(|message| app.handle(message));
+                    if let Some(text) = app.edit.take() {
+                        let edited = edit_outside(&text, &sender);
+                        terminal.clear()?;
+                        app.edited(edited);
+                    }
                     break;
                 }
                 _ = ticks.tick() => if app.animated() {
@@ -273,6 +279,18 @@ async fn open(cwd: String, start: Start) -> Result<Option<Vec<String>>> {
     Ok(app.relaunch.take())
 }
 
+/// `/editor`: lends the terminal to the editor, so that a console editor gets every key, then takes it back.
+fn edit_outside(text: &str, sender: &mpsc::UnboundedSender<app::Msg>) -> Result<Option<String>, String> {
+    input::stop_reading();
+    ScreenGuard::restore();
+    let edited = editor::edit(text);
+    if let Err(error) = ScreenGuard::resume() {
+        return Err(error.to_string());
+    }
+    input::read_into(sender.clone(), vec![]);
+    edited
+}
+
 /// Puts the terminal back however the program ends.
 struct ScreenGuard;
 
@@ -286,6 +304,13 @@ impl ScreenGuard {
             report(panic);
         }));
         Ok(ScreenGuard)
+    }
+
+    /// Takes the terminal again after another program used it.
+    fn resume() -> Result<()> {
+        enable_raw_mode()?;
+        execute!(stdout(), EnterAlternateScreen, EnableBracketedPaste, EnableMouseCapture, EnableFocusChange)?;
+        Ok(())
     }
 
     fn restore() {

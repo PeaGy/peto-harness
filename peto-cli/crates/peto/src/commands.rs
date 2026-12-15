@@ -19,6 +19,16 @@ pub enum Local {
     Fork,
     Side,
     Export,
+    Context,
+    Doctor,
+    Jobs,
+    Mcp,
+    Skills,
+    Connect,
+    Init,
+    Remember,
+    Editor,
+    Review,
     Details,
     Login,
     Logout,
@@ -44,7 +54,7 @@ pub struct Offer {
 }
 
 /// Names (the first is shown), then what it does.
-fn locals() -> [(Local, &'static [&'static str], &'static str); 20] {
+fn locals() -> [(Local, &'static [&'static str], &'static str); 30] {
     [
         (Local::New, &["/new", "/moi", "/clear"], tr("Bắt đầu hội thoại mới", "Start a new conversation")),
         (Local::Resume, &["/resume"], tr("Mở lại một phiên, cả phiên từ app", "Open a session, the app's too")),
@@ -72,6 +82,40 @@ fn locals() -> [(Local, &'static [&'static str], &'static str); 20] {
         ),
         (Local::Export, &["/export"], tr("Xuất hội thoại ra tệp Markdown", "Save the conversation as Markdown")),
         (
+            Local::Review,
+            &["/review"],
+            tr("Nhờ Peto xem lại thay đổi: chưa commit, so với nhánh, một commit", "Have Peto review changes"),
+        ),
+        (
+            Local::Context,
+            &["/context", "/status"],
+            tr("Xem ngữ cảnh đã dùng bao nhiêu", "Show how much context is used"),
+        ),
+        (Local::Jobs, &["/ps", "/jobs"], tr("Xem và dừng lệnh chạy nền", "List and stop background commands")),
+        (Local::Mcp, &["/mcp"], tr("Máy chủ MCP: xem, bật tắt, thêm, xoá", "MCP servers: list, switch, add, remove")),
+        (Local::Skills, &["/skills", "/skill"], tr("Các skill, chọn một để dùng", "Skills; pick one to use")),
+        (
+            Local::Connect,
+            &["/connect", "/keys"],
+            tr("Khóa API riêng của các nhà cung cấp model", "Your own API keys for model providers"),
+        ),
+        (
+            Local::Init,
+            &["/init"],
+            tr("Khảo sát dự án rồi viết AGENTS.md (dùng model)", "Survey the project and write AGENTS.md"),
+        ),
+        (
+            Local::Remember,
+            &["/remember", "/nho"],
+            tr("Ghi một điều Peto cần nhớ vào AGENTS.md (không dùng model)", "Note something in AGENTS.md"),
+        ),
+        (Local::Editor, &["/editor"], tr("Soạn tin trong trình soạn thảo của bạn", "Write the message in your editor")),
+        (
+            Local::Doctor,
+            &["/doctor"],
+            tr("Kiểm tra terminal, engine, tài khoản, MCP", "Check terminal, engine, account, MCP"),
+        ),
+        (
             Local::Details,
             &["/details", "/thinking", "/suynghi"],
             tr("Hiện đủ suy nghĩ và kết quả lệnh", "Show all output"),
@@ -95,7 +139,7 @@ fn shown(word: &str) -> &str {
 
 /// Commands that mean nothing without more text stay in the prompt.
 pub fn needs_text(name: &str) -> bool {
-    matches!(name, "/rename" | "/btw")
+    matches!(name, "/rename" | "/btw" | "/remember")
 }
 
 /// Commands whose argument has a menu of its own.
@@ -105,7 +149,7 @@ pub fn offers_arguments(name: &str) -> bool {
 
 /// Why a command cannot run while a turn runs. Commands without a reason work at any time.
 pub fn blocked(name: &str, running: bool) -> Option<&'static str> {
-    (running && matches!(shown(name), "/compact" | "/app" | "/logout" | "/rewind"))
+    (running && matches!(shown(name), "/compact" | "/app" | "/logout" | "/rewind" | "/init" | "/review"))
         .then(|| tr("đợi Peto làm xong, hoặc Esc Esc để dừng", "wait for Peto to finish, or stop it with Esc Esc"))
 }
 
@@ -255,7 +299,7 @@ mod tests {
         let engine = [Command { name: "/compact".into(), description: String::new() }];
         let mut uses = Uses::default();
         assert_eq!(names("mo", &engine, &uses)[..2], ["/new", "/model"]);
-        assert_eq!(names("co", &engine, &uses)[..2], ["/copy", "/compact"]);
+        assert_eq!(names("co", &engine, &uses)[..2], ["/copy", "/context"]);
         uses.add("/compact");
         uses.add("/models");
         assert_eq!(names("co", &engine, &uses)[..2], ["/compact", "/copy"]);

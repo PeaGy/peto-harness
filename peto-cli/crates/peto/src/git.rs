@@ -59,6 +59,44 @@ pub async fn changes(cwd: &str) -> Result<Vec<Change>> {
     Ok(changes)
 }
 
+async fn in_repository(cwd: &str) -> Result<()> {
+    match git(cwd, &["rev-parse", "--show-toplevel"]).await {
+        Ok(_) => Ok(()),
+        Err(error) if error.root_cause().is::<std::io::Error>() => Err(error),
+        Err(_) => bail!("{}", tr("Thư mục này không nằm trong kho git.", "This folder is not in a git repository.")),
+    }
+}
+
+/// The installed git, such as `git version 2.47.1.windows.1`.
+pub async fn version() -> Result<String> {
+    Ok(git(".", &["--version"]).await?.trim().to_string())
+}
+
+/// Local branches other than the current one, to compare it with.
+pub async fn branches(cwd: &str) -> Result<Vec<String>> {
+    in_repository(cwd).await?;
+    let listed = git(cwd, &["branch", "--format=%(HEAD) %(refname:short)"]).await?;
+    Ok(listed
+        .lines()
+        .filter(|line| !line.starts_with('*'))
+        .filter_map(|line| line.get(2..))
+        .map(str::trim)
+        .filter(|name| !name.is_empty() && !name.starts_with('('))
+        .map(str::to_string)
+        .collect())
+}
+
+/// The newest commits: short hash and subject.
+pub async fn commits(cwd: &str) -> Result<Vec<(String, String)>> {
+    in_repository(cwd).await?;
+    let listed = git(cwd, &["log", "-n", "50", "--format=%h%x09%s"]).await?;
+    Ok(listed
+        .lines()
+        .filter_map(|line| line.split_once('\t'))
+        .map(|(hash, subject)| (hash.to_string(), subject.to_string()))
+        .collect())
+}
+
 async fn git(folder: &str, arguments: &[&str]) -> Result<String> {
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let mut child = Command::new("git")
