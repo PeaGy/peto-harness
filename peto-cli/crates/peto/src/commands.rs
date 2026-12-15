@@ -15,6 +15,10 @@ pub enum Local {
     App,
     Usage,
     Rename,
+    Rewind,
+    Fork,
+    Side,
+    Export,
     Details,
     Login,
     Logout,
@@ -40,7 +44,7 @@ pub struct Offer {
 }
 
 /// Names (the first is shown), then what it does.
-fn locals() -> [(Local, &'static [&'static str], &'static str); 16] {
+fn locals() -> [(Local, &'static [&'static str], &'static str); 20] {
     [
         (Local::New, &["/new", "/moi", "/clear"], tr("Bắt đầu hội thoại mới", "Start a new conversation")),
         (Local::Resume, &["/resume"], tr("Mở lại một phiên, cả phiên từ app", "Open a session, the app's too")),
@@ -52,6 +56,21 @@ fn locals() -> [(Local, &'static [&'static str], &'static str); 16] {
         (Local::App, &["/app"], tr("Làm tiếp phiên này trong app Peto Agent", "Continue this session in the app")),
         (Local::Usage, &["/usage"], tr("Xem mức dùng phiên và tuần", "Show session and week usage")),
         (Local::Rename, &["/rename"], tr("Đổi tên phiên", "Rename the session")),
+        (
+            Local::Rewind,
+            &["/rewind", "/timeline", "/quaylai"],
+            tr(
+                "Quay lại trước một tin đã gửi để sửa, cũng là Esc Esc",
+                "Go back before a message you sent, also Esc Esc",
+            ),
+        ),
+        (Local::Fork, &["/fork"], tr("Tách phiên này thành một phiên mới", "Copy this session into a new one")),
+        (
+            Local::Side,
+            &["/btw", "/side"],
+            tr("Hỏi nhanh bên lề, không thêm vào hội thoại", "Ask aside, outside the conversation"),
+        ),
+        (Local::Export, &["/export"], tr("Xuất hội thoại ra tệp Markdown", "Save the conversation as Markdown")),
         (
             Local::Details,
             &["/details", "/thinking", "/suynghi"],
@@ -76,7 +95,7 @@ fn shown(word: &str) -> &str {
 
 /// Commands that mean nothing without more text stay in the prompt.
 pub fn needs_text(name: &str) -> bool {
-    matches!(name, "/rename")
+    matches!(name, "/rename" | "/btw")
 }
 
 /// Commands whose argument has a menu of its own.
@@ -86,7 +105,7 @@ pub fn offers_arguments(name: &str) -> bool {
 
 /// Why a command cannot run while a turn runs. Commands without a reason work at any time.
 pub fn blocked(name: &str, running: bool) -> Option<&'static str> {
-    (running && matches!(shown(name), "/compact" | "/app" | "/logout"))
+    (running && matches!(shown(name), "/compact" | "/app" | "/logout" | "/rewind"))
         .then(|| tr("đợi Peto làm xong, hoặc Esc Esc để dừng", "wait for Peto to finish, or stop it with Esc Esc"))
 }
 

@@ -159,6 +159,20 @@ impl Remote {
         serde_json::from_value(result["value"].take()).map_err(|error| anyhow!("{method}: {error}"))
     }
 
+    /// Reads one route of the engine's web server as text, such as `/api/session.markdown?sessionId=…`.
+    pub async fn text(&self, path: &str) -> Result<String> {
+        let reply = self
+            .http
+            .get(format!("{}{path}", self.base))
+            .header("cookie", &self.cookie)
+            .timeout(Duration::from_secs(120))
+            .send()
+            .await
+            .and_then(reqwest::Response::error_for_status)
+            .map_err(reqwest::Error::without_url)?;
+        Ok(reply.text().await.map_err(reqwest::Error::without_url)?)
+    }
+
     /// Answers a forwarded approval or question.
     pub async fn answer(&self, event_id: &str, value: Value) -> Result<()> {
         self.resolve(event_id, json!({ "kind": "result", "value": value })).await

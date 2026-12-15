@@ -22,12 +22,12 @@ const SHORT_BLOCK: usize = 8;
 pub fn lines(session: &Session, asked: Option<&str>, theme: &Theme, width: u16, expanded: bool) -> Vec<Line<'static>> {
     let mut out = vec![];
     let mut previous = None;
-    if session.older_hidden {
+    if session.older_hidden && session.from == 0 {
         let text = tr("Phần đầu hội thoại không hiện ở đây.", "The start of this conversation is not shown.");
         out.push(Line::from(plain(format!("   {text}"), theme.faint)));
         previous = Some(false);
     }
-    for entry in &session.entries {
+    for entry in session.entries.iter().skip(session.from) {
         let shown_below = matches!(&entry.content, Content::Tool(tool) if Some(tool.call.as_str()) == asked);
         if shown_below || hidden(&entry.content, expanded) {
             continue;

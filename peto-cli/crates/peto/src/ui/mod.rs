@@ -528,13 +528,16 @@ fn overlay(app: &mut App, frame: &mut Frame, area: Rect) {
         return changes::draw(app, frame, area);
     }
     let Some(overlay) = &app.overlay else { return };
-    let width = area.width.saturating_sub(4).min(68);
+    // An answer reads better wider than a list.
+    let widest = if matches!(overlay, Overlay::Side) { 100 } else { 68 };
+    let width = area.width.saturating_sub(4).min(widest);
     let inner = width.saturating_sub(4) as usize;
     let (title, mut rows) = match overlay {
         Overlay::Picker(picker) => (picker.title.clone(), picker_rows(app, picker, inner, area.height as usize)),
         Overlay::Usage => (tr("Mức dùng", "Usage").into(), usage_rows(app, inner)),
         Overlay::Help => (tr("Lệnh và phím", "Commands and keys").into(), help_rows(app, inner)),
         Overlay::SignIn => (tr("Đăng nhập Peto", "Sign in to Peto").into(), sign_in_rows(app, inner)),
+        Overlay::Side => (tr("Hỏi bên lề", "Side question").into(), side_rows(app, inner, area.height as usize)),
         Overlay::Changes(_) => return,
     };
     let theme = app.theme;
@@ -618,6 +621,35 @@ fn picker_rows(app: &App, picker: &Picker, width: usize, height: usize) -> Rows 
     rows
 }
 
+/// The side question and the end of its answer, which is what fits.
+fn side_rows(app: &App, width: usize, height: usize) -> Rows {
+    let theme = app.theme;
+    let Some(side) = &app.side else { return vec![] };
+    let mut rows: Rows = wrap_plain(&side.question, theme.muted, width)
+        .into_iter()
+        .take(3)
+        .map(|spans| (Line::from(spans), None))
+        .collect();
+    rows.push((Line::default(), None));
+    let answer = transcript::lines(&side.session, None, theme, width as u16, false);
+    let waiting = side.session.from == 0 || (answer.is_empty() && side.session.running);
+    if waiting {
+        rows.push((Line::from(plain(tr("Đang hỏi…", "Asking…"), theme.faint)), None));
+    } else {
+        // Header, question, footer and margins take the rest of the screen.
+        let room = height.saturating_sub(rows.len() + 9).max(3);
+        let skip = answer.len().saturating_sub(room);
+        rows.extend(answer.into_iter().skip(skip).map(|line| (line, None)));
+    }
+    rows.push((Line::default(), None));
+    let hint = tr(
+        "Không thêm vào hội thoại, chỉ đọc. Esc để đóng.",
+        "Not added to the conversation; read only. Esc closes it.",
+    );
+    rows.push((Line::from(plain(hint, theme.faint)), None));
+    rows
+}
+
 fn usage_rows(app: &App, width: usize) -> Rows {
     let theme = app.theme;
     let line = |spans: Vec<Span<'static>>| (Line::from(spans), None);
@@ -682,7 +714,7 @@ fn help_rows(app: &App, width: usize) -> Rows {
         ("Shift+Enter", tr("xuống dòng (hoặc Ctrl+J)", "new line (or Ctrl+J)")),
         ("Alt+V", tr("dán ảnh từ clipboard", "paste an image")),
         ("Ctrl+O", tr("hiện đủ hoặc gọn", "show all or less")),
-        ("Esc Esc", tr("dừng Peto", "stop Peto")),
+        ("Esc Esc", tr("dừng Peto; lúc rảnh thì quay lại một tin cũ", "stop Peto; when idle, go back to a message")),
         ("↑", tr("tin đã gửi, hoặc lấy lại tin đang chờ", "earlier messages, or take back a waiting one")),
         ("PageUp, chuột", tr("cuộn hội thoại; kéo chuột để chép", "scroll; drag to copy")),
     ];

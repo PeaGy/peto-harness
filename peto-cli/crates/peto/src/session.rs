@@ -69,6 +69,26 @@ pub struct Queued {
     pub text: String,
 }
 
+/// A turn the user started, and where the conversation stood before it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Turn {
+    pub before: Boundary,
+    pub text: String,
+    pub images: usize,
+}
+
+/// The last event before a turn, which a fork that goes back to just before it keeps.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Boundary {
+    /// Nothing came before: going back means a new session.
+    #[default]
+    Start,
+    /// The event that ended the previous turn.
+    At(f64),
+    /// The previous turn is older than the history shown.
+    Unknown,
+}
+
 /// What the caller must do after a frame.
 #[derive(Debug, PartialEq)]
 pub enum Outcome {
@@ -97,6 +117,15 @@ pub struct Session {
     pub queue: Vec<Queued>,
     /// Tokens the next request sends and the model's window.
     pub context: Option<(f64, f64)>,
+    /// Turns the user started, oldest first, as far as the history shown reaches.
+    pub turns: Vec<Turn>,
+    /// Entries before this one are not drawn; a side question shows only what follows it.
+    pub from: usize,
+    /// The seq of the event being applied.
+    seq: Option<f64>,
+    last_end: Boundary,
+    /// A turn has started and its first message from the user has not arrived yet.
+    awaiting_user: bool,
 }
 
 impl Session {
@@ -108,13 +137,12 @@ impl Session {
     pub fn follow(&mut self, value: Value) -> Result<Outcome> {
         match serde_json::from_value::<api::SessionFollowResult>(value)? {
             api::SessionFollowResult::Snapshot { records, has_more, projections, assistant_stream, .. } => {
-                self.entries.clear();
-                self.live = None;
-                self.running = false;
-                self.older_hidden = has_more;
+                self.reset(has_more);
                 for record in records {
+                    self.seq = Some(record.event.seq);
                     self.event(&record.event.type_, &record.event.data);
                 }
+                self.seq = None;
                 if let Ok(Value::Object(values)) = serde_json::to_value(projections.values) {
                     for (key, value) in values {
                         self.projection(&key, &value);
@@ -127,10 +155,25 @@ impl Session {
                     self.live = Some(live);
                 }
             }
-            api::SessionFollowResult::Event { event } => self.event(&event.type_, &event.data),
+            api::SessionFollowResult::Event { event } => {
+                self.seq = Some(event.seq);
+                self.event(&event.type_, &event.data);
+                self.seq = None;
+            }
             api::SessionFollowResult::AssistantStream { frame } => return Ok(self.frame(frame)),
         }
         Ok(Outcome::Applied)
+    }
+
+    /// Forgets what was shown before a snapshot. `older_hidden`: the snapshot does not start at the beginning.
+    fn reset(&mut self, older_hidden: bool) {
+        self.entries.clear();
+        self.live = None;
+        self.running = false;
+        self.older_hidden = older_hidden;
+        self.turns.clear();
+        self.last_end = if older_hidden { Boundary::Unknown } else { Boundary::Start };
+        self.awaiting_user = false;
     }
 
     fn frame(&mut self, frame: api::SessionFollowResultFrame) -> Outcome {
@@ -157,9 +200,16 @@ impl Session {
     /// Applies one durable session event.
     pub fn event(&mut self, kind: &str, data: &Value) {
         match kind {
-            "turn/start" => self.running = true,
+            "turn/start" => {
+                self.running = true;
+                self.awaiting_user = true;
+            }
             "turn/end" => {
                 self.running = false;
+                self.awaiting_user = false;
+                if let Some(seq) = self.seq {
+                    self.last_end = Boundary::At(seq);
+                }
                 self.live = None;
                 for entry in &mut self.entries {
                     if let Content::Tool(tool) = &mut entry.content
@@ -227,6 +277,10 @@ impl Session {
             message["content"].as_array().into_iter().flatten().filter(|block| block["type"] == "image").count();
         let text = text_of(&message["content"]);
         if images > 0 || !text.trim().is_empty() {
+            // Messages sent while a turn runs join it; going back goes to the start of that turn.
+            if std::mem::take(&mut self.awaiting_user) && self.last_end != Boundary::Unknown {
+                self.turns.push(Turn { before: self.last_end, text: text.clone(), images });
+            }
             self.push(Content::User { text, images });
         }
     }
@@ -369,4 +423,46 @@ fn string(value: &Value) -> String {
 /// The text blocks of a message, in order.
 pub fn text_of(content: &Value) -> String {
     content.as_array().into_iter().flatten().filter_map(|block| block["text"].as_str()).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn event(session: &mut Session, seq: f64, kind: &str, data: Value) {
+        let frame = json!({ "type": "event", "event": { "seq": seq, "time": 0, "type": kind, "data": data } });
+        session.follow(frame).unwrap();
+    }
+
+    fn user(text: &str) -> Value {
+        json!({ "message": { "source": { "kind": "user" }, "content": [{ "type": "text", "text": text }] } })
+    }
+
+    #[test]
+    fn remembers_where_each_turn_began() {
+        let mut session = Session::default();
+        event(&mut session, 3.0, "turn/start", json!({}));
+        event(&mut session, 5.0, "user/message", user("Sửa lỗi"));
+        event(&mut session, 6.0, "user/message", user("thêm nữa"));
+        event(&mut session, 9.0, "turn/end", json!({ "reason": { "kind": "completed" } }));
+        event(&mut session, 10.0, "turn/start", json!({}));
+        event(&mut session, 12.0, "user/message", user("Chạy test"));
+        let starts: Vec<_> = session.turns.iter().map(|turn| (turn.before, turn.text.as_str())).collect();
+        assert_eq!(starts, [(Boundary::Start, "Sửa lỗi"), (Boundary::At(9.0), "Chạy test")]);
+    }
+
+    #[test]
+    fn turns_older_than_the_history_shown_are_not_offered() {
+        let mut session = Session::default();
+        session.reset(true);
+        event(&mut session, 20.0, "turn/start", json!({}));
+        event(&mut session, 21.0, "user/message", user("Giữa chừng"));
+        event(&mut session, 24.0, "turn/end", json!({ "reason": { "kind": "completed" } }));
+        event(&mut session, 25.0, "turn/start", json!({}));
+        event(&mut session, 26.0, "user/message", user("Sau đó"));
+        let starts: Vec<_> = session.turns.iter().map(|turn| (turn.before, turn.text.as_str())).collect();
+        assert_eq!(starts, [(Boundary::At(24.0), "Sau đó")]);
+    }
 }

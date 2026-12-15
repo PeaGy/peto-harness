@@ -9,6 +9,8 @@ pub enum Kind {
     Permissions,
     /// After an update: open the new version now or later.
     Restart,
+    /// A turn to go back before.
+    Rewind,
 }
 
 #[derive(Clone, Debug, PartialEq)]

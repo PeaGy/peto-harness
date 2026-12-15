@@ -26,7 +26,7 @@ use crate::{
     picker::{Choice, Kind, Pick, Picker, fold},
     remote::{CallError, Item, Remote, Stream},
     request::{Decision, Request},
-    session::{Content, Outcome, Session},
+    session::{Boundary, Content, Outcome, Session},
     ui::{layout::clip, theme::Theme},
 };
 
@@ -51,6 +51,16 @@ pub enum Msg {
     Control(Value),
     Follow(u64, Item),
     FollowEnded(u64),
+    /// A copy of the session was made; open it, with a note and the prompt to put back.
+    Forked {
+        id: String,
+        cwd: String,
+        note: String,
+        draft: Option<String>,
+    },
+    /// The side question has its own session now.
+    SideOpened(String),
+    SideFollow(u64, Item),
     Account(Box<api::AccountGetStateResult>),
     AccountName(String),
     Usage(Usage),
@@ -110,6 +120,8 @@ pub struct SessionRow {
 
 pub enum Overlay {
     Picker(Picker),
+    /// The side question of `/btw`, with its answer.
+    Side,
     Usage,
     Help,
     SignIn,
@@ -248,7 +260,17 @@ pub struct App {
     confirm_quit: Option<Instant>,
     confirm_stop: Option<Instant>,
     blank: blank::Blank,
+    /// The open side question.
+    pub side: Option<Side>,
     messages: UnboundedSender<Msg>,
+}
+
+/// A side question: a copy of the session that answers it, read only and kept out of the session list.
+pub struct Side {
+    pub question: String,
+    pub session: Session,
+    follow: Option<tokio::task::JoinHandle<()>>,
+    generation: u64,
 }
 
 /// What to open first.
@@ -310,6 +332,7 @@ impl App {
             confirm_quit: None,
             confirm_stop: None,
             blank: blank::Blank::default(),
+            side: None,
             messages,
         }
     }
@@ -500,6 +523,14 @@ impl App {
     // ---- messages
 
     pub fn handle(&mut self, message: Msg) {
+        self.apply(message);
+        // However the panel was closed, its question stops with it.
+        if self.side.is_some() && !matches!(self.overlay, Some(Overlay::Side)) {
+            self.close_side();
+        }
+    }
+
+    fn apply(&mut self, message: Msg) {
         match message {
             Msg::Input(input) => self.input(input),
             Msg::Connected(connection) => self.connected(*connection),
@@ -523,6 +554,17 @@ impl App {
             Msg::Follow(generation, item) if generation == self.generation => self.followed(item),
             Msg::FollowEnded(generation) if generation == self.generation && self.remote.is_some() => self.follow(),
             Msg::Follow(..) | Msg::FollowEnded(_) => {}
+            Msg::Forked { id, cwd, note, draft } => {
+                // The copy is a session with messages; the folder's unused session stays for the next window.
+                self.blank = blank::Blank::default();
+                self.open_session(id, cwd);
+                if let Some(draft) = draft {
+                    self.composer.set(&draft);
+                }
+                self.note(note);
+            }
+            Msg::SideOpened(id) => self.follow_side(id),
+            Msg::SideFollow(generation, item) => self.side_followed(generation, item),
             Msg::Account(state) => self.account_state(*state),
             Msg::AccountName(name) => self.account_name = name,
             Msg::Usage(usage) => self.usage = Some(usage),
@@ -815,10 +857,22 @@ impl App {
         self.note(tr("Bấm Ctrl+C lần nữa để thoát.", "Press Ctrl+C again to leave."));
     }
 
-    /// Esc twice stops the running turn.
+    /// Esc twice stops the running turn, or, when Peto is idle and the prompt empty, goes back before a message.
     fn stop(&mut self) {
-        if self.selection.take().is_some() || !self.session.running {
+        if self.selection.take().is_some() {
             return;
+        }
+        if !self.session.running {
+            if !self.composer.is_empty() || self.session.turns.is_empty() {
+                return;
+            }
+            if self.confirm_stop.take().is_some_and(|pressed| pressed.elapsed() < CONFIRM) {
+                self.notice = None;
+                return self.open_rewind_picker();
+            }
+            self.confirm_stop = Some(Instant::now());
+            return self
+                .note(tr("Bấm Esc lần nữa để quay lại một tin đã gửi.", "Press Esc again to go back to a message."));
         }
         if self.confirm_stop.take().is_some_and(|pressed| pressed.elapsed() < CONFIRM) {
             self.cancel();
@@ -1106,6 +1160,10 @@ impl App {
                 let request = json!({ "sessionId": self.session.id, "title": rest });
                 self.tell("session/rename", json!({ "request": request }));
             }
+            Local::Rewind => self.open_rewind_picker(),
+            Local::Fork => self.fork(),
+            Local::Side => self.ask_aside(rest),
+            Local::Export => self.export(),
             Local::Details => self.expanded ^= true,
             Local::Login => self.overlay = Some(Overlay::SignIn),
             Local::Logout => {
@@ -1309,6 +1367,7 @@ impl App {
                 self.select_model(provider, model, Some(choice.id));
             }
             Kind::Permissions => self.run_engine_command(format!("/permission {}", choice.id)),
+            Kind::Rewind => self.rewind(&choice.id),
             Kind::Restart if choice.id == "now" => self.restart(),
             Kind::Restart => {
                 self.note(tr("Bản mới chạy từ lần mở peto sau.", "The new version runs from the next start."))
@@ -1393,6 +1452,244 @@ impl App {
                 install::install(&Source::server()?, move |progress| drop(report.send(Msg::Installing(progress)))).await
             };
             let _ = messages.send(Msg::Installed(work.await.map_err(|error| format!("{error:#}"))));
+        });
+    }
+
+    // ---- going back, copies, side questions, export
+
+    /// Lists the turns of this session, newest first, to go back before one.
+    fn open_rewind_picker(&mut self) {
+        if self.session.running {
+            return self.note(tr(
+                "Đợi Peto làm xong, hoặc Esc Esc để dừng.",
+                "Wait for Peto to finish, or stop it with Esc Esc.",
+            ));
+        }
+        let count = self.session.turns.len();
+        if count == 0 {
+            return self.note(tr("Chưa có tin nào để quay lại.", "There is no message to go back to."));
+        }
+        let choices = self
+            .session
+            .turns
+            .iter()
+            .enumerate()
+            .rev()
+            .map(|(index, turn)| {
+                let first = turn.text.lines().find(|line| !line.trim().is_empty()).unwrap_or_default().trim();
+                let mut detail = format!("{} {}", tr("tin", "message"), index + 1);
+                if turn.images > 0 {
+                    detail.push_str(&format!(" · {} {}", turn.images, tr("ảnh", "image(s)")));
+                }
+                Choice {
+                    id: index.to_string(),
+                    label: if first.is_empty() {
+                        tr("(chỉ có ảnh)", "(images only)").into()
+                    } else {
+                        first.into()
+                    },
+                    detail,
+                    group: String::new(),
+                    current: false,
+                }
+            })
+            .collect();
+        let title = tr("Quay lại trước tin nào?", "Go back before which message?");
+        self.overlay = Some(Overlay::Picker(Picker::new(Kind::Rewind, title, choices)));
+    }
+
+    /// Opens a copy of the session that ends before the chosen turn, with its message back in the prompt.
+    fn rewind(&mut self, id: &str) {
+        let Some(turn) = id.parse::<usize>().ok().and_then(|index| self.session.turns.get(index)).cloned() else {
+            return;
+        };
+        let images = if turn.images > 0 {
+            tr(" Ảnh của tin đó không được giữ lại, đính lại nếu cần.", " Its images are not kept; attach them again.")
+        } else {
+            ""
+        };
+        let kept = tr("Phiên cũ vẫn còn trong /resume.", "The old session stays in /resume.");
+        match turn.before {
+            Boundary::Start => {
+                self.cwd = if self.session.cwd.is_empty() { self.cwd.clone() } else { self.session.cwd.clone() };
+                self.create_session();
+                self.composer.set(&turn.text);
+                self.note(format!(
+                    "{} {kept}{images}",
+                    tr("Đã quay về đầu, trong một phiên mới.", "Back at the start, in a new session.")
+                ));
+            }
+            Boundary::At(seq) => {
+                let note =
+                    format!("{} {kept}{images}", tr("Đã quay về trước tin đó.", "Went back before that message."));
+                self.fork_at(Some(seq), note, Some(turn.text));
+            }
+            Boundary::Unknown => {}
+        }
+    }
+
+    /// `/fork`: a copy of the whole session, up to its last finished turn.
+    fn fork(&mut self) {
+        let note = tr(
+            "Đã tách thành phiên mới. Phiên cũ vẫn còn trong /resume.",
+            "Copied into a new session. The old one stays in /resume.",
+        );
+        self.fork_at(None, note.into(), None);
+    }
+
+    fn fork_at(&mut self, at: Option<f64>, note: String, draft: Option<String>) {
+        let Some(remote) = self.remote.clone().filter(|_| !self.session.id.is_empty()) else {
+            return self.note(tr("Engine chưa mở xong.", "The engine is not ready yet."));
+        };
+        let (id, cwd, title) = (self.session.id.clone(), self.session.cwd.clone(), self.session.title.clone());
+        self.spawn(async move {
+            let mut request = json!({ "sessionId": id });
+            if let Some(at) = at {
+                request["atSeq"] = json!(at as u64);
+            }
+            let made: Value = remote.call("session/fork", json!({ "request": request })).await?;
+            let id = made["sessionId"].as_str().unwrap_or_default().to_string();
+            // Numbered like the app's copies, so the list tells them apart: "Tên (1)", "Tên (2)".
+            if !title.is_empty() {
+                let list: Value = remote.call("session/list", json!({ "_request": {} })).await.unwrap_or_default();
+                let taken: Vec<&str> = list["items"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|item| item["projections"]["values"]["title"].as_str())
+                    .collect();
+                let request = json!({ "sessionId": id, "title": numbered_title(&title, &taken) });
+                // Only the name is lost if this fails; the copy itself is made.
+                let _ = remote.call::<Value>("session/rename", json!({ "request": request })).await;
+            }
+            Ok(Msg::Forked { id, cwd, note, draft })
+        });
+    }
+
+    /// `/btw`: asks in a read-only copy of the session, which works while Peto is busy and leaves the conversation as
+    /// it is.
+    fn ask_aside(&mut self, question: &str) {
+        let question = question.trim().to_string();
+        if question.is_empty() {
+            return self.note(tr("Gõ: /btw câu hỏi", "Type: /btw question"));
+        }
+        let Some(remote) = self.remote.clone().filter(|_| !self.session.id.is_empty()) else {
+            return self.note(tr("Engine chưa mở xong.", "The engine is not ready yet."));
+        };
+        if self.session.turns.is_empty() && !self.session.older_hidden {
+            return self.note(tr(
+                "Phiên này chưa có gì để hỏi bên lề; cứ hỏi thẳng nhé.",
+                "This session has nothing to ask aside about yet; just ask directly.",
+            ));
+        }
+        self.close_side();
+        self.side = Some(Side { question: question.clone(), session: Session::default(), follow: None, generation: 0 });
+        self.overlay = Some(Overlay::Side);
+        let source = self.session.id.clone();
+        self.spawn(async move {
+            // The app's side conversations, when the engine has them: they branch even mid-turn and are told to only
+            // read. A plain fork from the last finished turn otherwise.
+            let request = json!({ "sessionId": source, "titlePrefix": tr("Hỏi bên lề", "Side question") });
+            let made: Value = match remote.call("sidechat/fork", json!({ "request": request })).await {
+                Ok(made) => made,
+                Err(_) => {
+                    let request = json!({ "sessionId": source, "origin": "side" });
+                    remote.call("session/fork", json!({ "request": request })).await?
+                }
+            };
+            let id = made["sessionId"].as_str().unwrap_or_default().to_string();
+            let line = json!({ "agentId": id, "line": "/permission read-only", "submittedAttachments": [] });
+            remote.call::<Value>("commands/execute", line).await?;
+            let request = api::SessionPromptRequest {
+                client_time_zone: None,
+                content: vec![api::SessionPromptRequestContentItem::Text { text: question }],
+                mode: api::SessionPromptRequestMode::Queue,
+                request_id: uuid::Uuid::new_v4().to_string(),
+                session_id: id.clone(),
+            };
+            remote.call::<Value>("session/prompt", json!({ "request": request })).await?;
+            Ok(Msg::SideOpened(id))
+        });
+    }
+
+    fn follow_side(&mut self, id: String) {
+        let Some(remote) = self.remote.clone() else { return };
+        let Some(side) = self.side.as_mut() else { return };
+        if let Some(follow) = side.follow.take() {
+            follow.abort();
+        }
+        side.generation += 1;
+        side.session.id = id.clone();
+        let generation = side.generation;
+        let request = api::SessionFollowRequest {
+            activate: Some(true),
+            address: api::SessionFollowRequestAddress::Session { session_id: id },
+            assistant_stream: Some(true),
+            max_messages: Some(50.0),
+            turn_window: None,
+        };
+        let mut stream = remote.open("session/follow", json!({ "request": request }));
+        let messages = self.messages.clone();
+        side.follow = Some(tokio::spawn(async move {
+            while let Some(item) = stream.next().await {
+                if messages.send(Msg::SideFollow(generation, item)).is_err() {
+                    return;
+                }
+            }
+        }));
+    }
+
+    fn side_followed(&mut self, generation: u64, item: Item) {
+        let Some(side) = self.side.as_mut().filter(|side| side.generation == generation) else { return };
+        let Item::Value(value) = item else { return };
+        if side.session.follow(value).ok() == Some(Outcome::Reopen) {
+            let id = side.session.id.clone();
+            return self.follow_side(id);
+        }
+        // Only what follows the question is shown.
+        if side.session.from == 0
+            && let Some(at) =
+                side.session.entries.iter().rposition(
+                    |entry| matches!(&entry.content, Content::User { text, .. } if text.trim() == side.question),
+                )
+        {
+            side.session.from = at + 1;
+        }
+    }
+
+    /// Stops following the side question, and stops its answer if it is still being written.
+    fn close_side(&mut self) {
+        let Some(mut side) = self.side.take() else { return };
+        if let Some(follow) = side.follow.take() {
+            follow.abort();
+        }
+        if side.session.running && !side.session.id.is_empty() {
+            self.tell("session/cancel", json!({ "request": { "sessionId": side.session.id } }));
+        }
+        if matches!(self.overlay, Some(Overlay::Side)) {
+            self.overlay = None;
+        }
+    }
+
+    /// `/export`: the engine's Markdown of the whole session, in a new file in the project folder.
+    fn export(&mut self) {
+        let Some(remote) = self.remote.clone().filter(|_| !self.session.id.is_empty()) else {
+            return self.note(tr("Engine chưa mở xong.", "The engine is not ready yet."));
+        };
+        if self.session.entries.is_empty() {
+            return self.note(tr("Hội thoại này chưa có gì để xuất.", "This conversation has nothing to export yet."));
+        }
+        let (id, cwd, title) = (self.session.id.clone(), self.session.cwd.clone(), self.session.title.clone());
+        self.spawn(async move {
+            let text = remote.text(&format!("/api/session.markdown?sessionId={id}")).await?;
+            let path = save_export(Path::new(&cwd), &text, &title, chrono::Local::now().date_naive())?;
+            // The file is in the project folder, whose path is on screen already.
+            let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            Ok(Msg::Note(format!(
+                "{} {name} {}",
+                tr("Đã xuất ra", "Saved to"),
+                tr("trong thư mục dự án.", "in the project folder.")
+            )))
         });
     }
 
@@ -1766,7 +2063,8 @@ impl SessionRow {
     /// Sessions a person started and wrote in, from `session/list`. Rows this build cannot read are left out.
     fn from_list(list: &Value) -> Vec<SessionRow> {
         let row = |item: &Value| {
-            if item["blank"] == true || item["origin"] == "subagent" {
+            // Subagents and side questions belong to another session, as in the app's list.
+            if item["blank"] == true || item["origin"] == "subagent" || item["origin"] == "side" {
                 return None;
             }
             let updated = chrono::DateTime::from_timestamp_millis(item["updatedAt"].as_f64()? as i64)?;
@@ -1803,8 +2101,50 @@ async fn forward(mut stream: Stream, messages: UnboundedSender<Msg>, wrap: fn(Va
 }
 
 /// The engine speaks English; failures people meet often get their own words.
+/// The next free number of a copy: "Tên" becomes "Tên (1)", "Tên (1)" becomes "Tên (2)".
+fn numbered_title(title: &str, taken: &[&str]) -> String {
+    let next = |title: &str| match title.strip_suffix(')').and_then(|rest| rest.rsplit_once('(')) {
+        Some((stem, number)) if !number.is_empty() && number.chars().all(|digit| digit.is_ascii_digit()) => {
+            format!("{stem}({})", number.parse::<u64>().unwrap_or(0) + 1)
+        }
+        _ => format!("{title} (1)"),
+    };
+    let mut candidate = next(title);
+    while taken.contains(&candidate.as_str()) {
+        candidate = next(&candidate);
+    }
+    candidate
+}
+
+/// Writes `peto-<title>-<date>.md` in the folder and never replaces a file: `-2`, `-3` follow.
+fn save_export(folder: &Path, text: &str, title: &str, day: chrono::NaiveDate) -> Result<PathBuf> {
+    use std::io::Write;
+    let slug: String = fold(&title.to_lowercase())
+        .chars()
+        .map(|letter| if letter.is_ascii_alphanumeric() { letter } else { '-' })
+        .collect();
+    let slug: String = slug.split('-').filter(|part| !part.is_empty()).collect::<Vec<_>>().join("-");
+    let slug = if slug.is_empty() { "hoi-thoai".to_string() } else { slug.chars().take(40).collect() };
+    let base = format!("peto-{}-{}", slug.trim_end_matches('-'), day.format("%Y%m%d"));
+    for number in 1..1000 {
+        let path = folder.join(if number == 1 { format!("{base}.md") } else { format!("{base}-{number}.md") });
+        match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(mut file) => {
+                file.write_all(text.as_bytes())?;
+                return Ok(path);
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    anyhow::bail!("{} {base}*.md", tr("Đã có quá nhiều tệp", "Too many files named"))
+}
+
 fn explain(error: &anyhow::Error) -> String {
     match error.downcast_ref::<CallError>().map(|error| error.code.as_str()) {
+        Some("session/fork-unavailable") => {
+            tr("Phiên này chưa có lượt nào xong để tách.", "This session has no finished turn to copy yet.").into()
+        }
         Some("session/writer-held") => tr(
             "Phiên này đang mở để viết ở nơi khác, có thể là app Peto Agent. Đóng bên đó hoặc mở phiên mới bằng /new.",
             "This session is being written elsewhere, perhaps in the Peto Agent app. Close it there or start one with /new.",
@@ -1957,6 +2297,48 @@ mod tests {
     }
 
     #[test]
+    fn copies_are_numbered_like_the_app() {
+        assert_eq!(numbered_title("Sửa lỗi", &[]), "Sửa lỗi (1)");
+        assert_eq!(numbered_title("Sửa lỗi", &["Sửa lỗi (1)", "Sửa lỗi (2)"]), "Sửa lỗi (3)");
+        assert_eq!(numbered_title("Sửa lỗi (4)", &[]), "Sửa lỗi (5)");
+        assert_eq!(numbered_title("Ghi chú (bản nháp)", &[]), "Ghi chú (bản nháp) (1)");
+    }
+
+    #[test]
+    fn exports_never_replace_a_file() {
+        let folder = std::env::temp_dir().join(format!("peto-export-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let day = chrono::NaiveDate::from_ymd_opt(2026, 12, 15).unwrap();
+        let first = save_export(&folder, "a", "Sửa lỗi checksum!", day).unwrap();
+        let second = save_export(&folder, "b", "Sửa lỗi checksum!", day).unwrap();
+        let name = |path: &Path| path.file_name().unwrap().to_string_lossy().into_owned();
+        assert_eq!(name(&first), "peto-sua-loi-checksum-20261215.md");
+        assert_eq!(name(&second), "peto-sua-loi-checksum-20261215-2.md");
+        assert_eq!(name(&save_export(&folder, "c", "", day).unwrap()), "peto-hoi-thoai-20261215.md");
+        assert_eq!(std::fs::read_to_string(first).unwrap(), "a");
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn going_back_lists_turns_newest_first() {
+        let (sender, _messages) = tokio::sync::mpsc::unbounded_channel();
+        let mut app = App::new("C:/du-an".into(), Start::default(), &crate::ui::theme::DARK, None, sender);
+        app.stop();
+        assert!(app.overlay.is_none(), "không có tin thì Esc không mở gì");
+        app.session.turns = vec![
+            crate::session::Turn { before: Boundary::Start, text: "Đầu tiên".into(), images: 0 },
+            crate::session::Turn { before: Boundary::At(9.0), text: "\nThứ hai\nchi tiết".into(), images: 1 },
+        ];
+        app.stop();
+        assert!(app.overlay.is_none());
+        app.stop();
+        let Some(Overlay::Picker(picker)) = &app.overlay else { panic!("Esc Esc chưa mở danh sách") };
+        let labels: Vec<_> = picker.choices.iter().map(|choice| (choice.label.as_str(), choice.id.as_str())).collect();
+        assert_eq!(labels, [("Thứ hai", "1"), ("Đầu tiên", "0")]);
+        assert!(picker.choices[0].detail.contains("1 ảnh") || picker.choices[0].detail.contains("1 image"));
+    }
+
+    #[test]
     fn folders_compare_like_windows() {
         assert_eq!(normal("C:/Du-An/"), normal(r"c:\du-an"));
     }
@@ -1973,6 +2355,7 @@ mod tests {
             item("a", json!({ "projections": { "values": { "title": "Một" } } })),
             item("b", json!({ "blank": true })),
             item("c", json!({ "origin": "subagent" })),
+            item("d", json!({ "origin": "side" })),
         ] });
         let rows = SessionRow::from_list(&list);
         assert_eq!(rows.iter().map(|row| (row.id.as_str(), row.title.as_str())).collect::<Vec<_>>(), [("a", "Một")]);
