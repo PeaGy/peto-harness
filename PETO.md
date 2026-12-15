@@ -394,7 +394,7 @@ feed from Peto Web instead of signing builds.
     (install warning), `ui-sidebar-documentpreview` (Office preview notice), `packages/computer-use/cua` (approval
     notice). The onboarding credit step and the account page are Peto's now ("Account card" below).
   - `packages/client/ui-settings-models`: the first-run "Preview Notice" was DeepSeek's own letter; it is rewritten as
-    Peto's notice ("Peto Agent is still in preview … built on DeepSeek Harness 0.2 …") in all eight languages.
+    Peto's notice ("Peto Agent is still in preview … built on DeepSeek Harness …") in all eight languages.
   - Local builds: `brand.localBuild` in `packages/client/locale` is "Peto Local Build" (sidebar and window title of
     `dev:desktop`); `apps/web/index.html`, `apps/web/vite.config.ts` and `apps/web/public/manifest.webmanifest` follow.
     The official build profile's title (`scripts/client-build-environment.ts`) is "Peto Agent"; its sidebar shows the

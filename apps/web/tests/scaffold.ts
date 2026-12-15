@@ -121,7 +121,7 @@ export const WELCOME_NOTICE_VERSION = '2026-09-28.1'
 export const WELCOME_NOTICE_COPY = {
   zh: {
     title: '预览版说明',
-    body: 'Peto Agent 目前仍处于预览阶段，许多地方还会继续调整。它基于 DeepSeek Harness 0.2 构建，其产品功能和插件 API 也仍在快速迭代。桌面应用面向日常使用，开发者相关的高级功能可在设置中开启。\n\n欢迎提出反馈和建议。',
+    body: 'Peto Agent 目前仍处于预览阶段，许多地方还会继续调整。它基于 DeepSeek Harness 构建，其产品功能和插件 API 也仍在快速迭代。桌面应用面向日常使用，开发者相关的高级功能可在设置中开启。\n\n欢迎提出反馈和建议。',
     continueLabel: '继续',
   },
 } as const
