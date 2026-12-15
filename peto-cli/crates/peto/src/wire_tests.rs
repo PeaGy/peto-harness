@@ -42,7 +42,7 @@ fn generated_types_read_recorded_data() {
             "session/create" => SessionCreateResult,
             "session/follow" => SessionFollowResult,
             "session/list" => SessionListResult,
-            "session/modelCatalog" => SessionModelCatalogResult,
+            "models/catalog" => ModelsCatalogResult,
             "session/selectModel" => SessionSelectModelResult,
             "skills/list" => SkillsListResult,
         );

@@ -54,7 +54,7 @@ pub enum Msg {
     Account(Box<api::AccountGetStateResult>),
     AccountName(String),
     Usage(Usage),
-    Models(Box<api::SessionModelCatalogResult>),
+    Models(Box<api::ModelsCatalogResult>),
     Commands(Vec<commands::Command>),
     Sessions(Vec<SessionRow>),
     Files(String, Vec<(String, bool)>),
@@ -229,7 +229,7 @@ pub struct App {
     attachment: Option<Attachment>,
     follow: Option<tokio::task::JoinHandle<()>>,
     generation: u64,
-    models: Vec<(String, String, api::SessionModelCatalogResultGroupsItemModelsItem)>,
+    models: Vec<(String, String, api::ModelsCatalogResultGroupsItemModelsItem)>,
     commands: Vec<commands::Command>,
     uses: commands::Uses,
     sessions: Vec<SessionRow>,
@@ -375,7 +375,7 @@ impl App {
     }
 
     fn load_catalog(&mut self) {
-        self.ask("session/modelCatalog", json!({}), |catalog| Msg::Models(Box::new(catalog)));
+        self.ask("models/catalog", json!({}), |catalog| Msg::Models(Box::new(catalog)));
         self.refresh_usage();
         if self.pick_session {
             self.load_sessions();
@@ -595,7 +595,7 @@ impl App {
             self.ask("account/getProfile", json!({ "client": client() }), |profile: Value| {
                 Msg::AccountName(profile["value"]["name"].as_str().unwrap_or_default().into())
             });
-            self.ask("session/modelCatalog", json!({}), |catalog| Msg::Models(Box::new(catalog)));
+            self.ask("models/catalog", json!({}), |catalog| Msg::Models(Box::new(catalog)));
             self.refresh_usage();
         } else if !signed_in && self.overlay.is_none() {
             self.overlay = Some(Overlay::SignIn);
@@ -1457,9 +1457,9 @@ impl App {
         self.tell("session/selectModel", json!({ "request": request }));
     }
 
-    fn current_model(&self) -> Option<&api::SessionModelCatalogResultGroupsItemModelsItem> {
+    fn current_model(&self) -> Option<&api::ModelsCatalogResultGroupsItemModelsItem> {
         let same = |(provider, _, model): &&(String, String, _)| {
-            let model: &api::SessionModelCatalogResultGroupsItemModelsItem = model;
+            let model: &api::ModelsCatalogResultGroupsItemModelsItem = model;
             *provider == self.session.provider && model.id == self.session.model
         };
         self.models.iter().find(same).map(|(_, _, model)| model)
@@ -1804,7 +1804,7 @@ fn image_block(picture: clipboard::Picture) -> api::SessionPromptRequestContentI
     api::SessionPromptRequestContentItem::Image { data: picture.data, media_type, name: None }
 }
 
-fn efforts(model: &api::SessionModelCatalogResultGroupsItemModelsItem) -> Vec<(String, String)> {
+fn efforts(model: &api::ModelsCatalogResultGroupsItemModelsItem) -> Vec<(String, String)> {
     let reasoning = model.reasoning.as_ref();
     reasoning.map(|item| item.efforts.iter().map(|e| (e.id.clone(), e.name.clone())).collect()).unwrap_or_default()
 }

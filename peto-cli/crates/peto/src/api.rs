@@ -212,6 +212,8 @@ for AccountCancelSignInResultAttemptErrorCode {
 pub enum AccountCancelSignInResultAttemptPhase {
     #[serde(rename = "failed")]
     Failed,
+    #[serde(rename = "expired")]
+    Expired,
     #[serde(rename = "cancelled")]
     Cancelled,
     #[serde(rename = "initializing")]
@@ -224,8 +226,6 @@ pub enum AccountCancelSignInResultAttemptPhase {
     Committing,
     #[serde(rename = "succeeded")]
     Succeeded,
-    #[serde(rename = "expired")]
-    Expired,
 }
 impl ::std::convert::From<&Self> for AccountCancelSignInResultAttemptPhase {
     fn from(value: &AccountCancelSignInResultAttemptPhase) -> Self {
@@ -236,13 +236,13 @@ impl ::std::fmt::Display for AccountCancelSignInResultAttemptPhase {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
             Self::Failed => f.write_str("failed"),
+            Self::Expired => f.write_str("expired"),
             Self::Cancelled => f.write_str("cancelled"),
             Self::Initializing => f.write_str("initializing"),
             Self::WaitingBrowser => f.write_str("waiting-browser"),
             Self::Exchanging => f.write_str("exchanging"),
             Self::Committing => f.write_str("committing"),
             Self::Succeeded => f.write_str("succeeded"),
-            Self::Expired => f.write_str("expired"),
         }
     }
 }
@@ -253,13 +253,13 @@ impl ::std::str::FromStr for AccountCancelSignInResultAttemptPhase {
     ) -> ::std::result::Result<Self, self::error::ConversionError> {
         match value {
             "failed" => Ok(Self::Failed),
+            "expired" => Ok(Self::Expired),
             "cancelled" => Ok(Self::Cancelled),
             "initializing" => Ok(Self::Initializing),
             "waiting-browser" => Ok(Self::WaitingBrowser),
             "exchanging" => Ok(Self::Exchanging),
             "committing" => Ok(Self::Committing),
             "succeeded" => Ok(Self::Succeeded),
-            "expired" => Ok(Self::Expired),
             _ => Err("invalid value".into()),
         }
     }
@@ -905,6 +905,8 @@ for AccountGetStateResultAttemptErrorCode {
 pub enum AccountGetStateResultAttemptPhase {
     #[serde(rename = "failed")]
     Failed,
+    #[serde(rename = "expired")]
+    Expired,
     #[serde(rename = "cancelled")]
     Cancelled,
     #[serde(rename = "initializing")]
@@ -917,8 +919,6 @@ pub enum AccountGetStateResultAttemptPhase {
     Committing,
     #[serde(rename = "succeeded")]
     Succeeded,
-    #[serde(rename = "expired")]
-    Expired,
 }
 impl ::std::convert::From<&Self> for AccountGetStateResultAttemptPhase {
     fn from(value: &AccountGetStateResultAttemptPhase) -> Self {
@@ -929,13 +929,13 @@ impl ::std::fmt::Display for AccountGetStateResultAttemptPhase {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
             Self::Failed => f.write_str("failed"),
+            Self::Expired => f.write_str("expired"),
             Self::Cancelled => f.write_str("cancelled"),
             Self::Initializing => f.write_str("initializing"),
             Self::WaitingBrowser => f.write_str("waiting-browser"),
             Self::Exchanging => f.write_str("exchanging"),
             Self::Committing => f.write_str("committing"),
             Self::Succeeded => f.write_str("succeeded"),
-            Self::Expired => f.write_str("expired"),
         }
     }
 }
@@ -946,13 +946,13 @@ impl ::std::str::FromStr for AccountGetStateResultAttemptPhase {
     ) -> ::std::result::Result<Self, self::error::ConversionError> {
         match value {
             "failed" => Ok(Self::Failed),
+            "expired" => Ok(Self::Expired),
             "cancelled" => Ok(Self::Cancelled),
             "initializing" => Ok(Self::Initializing),
             "waiting-browser" => Ok(Self::WaitingBrowser),
             "exchanging" => Ok(Self::Exchanging),
             "committing" => Ok(Self::Committing),
             "succeeded" => Ok(Self::Succeeded),
-            "expired" => Ok(Self::Expired),
             _ => Err("invalid value".into()),
         }
     }
@@ -1217,6 +1217,8 @@ for AccountSignOutResultAttemptErrorCode {
 pub enum AccountSignOutResultAttemptPhase {
     #[serde(rename = "failed")]
     Failed,
+    #[serde(rename = "expired")]
+    Expired,
     #[serde(rename = "cancelled")]
     Cancelled,
     #[serde(rename = "initializing")]
@@ -1229,8 +1231,6 @@ pub enum AccountSignOutResultAttemptPhase {
     Committing,
     #[serde(rename = "succeeded")]
     Succeeded,
-    #[serde(rename = "expired")]
-    Expired,
 }
 impl ::std::convert::From<&Self> for AccountSignOutResultAttemptPhase {
     fn from(value: &AccountSignOutResultAttemptPhase) -> Self {
@@ -1241,13 +1241,13 @@ impl ::std::fmt::Display for AccountSignOutResultAttemptPhase {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
             Self::Failed => f.write_str("failed"),
+            Self::Expired => f.write_str("expired"),
             Self::Cancelled => f.write_str("cancelled"),
             Self::Initializing => f.write_str("initializing"),
             Self::WaitingBrowser => f.write_str("waiting-browser"),
             Self::Exchanging => f.write_str("exchanging"),
             Self::Committing => f.write_str("committing"),
             Self::Succeeded => f.write_str("succeeded"),
-            Self::Expired => f.write_str("expired"),
         }
     }
 }
@@ -1258,13 +1258,13 @@ impl ::std::str::FromStr for AccountSignOutResultAttemptPhase {
     ) -> ::std::result::Result<Self, self::error::ConversionError> {
         match value {
             "failed" => Ok(Self::Failed),
+            "expired" => Ok(Self::Expired),
             "cancelled" => Ok(Self::Cancelled),
             "initializing" => Ok(Self::Initializing),
             "waiting-browser" => Ok(Self::WaitingBrowser),
             "exchanging" => Ok(Self::Exchanging),
             "committing" => Ok(Self::Committing),
             "succeeded" => Ok(Self::Succeeded),
-            "expired" => Ok(Self::Expired),
             _ => Err("invalid value".into()),
         }
     }
@@ -1643,6 +1643,8 @@ for AccountStartSignInResultAttemptErrorCode {
 pub enum AccountStartSignInResultAttemptPhase {
     #[serde(rename = "failed")]
     Failed,
+    #[serde(rename = "expired")]
+    Expired,
     #[serde(rename = "cancelled")]
     Cancelled,
     #[serde(rename = "initializing")]
@@ -1655,8 +1657,6 @@ pub enum AccountStartSignInResultAttemptPhase {
     Committing,
     #[serde(rename = "succeeded")]
     Succeeded,
-    #[serde(rename = "expired")]
-    Expired,
 }
 impl ::std::convert::From<&Self> for AccountStartSignInResultAttemptPhase {
     fn from(value: &AccountStartSignInResultAttemptPhase) -> Self {
@@ -1667,13 +1667,13 @@ impl ::std::fmt::Display for AccountStartSignInResultAttemptPhase {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
             Self::Failed => f.write_str("failed"),
+            Self::Expired => f.write_str("expired"),
             Self::Cancelled => f.write_str("cancelled"),
             Self::Initializing => f.write_str("initializing"),
             Self::WaitingBrowser => f.write_str("waiting-browser"),
             Self::Exchanging => f.write_str("exchanging"),
             Self::Committing => f.write_str("committing"),
             Self::Succeeded => f.write_str("succeeded"),
-            Self::Expired => f.write_str("expired"),
         }
     }
 }
@@ -1684,13 +1684,13 @@ impl ::std::str::FromStr for AccountStartSignInResultAttemptPhase {
     ) -> ::std::result::Result<Self, self::error::ConversionError> {
         match value {
             "failed" => Ok(Self::Failed),
+            "expired" => Ok(Self::Expired),
             "cancelled" => Ok(Self::Cancelled),
             "initializing" => Ok(Self::Initializing),
             "waiting-browser" => Ok(Self::WaitingBrowser),
             "exchanging" => Ok(Self::Exchanging),
             "committing" => Ok(Self::Committing),
             "succeeded" => Ok(Self::Succeeded),
-            "expired" => Ok(Self::Expired),
             _ => Err("invalid value".into()),
         }
     }
@@ -2374,6 +2374,217 @@ for FileReferencesListResultItemKind {
     }
 }
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ModelsCatalogResult {
+    pub default: ModelsCatalogResultDefault,
+    pub failures: ::std::vec::Vec<ModelsCatalogResultFailuresItem>,
+    pub groups: ::std::vec::Vec<ModelsCatalogResultGroupsItem>,
+    ///Provider routes with at least one currently available catalog model.
+    #[serde(rename = "routableProviders")]
+    pub routable_providers: ::std::vec::Vec<::std::string::String>,
+}
+impl ::std::convert::From<&ModelsCatalogResult> for ModelsCatalogResult {
+    fn from(value: &ModelsCatalogResult) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ModelsCatalogResultDefault {
+    pub model: ::std::string::String,
+    pub provider: ::std::string::String,
+    #[serde(
+        rename = "reasoningEffort",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub reasoning_effort: ::std::option::Option<::std::string::String>,
+}
+impl ::std::convert::From<&ModelsCatalogResultDefault> for ModelsCatalogResultDefault {
+    fn from(value: &ModelsCatalogResultDefault) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ModelsCatalogResultFailuresItem {
+    pub id: ::std::string::String,
+    pub message: ::std::string::String,
+    pub name: ::std::string::String,
+}
+impl ::std::convert::From<&ModelsCatalogResultFailuresItem>
+for ModelsCatalogResultFailuresItem {
+    fn from(value: &ModelsCatalogResultFailuresItem) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ModelsCatalogResultGroupsItem {
+    pub id: ::std::string::String,
+    pub models: ::std::vec::Vec<ModelsCatalogResultGroupsItemModelsItem>,
+    pub name: ::std::string::String,
+}
+impl ::std::convert::From<&ModelsCatalogResultGroupsItem>
+for ModelsCatalogResultGroupsItem {
+    fn from(value: &ModelsCatalogResultGroupsItem) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ModelsCatalogResultGroupsItemModelsItem {
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub badge: ::std::option::Option<ModelsCatalogResultGroupsItemModelsItemBadge>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub description: ::std::option::Option<::std::string::String>,
+    pub id: ::std::string::String,
+    pub name: ::std::string::String,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub reasoning: ::std::option::Option<
+        ModelsCatalogResultGroupsItemModelsItemReasoning,
+    >,
+}
+impl ::std::convert::From<&ModelsCatalogResultGroupsItemModelsItem>
+for ModelsCatalogResultGroupsItemModelsItem {
+    fn from(value: &ModelsCatalogResultGroupsItemModelsItem) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ModelsCatalogResultGroupsItemModelsItemBadge {
+    ///One literal, or translations keyed by lowercase language id with a required English entry.
+    pub text: ModelsCatalogResultGroupsItemModelsItemBadgeText,
+    ///Emphasis of the label.
+    pub tone: ModelsCatalogResultGroupsItemModelsItemBadgeTone,
+}
+impl ::std::convert::From<&ModelsCatalogResultGroupsItemModelsItemBadge>
+for ModelsCatalogResultGroupsItemModelsItemBadge {
+    fn from(value: &ModelsCatalogResultGroupsItemModelsItemBadge) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum ModelsCatalogResultGroupsItemModelsItemBadgeText {
+    Variant0(::std::string::String),
+    Variant1 {
+        en: ::std::string::String,
+        #[serde(flatten)]
+        extra: ::std::collections::HashMap<::std::string::String, ::std::string::String>,
+    },
+}
+impl ::std::convert::From<&Self> for ModelsCatalogResultGroupsItemModelsItemBadgeText {
+    fn from(value: &ModelsCatalogResultGroupsItemModelsItemBadgeText) -> Self {
+        value.clone()
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum ModelsCatalogResultGroupsItemModelsItemBadgeTone {
+    #[serde(rename = "success")]
+    Success,
+    #[serde(rename = "neutral")]
+    Neutral,
+    #[serde(rename = "info")]
+    Info,
+    #[serde(rename = "warning")]
+    Warning,
+}
+impl ::std::convert::From<&Self> for ModelsCatalogResultGroupsItemModelsItemBadgeTone {
+    fn from(value: &ModelsCatalogResultGroupsItemModelsItemBadgeTone) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display for ModelsCatalogResultGroupsItemModelsItemBadgeTone {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Success => f.write_str("success"),
+            Self::Neutral => f.write_str("neutral"),
+            Self::Info => f.write_str("info"),
+            Self::Warning => f.write_str("warning"),
+        }
+    }
+}
+impl ::std::str::FromStr for ModelsCatalogResultGroupsItemModelsItemBadgeTone {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "success" => Ok(Self::Success),
+            "neutral" => Ok(Self::Neutral),
+            "info" => Ok(Self::Info),
+            "warning" => Ok(Self::Warning),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for ModelsCatalogResultGroupsItemModelsItemBadgeTone {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for ModelsCatalogResultGroupsItemModelsItemBadgeTone {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for ModelsCatalogResultGroupsItemModelsItemBadgeTone {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ModelsCatalogResultGroupsItemModelsItemReasoning {
+    #[serde(
+        rename = "defaultEffort",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub default_effort: ::std::option::Option<::std::string::String>,
+    pub efforts: ::std::vec::Vec<
+        ModelsCatalogResultGroupsItemModelsItemReasoningEffortsItem,
+    >,
+}
+impl ::std::convert::From<&ModelsCatalogResultGroupsItemModelsItemReasoning>
+for ModelsCatalogResultGroupsItemModelsItemReasoning {
+    fn from(value: &ModelsCatalogResultGroupsItemModelsItemReasoning) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ModelsCatalogResultGroupsItemModelsItemReasoningEffortsItem {
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub description: ::std::option::Option<::std::string::String>,
+    pub id: ::std::string::String,
+    pub name: ::std::string::String,
+}
+impl ::std::convert::From<&ModelsCatalogResultGroupsItemModelsItemReasoningEffortsItem>
+for ModelsCatalogResultGroupsItemModelsItemReasoningEffortsItem {
+    fn from(
+        value: &ModelsCatalogResultGroupsItemModelsItemReasoningEffortsItem,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct PermissionPresetsCatalogResult {
     ///Configured presets eligible as defaults for future sessions.
     #[serde(rename = "defaultOptions")]
@@ -2474,7 +2685,7 @@ pub enum SessionControlResult {
     Baseline { value: SessionControlResultValue },
     #[serde(rename = "projection")]
     Projection {
-        ///One entry per client-visible key whose view the event changed, in registration order without duplicate keys, with the key's new value as `val`. A key absent from `changes` is unchanged; unlike a baseline, absence does not mean an absent capability.
+        ///One entry per client-visible key whose view the event published, in registration order without duplicate keys, with the key's new value as `val`: a key appears when its view changed by `Object.is` since the prior publication, or when the unit is compared for the first time. A key absent from `changes` is unchanged; unlike a baseline, absence does not mean an absent capability.
         changes: ::std::vec::Vec<SessionControlResultChangesItem>,
         seq: f64,
         #[serde(rename = "sessionId")]
@@ -2539,6 +2750,12 @@ pub struct SessionControlResultValueProjectionsValueValues {
     pub agent_preset: ::std::option::Option<
         SessionControlResultValueProjectionsValueValuesAgentPreset,
     >,
+    #[serde(
+        rename = "agentPresetSelectable",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub agent_preset_selectable: ::std::option::Option<bool>,
     #[serde(
         rename = "agentTeam",
         default,
@@ -2631,6 +2848,12 @@ pub struct SessionControlResultValueProjectionsValueValues {
     pub session_list_metadata: ::std::option::Option<
         SessionControlResultValueProjectionsValueValuesSessionListMetadata,
     >,
+    #[serde(
+        rename = "sideConversations",
+        default,
+        skip_serializing_if = "::std::vec::Vec::is_empty"
+    )]
+    pub side_conversations: ::std::vec::Vec<::std::string::String>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub subagent: ::std::option::Option<
         SessionControlResultValueProjectionsValueValuesSubagent,
@@ -2650,6 +2873,10 @@ pub struct SessionControlResultValueProjectionsValueValues {
     )]
     pub subagent_timing: ::std::option::Option<
         SessionControlResultValueProjectionsValueValuesSubagentTiming,
+    >,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub timeline: ::std::option::Option<
+        SessionControlResultValueProjectionsValueValuesTimeline,
     >,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub title: ::std::option::Option<
@@ -2682,6 +2909,14 @@ pub struct SessionControlResultValueProjectionsValueValues {
     )]
     pub working_directory: ::std::option::Option<
         SessionControlResultValueProjectionsValueValuesWorkingDirectory,
+    >,
+    #[serde(
+        rename = "workingDirectoryHost",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub working_directory_host: ::std::option::Option<
+        SessionControlResultValueProjectionsValueValuesWorkingDirectoryHost,
     >,
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub worktree: ::std::vec::Vec<
@@ -2716,8 +2951,8 @@ for SessionControlResultValueProjectionsValueValuesActionCards {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct SessionControlResultValueProjectionsValueValuesActionCardsDecisionsValue {
     pub action: ::std::string::String,
-    #[serde(rename = "callId")]
-    pub call_id: ::std::string::String,
+    #[serde(rename = "cardId")]
+    pub card_id: ::std::string::String,
     ///Kind-defined fields such as a chosen location or a created package.
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub data: ::std::option::Option<
@@ -2764,13 +2999,12 @@ for SessionControlResultValueProjectionsValueValuesActionCardsDecisionsValueData
 }
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct SessionControlResultValueProjectionsValueValuesActionCardsProposalsValue {
-    ///Registered action kind named by the call.
+    ///Registered action kind the card names.
     pub action: ::std::string::String,
     ///What the action does, in the user's language.
     pub brief: ::std::string::String,
-    ///Id of the logged tool call.
-    #[serde(rename = "callId")]
-    pub call_id: ::std::string::String,
+    #[serde(rename = "cardId")]
+    pub card_id: ::std::string::String,
     ///Fields the kind's skill asks for.
     pub details: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
     pub title: ::std::string::String,
@@ -3241,7 +3475,7 @@ pub enum SessionControlResultValueProjectionsValueValuesForgeWorktree {
         base_commit: ::std::string::String,
         ///Branch created for the checkout.
         branch: ::std::string::String,
-        ///Requested base branch, or null when the checkout started from HEAD of the source checkout.
+        ///Requested base: the full name of a local or remote-tracking branch, a short branch name that earlier panels recorded, or null when the checkout started from HEAD of the source checkout.
         from: ::std::option::Option<::std::string::String>,
         ///Canonical checkout directory.
         path: ::std::string::String,
@@ -3859,6 +4093,12 @@ pub struct SessionControlResultValueProjectionsValueValuesSubagentTiming {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub last_turn_completed: ::std::option::Option<bool>,
+    #[serde(
+        rename = "lastTurnEndedAt",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub last_turn_ended_at: ::std::option::Option<f64>,
     #[serde(rename = "settledMs")]
     pub settled_ms: f64,
 }
@@ -3931,6 +4171,983 @@ for SessionControlResultValueProjectionsValueValuesSubagentVariant0 {
     {
         Self::try_from(<()>::deserialize(deserializer)?)
             .map_err(|e| { <D::Error as ::serde::de::Error>::custom(e.to_string()) })
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionControlResultValueProjectionsValueValuesTimeline {
+    #[serde(rename = "activeTreeId")]
+    pub active_tree_id: ::std::option::Option<::std::string::String>,
+    pub annotations: ::std::vec::Vec<
+        SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItem,
+    >,
+    pub error: ::std::option::Option<::std::string::String>,
+    pub reports: ::std::vec::Vec<
+        SessionControlResultValueProjectionsValueValuesTimelineReportsItem,
+    >,
+    pub trees: ::std::vec::Vec<
+        SessionControlResultValueProjectionsValueValuesTimelineTreesItem,
+    >,
+}
+impl ::std::convert::From<&SessionControlResultValueProjectionsValueValuesTimeline>
+for SessionControlResultValueProjectionsValueValuesTimeline {
+    fn from(value: &SessionControlResultValueProjectionsValueValuesTimeline) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItem {
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub control: ::std::option::Option<
+        SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControl,
+    >,
+    #[serde(rename = "createdAt")]
+    pub created_at: f64,
+    pub id: ::std::string::String,
+    pub reply: ::std::option::Option<
+        SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemReply,
+    >,
+    pub target: SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemTarget,
+    pub text: ::std::string::String,
+}
+impl ::std::convert::From<
+    &SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItem,
+> for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItem {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItem,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControl {
+    Variant0(::serde_json::Value),
+    Variant1 {
+        action: SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Action,
+        delivery: SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Delivery,
+        outcome: ::std::option::Option<
+            SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Outcome,
+        >,
+    },
+}
+impl ::std::convert::From<&Self>
+for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControl {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControl,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::From<::serde_json::Value>
+for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControl {
+    fn from(value: ::serde_json::Value) -> Self {
+        Self::Variant0(value)
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Action {
+    #[serde(rename = "pause")]
+    Pause,
+    #[serde(rename = "resume")]
+    Resume,
+}
+impl ::std::convert::From<&Self>
+for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Action {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Action,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display
+for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Action {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Pause => f.write_str("pause"),
+            Self::Resume => f.write_str("resume"),
+        }
+    }
+}
+impl ::std::str::FromStr
+for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Action {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "pause" => Ok(Self::Pause),
+            "resume" => Ok(Self::Resume),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Action {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Action {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Action {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Delivery {
+    #[serde(rename = "accepted")]
+    Accepted,
+    #[serde(rename = "unknown")]
+    Unknown,
+    #[serde(rename = "sending")]
+    Sending,
+}
+impl ::std::convert::From<&Self>
+for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Delivery {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Delivery,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display
+for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Delivery {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Accepted => f.write_str("accepted"),
+            Self::Unknown => f.write_str("unknown"),
+            Self::Sending => f.write_str("sending"),
+        }
+    }
+}
+impl ::std::str::FromStr
+for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Delivery {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "accepted" => Ok(Self::Accepted),
+            "unknown" => Ok(Self::Unknown),
+            "sending" => Ok(Self::Sending),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Delivery {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Delivery {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Delivery {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Outcome {
+    pub at: f64,
+    pub status: SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1OutcomeStatus,
+}
+impl ::std::convert::From<
+    &SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Outcome,
+>
+for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Outcome {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1Outcome,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1OutcomeStatus {
+    #[serde(rename = "completed")]
+    Completed,
+    #[serde(rename = "applied")]
+    Applied,
+    #[serde(rename = "unavailable")]
+    Unavailable,
+    #[serde(rename = "answered")]
+    Answered,
+    #[serde(rename = "superseded")]
+    Superseded,
+}
+impl ::std::convert::From<&Self>
+for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1OutcomeStatus {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1OutcomeStatus,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display
+for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1OutcomeStatus {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Completed => f.write_str("completed"),
+            Self::Applied => f.write_str("applied"),
+            Self::Unavailable => f.write_str("unavailable"),
+            Self::Answered => f.write_str("answered"),
+            Self::Superseded => f.write_str("superseded"),
+        }
+    }
+}
+impl ::std::str::FromStr
+for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1OutcomeStatus {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "completed" => Ok(Self::Completed),
+            "applied" => Ok(Self::Applied),
+            "unavailable" => Ok(Self::Unavailable),
+            "answered" => Ok(Self::Answered),
+            "superseded" => Ok(Self::Superseded),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1OutcomeStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1OutcomeStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemControlVariant1OutcomeStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemReply {
+    #[serde(rename = "createdAt")]
+    pub created_at: f64,
+    pub text: ::std::string::String,
+}
+impl ::std::convert::From<
+    &SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemReply,
+> for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemReply {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemReply,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(tag = "kind")]
+pub enum SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemTarget {
+    #[serde(rename = "tree")]
+    Tree { tree: ::std::string::String },
+    #[serde(rename = "task")]
+    Task { task: ::std::string::String, tree: ::std::string::String },
+    #[serde(rename = "report")]
+    Report { report: ::std::string::String },
+}
+impl ::std::convert::From<&Self>
+for SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemTarget {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineAnnotationsItemTarget,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionControlResultValueProjectionsValueValuesTimelineReportsItem {
+    pub children: ::std::vec::Vec<::std::string::String>,
+    #[serde(rename = "contextSeq")]
+    pub context_seq: f64,
+    pub covered: f64,
+    #[serde(
+        rename = "createdAt",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub created_at: ::std::option::Option<
+        SessionControlResultValueProjectionsValueValuesTimelineReportsItemCreatedAt,
+    >,
+    pub end: f64,
+    pub id: ::std::string::String,
+    pub level: f64,
+    pub policy: ::std::string::String,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub ranges: ::std::option::Option<
+        SessionControlResultValueProjectionsValueValuesTimelineReportsItemRanges,
+    >,
+    pub source: SessionControlResultValueProjectionsValueValuesTimelineReportsItemSource,
+    pub start: f64,
+    pub summary: SessionControlResultValueProjectionsValueValuesTimelineReportsItemSummary,
+    #[serde(rename = "toolCount")]
+    pub tool_count: f64,
+    #[serde(
+        rename = "workMs",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub work_ms: ::std::option::Option<
+        SessionControlResultValueProjectionsValueValuesTimelineReportsItemWorkMs,
+    >,
+}
+impl ::std::convert::From<
+    &SessionControlResultValueProjectionsValueValuesTimelineReportsItem,
+> for SessionControlResultValueProjectionsValueValuesTimelineReportsItem {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineReportsItem,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionControlResultValueProjectionsValueValuesTimelineReportsItemCreatedAt {
+    Variant0(::serde_json::Value),
+    Variant1(f64),
+}
+impl ::std::convert::From<&Self>
+for SessionControlResultValueProjectionsValueValuesTimelineReportsItemCreatedAt {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineReportsItemCreatedAt,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::From<::serde_json::Value>
+for SessionControlResultValueProjectionsValueValuesTimelineReportsItemCreatedAt {
+    fn from(value: ::serde_json::Value) -> Self {
+        Self::Variant0(value)
+    }
+}
+impl ::std::convert::From<f64>
+for SessionControlResultValueProjectionsValueValuesTimelineReportsItemCreatedAt {
+    fn from(value: f64) -> Self {
+        Self::Variant1(value)
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionControlResultValueProjectionsValueValuesTimelineReportsItemRanges {
+    Variant0(::serde_json::Value),
+    Variant1(::std::vec::Vec<(f64, f64)>),
+}
+impl ::std::convert::From<&Self>
+for SessionControlResultValueProjectionsValueValuesTimelineReportsItemRanges {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineReportsItemRanges,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::From<::serde_json::Value>
+for SessionControlResultValueProjectionsValueValuesTimelineReportsItemRanges {
+    fn from(value: ::serde_json::Value) -> Self {
+        Self::Variant0(value)
+    }
+}
+impl ::std::convert::From<::std::vec::Vec<(f64, f64)>>
+for SessionControlResultValueProjectionsValueValuesTimelineReportsItemRanges {
+    fn from(value: ::std::vec::Vec<(f64, f64)>) -> Self {
+        Self::Variant1(value)
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionControlResultValueProjectionsValueValuesTimelineReportsItemSource {
+    #[serde(rename = "model")]
+    Model,
+    #[serde(rename = "no-activity")]
+    NoActivity,
+}
+impl ::std::convert::From<&Self>
+for SessionControlResultValueProjectionsValueValuesTimelineReportsItemSource {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineReportsItemSource,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display
+for SessionControlResultValueProjectionsValueValuesTimelineReportsItemSource {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Model => f.write_str("model"),
+            Self::NoActivity => f.write_str("no-activity"),
+        }
+    }
+}
+impl ::std::str::FromStr
+for SessionControlResultValueProjectionsValueValuesTimelineReportsItemSource {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "model" => Ok(Self::Model),
+            "no-activity" => Ok(Self::NoActivity),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for SessionControlResultValueProjectionsValueValuesTimelineReportsItemSource {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionControlResultValueProjectionsValueValuesTimelineReportsItemSource {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for SessionControlResultValueProjectionsValueValuesTimelineReportsItemSource {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionControlResultValueProjectionsValueValuesTimelineReportsItemSummary {
+    pub progress: ::std::vec::Vec<::std::string::String>,
+    pub uncertainties: ::std::vec::Vec<::std::string::String>,
+    #[serde(rename = "userActions")]
+    pub user_actions: ::std::vec::Vec<::std::string::String>,
+}
+impl ::std::convert::From<
+    &SessionControlResultValueProjectionsValueValuesTimelineReportsItemSummary,
+> for SessionControlResultValueProjectionsValueValuesTimelineReportsItemSummary {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineReportsItemSummary,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionControlResultValueProjectionsValueValuesTimelineReportsItemWorkMs {
+    Variant0(::serde_json::Value),
+    Variant1(f64),
+}
+impl ::std::convert::From<&Self>
+for SessionControlResultValueProjectionsValueValuesTimelineReportsItemWorkMs {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineReportsItemWorkMs,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::From<::serde_json::Value>
+for SessionControlResultValueProjectionsValueValuesTimelineReportsItemWorkMs {
+    fn from(value: ::serde_json::Value) -> Self {
+        Self::Variant0(value)
+    }
+}
+impl ::std::convert::From<f64>
+for SessionControlResultValueProjectionsValueValuesTimelineReportsItemWorkMs {
+    fn from(value: f64) -> Self {
+        Self::Variant1(value)
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionControlResultValueProjectionsValueValuesTimelineTreesItem {
+    #[serde(rename = "createdAt")]
+    pub created_at: f64,
+    pub description: ::std::string::String,
+    pub id: ::std::string::String,
+    #[serde(
+        rename = "lastTaskUpdate",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub last_task_update: ::std::option::Option<
+        SessionControlResultValueProjectionsValueValuesTimelineTreesItemLastTaskUpdate,
+    >,
+    pub tasks: ::std::vec::Vec<
+        SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItem,
+    >,
+    pub title: ::std::string::String,
+}
+impl ::std::convert::From<
+    &SessionControlResultValueProjectionsValueValuesTimelineTreesItem,
+> for SessionControlResultValueProjectionsValueValuesTimelineTreesItem {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineTreesItem,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionControlResultValueProjectionsValueValuesTimelineTreesItemLastTaskUpdate {
+    Variant0(::serde_json::Value),
+    Variant1(f64),
+}
+impl ::std::convert::From<&Self>
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemLastTaskUpdate {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineTreesItemLastTaskUpdate,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::From<::serde_json::Value>
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemLastTaskUpdate {
+    fn from(value: ::serde_json::Value) -> Self {
+        Self::Variant0(value)
+    }
+}
+impl ::std::convert::From<f64>
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemLastTaskUpdate {
+    fn from(value: f64) -> Self {
+        Self::Variant1(value)
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItem {
+    #[serde(rename = "createdAt")]
+    pub created_at: f64,
+    pub description: ::std::string::String,
+    pub details: ::std::string::String,
+    pub done: (f64, f64),
+    pub history: ::std::vec::Vec<
+        SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemHistoryItem,
+    >,
+    pub id: ::std::string::String,
+    pub mode: SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemMode,
+    pub note: ::std::string::String,
+    pub parent: ::std::option::Option<::std::string::String>,
+    pub priority: SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemPriority,
+    pub remaining: ::std::option::Option<f64>,
+    pub status: SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemStatus,
+    #[serde(rename = "timeShare")]
+    pub time_share: f64,
+    pub title: ::std::string::String,
+    #[serde(rename = "updatedAt")]
+    pub updated_at: f64,
+}
+impl ::std::convert::From<
+    &SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItem,
+> for SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItem {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItem,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemHistoryItem {
+    pub at: f64,
+    pub description: ::std::string::String,
+    pub details: ::std::string::String,
+    pub done: (f64, f64),
+    pub note: ::std::string::String,
+    pub parent: ::std::option::Option<::std::string::String>,
+    #[serde(rename = "previousProgress")]
+    pub previous_progress: ::std::option::Option<f64>,
+    pub priority: SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemHistoryItemPriority,
+    pub progress: f64,
+    pub status: SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemHistoryItemStatus,
+    pub title: ::std::string::String,
+    pub weight: f64,
+}
+impl ::std::convert::From<
+    &SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemHistoryItem,
+>
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemHistoryItem {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemHistoryItem,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemHistoryItemPriority {
+    Variant0,
+    Variant1(::std::string::String),
+    Variant2(::std::string::String),
+    Variant3(::std::string::String),
+    Variant4(::std::string::String),
+}
+impl ::std::convert::From<&Self>
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemHistoryItemPriority {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemHistoryItemPriority,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemHistoryItemStatus {
+    #[serde(rename = "pending")]
+    Pending,
+    #[serde(rename = "active")]
+    Active,
+    #[serde(rename = "paused")]
+    Paused,
+    #[serde(rename = "blocked")]
+    Blocked,
+    #[serde(rename = "done")]
+    Done,
+    #[serde(rename = "retired")]
+    Retired,
+}
+impl ::std::convert::From<&Self>
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemHistoryItemStatus {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemHistoryItemStatus,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemHistoryItemStatus {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Pending => f.write_str("pending"),
+            Self::Active => f.write_str("active"),
+            Self::Paused => f.write_str("paused"),
+            Self::Blocked => f.write_str("blocked"),
+            Self::Done => f.write_str("done"),
+            Self::Retired => f.write_str("retired"),
+        }
+    }
+}
+impl ::std::str::FromStr
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemHistoryItemStatus {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "pending" => Ok(Self::Pending),
+            "active" => Ok(Self::Active),
+            "paused" => Ok(Self::Paused),
+            "blocked" => Ok(Self::Blocked),
+            "done" => Ok(Self::Done),
+            "retired" => Ok(Self::Retired),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemHistoryItemStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemHistoryItemStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemHistoryItemStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemMode {
+    #[serde(rename = "serial")]
+    Serial,
+    #[serde(rename = "parallel")]
+    Parallel,
+}
+impl ::std::convert::From<&Self>
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemMode {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemMode,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemMode {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Serial => f.write_str("serial"),
+            Self::Parallel => f.write_str("parallel"),
+        }
+    }
+}
+impl ::std::str::FromStr
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemMode {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "serial" => Ok(Self::Serial),
+            "parallel" => Ok(Self::Parallel),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemMode {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemMode {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemMode {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemPriority {
+    Variant0,
+    Variant1(::std::string::String),
+    Variant2(::std::string::String),
+    Variant3(::std::string::String),
+    Variant4(::std::string::String),
+}
+impl ::std::convert::From<&Self>
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemPriority {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemPriority,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemStatus {
+    #[serde(rename = "pending")]
+    Pending,
+    #[serde(rename = "active")]
+    Active,
+    #[serde(rename = "paused")]
+    Paused,
+    #[serde(rename = "blocked")]
+    Blocked,
+    #[serde(rename = "done")]
+    Done,
+    #[serde(rename = "retired")]
+    Retired,
+}
+impl ::std::convert::From<&Self>
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemStatus {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemStatus,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemStatus {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Pending => f.write_str("pending"),
+            Self::Active => f.write_str("active"),
+            Self::Paused => f.write_str("paused"),
+            Self::Blocked => f.write_str("blocked"),
+            Self::Done => f.write_str("done"),
+            Self::Retired => f.write_str("retired"),
+        }
+    }
+}
+impl ::std::str::FromStr
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemStatus {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "pending" => Ok(Self::Pending),
+            "active" => Ok(Self::Active),
+            "paused" => Ok(Self::Paused),
+            "blocked" => Ok(Self::Blocked),
+            "done" => Ok(Self::Done),
+            "retired" => Ok(Self::Retired),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for SessionControlResultValueProjectionsValueValuesTimelineTreesItemTasksItemStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
     }
 }
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
@@ -4284,9 +5501,6 @@ pub enum SessionControlResultValueProjectionsValueValuesUserQuestionsActiveItemQ
     },
     #[serde(rename = "approval")]
     Approval {
-        ///Optional persistent grant offered only when the caller supports it.
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-        always: ::std::option::Option<::std::string::String>,
         ///Option label granting the scope described by the caller.
         approve: ::std::string::String,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
@@ -4295,6 +5509,10 @@ pub enum SessionControlResultValueProjectionsValueValuesUserQuestionsActiveItemQ
         >,
         ///Option label refusing the requested access.
         reject: ::std::string::String,
+        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        remember: ::std::option::Option<
+            SessionControlResultValueProjectionsValueValuesUserQuestionsActiveItemQuestionsItemIntentRemember,
+        >,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         subject: ::std::option::Option<
             SessionControlResultValueProjectionsValueValuesUserQuestionsActiveItemQuestionsItemIntentSubject,
@@ -4375,6 +5593,21 @@ impl ::std::convert::From<
 for SessionControlResultValueProjectionsValueValuesUserQuestionsActiveItemQuestionsItemIntentDisplayQuestion {
     fn from(
         value: &SessionControlResultValueProjectionsValueValuesUserQuestionsActiveItemQuestionsItemIntentDisplayQuestion,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionControlResultValueProjectionsValueValuesUserQuestionsActiveItemQuestionsItemIntentRemember {
+    pub approve: ::std::string::String,
+    pub reject: ::std::string::String,
+}
+impl ::std::convert::From<
+    &SessionControlResultValueProjectionsValueValuesUserQuestionsActiveItemQuestionsItemIntentRemember,
+>
+for SessionControlResultValueProjectionsValueValuesUserQuestionsActiveItemQuestionsItemIntentRemember {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesUserQuestionsActiveItemQuestionsItemIntentRemember,
     ) -> Self {
         value.clone()
     }
@@ -4548,6 +5781,87 @@ impl ::std::convert::From<
         value: SessionControlResultValueProjectionsValueValuesWorkingDirectoryVariant0,
     ) -> Self {
         Self::Variant0(value)
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionControlResultValueProjectionsValueValuesWorkingDirectoryHost {
+    Variant0(
+        SessionControlResultValueProjectionsValueValuesWorkingDirectoryHostVariant0,
+    ),
+    Variant1 {
+        ///Absolute directory on that host.
+        cwd: ::std::string::String,
+        ///Handle of the execution host.
+        id: ::std::string::String,
+    },
+}
+impl ::std::convert::From<&Self>
+for SessionControlResultValueProjectionsValueValuesWorkingDirectoryHost {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesWorkingDirectoryHost,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::From<
+    SessionControlResultValueProjectionsValueValuesWorkingDirectoryHostVariant0,
+> for SessionControlResultValueProjectionsValueValuesWorkingDirectoryHost {
+    fn from(
+        value: SessionControlResultValueProjectionsValueValuesWorkingDirectoryHostVariant0,
+    ) -> Self {
+        Self::Variant0(value)
+    }
+}
+#[derive(::serde::Serialize, Clone, Debug)]
+#[serde(transparent)]
+pub struct SessionControlResultValueProjectionsValueValuesWorkingDirectoryHostVariant0(
+    (),
+);
+impl ::std::ops::Deref
+for SessionControlResultValueProjectionsValueValuesWorkingDirectoryHostVariant0 {
+    type Target = ();
+    fn deref(&self) -> &() {
+        &self.0
+    }
+}
+impl ::std::convert::From<
+    SessionControlResultValueProjectionsValueValuesWorkingDirectoryHostVariant0,
+> for () {
+    fn from(
+        value: SessionControlResultValueProjectionsValueValuesWorkingDirectoryHostVariant0,
+    ) -> Self {
+        value.0
+    }
+}
+impl ::std::convert::From<
+    &SessionControlResultValueProjectionsValueValuesWorkingDirectoryHostVariant0,
+> for SessionControlResultValueProjectionsValueValuesWorkingDirectoryHostVariant0 {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesWorkingDirectoryHostVariant0,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::TryFrom<()>
+for SessionControlResultValueProjectionsValueValuesWorkingDirectoryHostVariant0 {
+    type Error = self::error::ConversionError;
+    fn try_from(value: ()) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if ![()].contains(&value) {
+            Err("invalid value".into())
+        } else {
+            Ok(Self(value))
+        }
+    }
+}
+impl<'de> ::serde::Deserialize<'de>
+for SessionControlResultValueProjectionsValueValuesWorkingDirectoryHostVariant0 {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        Self::try_from(<()>::deserialize(deserializer)?)
+            .map_err(|e| { <D::Error as ::serde::de::Error>::custom(e.to_string()) })
     }
 }
 #[derive(::serde::Serialize, Clone, Debug)]
@@ -4758,12 +6072,12 @@ impl ::std::convert::From<&Self> for SessionFollowRequestAddress {
     PartialOrd
 )]
 pub enum SessionFollowRequestAddressMode {
+    #[serde(rename = "unknown")]
+    Unknown,
     #[serde(rename = "one-shot")]
     OneShot,
     #[serde(rename = "continuable")]
     Continuable,
-    #[serde(rename = "unknown")]
-    Unknown,
 }
 impl ::std::convert::From<&Self> for SessionFollowRequestAddressMode {
     fn from(value: &SessionFollowRequestAddressMode) -> Self {
@@ -4773,9 +6087,9 @@ impl ::std::convert::From<&Self> for SessionFollowRequestAddressMode {
 impl ::std::fmt::Display for SessionFollowRequestAddressMode {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match *self {
+            Self::Unknown => f.write_str("unknown"),
             Self::OneShot => f.write_str("one-shot"),
             Self::Continuable => f.write_str("continuable"),
-            Self::Unknown => f.write_str("unknown"),
         }
     }
 }
@@ -4785,9 +6099,9 @@ impl ::std::str::FromStr for SessionFollowRequestAddressMode {
         value: &str,
     ) -> ::std::result::Result<Self, self::error::ConversionError> {
         match value {
+            "unknown" => Ok(Self::Unknown),
             "one-shot" => Ok(Self::OneShot),
             "continuable" => Ok(Self::Continuable),
-            "unknown" => Ok(Self::Unknown),
             _ => Err("invalid value".into()),
         }
     }
@@ -5069,7 +6383,7 @@ pub struct SessionFollowResultHeader {
     #[serde(rename = "isSeeded")]
     pub is_seeded: bool,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-    pub origin: ::std::option::Option<::std::string::String>,
+    pub origin: ::std::option::Option<SessionFollowResultHeaderOrigin>,
     #[serde(
         rename = "parentSession",
         default,
@@ -5081,6 +6395,78 @@ pub struct SessionFollowResultHeader {
 impl ::std::convert::From<&SessionFollowResultHeader> for SessionFollowResultHeader {
     fn from(value: &SessionFollowResultHeader) -> Self {
         value.clone()
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionFollowResultHeaderOrigin {
+    #[serde(rename = "subagent")]
+    Subagent,
+    #[serde(rename = "side")]
+    Side,
+    #[serde(rename = "rewind")]
+    Rewind,
+}
+impl ::std::convert::From<&Self> for SessionFollowResultHeaderOrigin {
+    fn from(value: &SessionFollowResultHeaderOrigin) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display for SessionFollowResultHeaderOrigin {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Subagent => f.write_str("subagent"),
+            Self::Side => f.write_str("side"),
+            Self::Rewind => f.write_str("rewind"),
+        }
+    }
+}
+impl ::std::str::FromStr for SessionFollowResultHeaderOrigin {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "subagent" => Ok(Self::Subagent),
+            "side" => Ok(Self::Side),
+            "rewind" => Ok(Self::Rewind),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for SessionFollowResultHeaderOrigin {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionFollowResultHeaderOrigin {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for SessionFollowResultHeaderOrigin {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
     }
 }
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
@@ -5113,6 +6499,12 @@ pub struct SessionFollowResultProjectionsValues {
     pub agent_preset: ::std::option::Option<
         SessionFollowResultProjectionsValuesAgentPreset,
     >,
+    #[serde(
+        rename = "agentPresetSelectable",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub agent_preset_selectable: ::std::option::Option<bool>,
     #[serde(
         rename = "agentTeam",
         default,
@@ -5201,6 +6593,12 @@ pub struct SessionFollowResultProjectionsValues {
     pub session_list_metadata: ::std::option::Option<
         SessionFollowResultProjectionsValuesSessionListMetadata,
     >,
+    #[serde(
+        rename = "sideConversations",
+        default,
+        skip_serializing_if = "::std::vec::Vec::is_empty"
+    )]
+    pub side_conversations: ::std::vec::Vec<::std::string::String>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub subagent: ::std::option::Option<SessionFollowResultProjectionsValuesSubagent>,
     #[serde(
@@ -5219,6 +6617,8 @@ pub struct SessionFollowResultProjectionsValues {
     pub subagent_timing: ::std::option::Option<
         SessionFollowResultProjectionsValuesSubagentTiming,
     >,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub timeline: ::std::option::Option<SessionFollowResultProjectionsValuesTimeline>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub title: ::std::option::Option<SessionFollowResultProjectionsValuesTitle>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
@@ -5246,6 +6646,14 @@ pub struct SessionFollowResultProjectionsValues {
     )]
     pub working_directory: ::std::option::Option<
         SessionFollowResultProjectionsValuesWorkingDirectory,
+    >,
+    #[serde(
+        rename = "workingDirectoryHost",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub working_directory_host: ::std::option::Option<
+        SessionFollowResultProjectionsValuesWorkingDirectoryHost,
     >,
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub worktree: ::std::vec::Vec<SessionFollowResultProjectionsValuesWorktreeItem>,
@@ -5278,8 +6686,8 @@ for SessionFollowResultProjectionsValuesActionCards {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct SessionFollowResultProjectionsValuesActionCardsDecisionsValue {
     pub action: ::std::string::String,
-    #[serde(rename = "callId")]
-    pub call_id: ::std::string::String,
+    #[serde(rename = "cardId")]
+    pub card_id: ::std::string::String,
     ///Kind-defined fields such as a chosen location or a created package.
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub data: ::std::option::Option<
@@ -5325,13 +6733,12 @@ for SessionFollowResultProjectionsValuesActionCardsDecisionsValueData {
 }
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct SessionFollowResultProjectionsValuesActionCardsProposalsValue {
-    ///Registered action kind named by the call.
+    ///Registered action kind the card names.
     pub action: ::std::string::String,
     ///What the action does, in the user's language.
     pub brief: ::std::string::String,
-    ///Id of the logged tool call.
-    #[serde(rename = "callId")]
-    pub call_id: ::std::string::String,
+    #[serde(rename = "cardId")]
+    pub card_id: ::std::string::String,
     ///Fields the kind's skill asks for.
     pub details: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
     pub title: ::std::string::String,
@@ -5773,7 +7180,7 @@ pub enum SessionFollowResultProjectionsValuesForgeWorktree {
         base_commit: ::std::string::String,
         ///Branch created for the checkout.
         branch: ::std::string::String,
-        ///Requested base branch, or null when the checkout started from HEAD of the source checkout.
+        ///Requested base: the full name of a local or remote-tracking branch, a short branch name that earlier panels recorded, or null when the checkout started from HEAD of the source checkout.
         from: ::std::option::Option<::std::string::String>,
         ///Canonical checkout directory.
         path: ::std::string::String,
@@ -6349,6 +7756,12 @@ pub struct SessionFollowResultProjectionsValuesSubagentTiming {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub last_turn_completed: ::std::option::Option<bool>,
+    #[serde(
+        rename = "lastTurnEndedAt",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub last_turn_ended_at: ::std::option::Option<f64>,
     #[serde(rename = "settledMs")]
     pub settled_ms: f64,
 }
@@ -6408,6 +7821,972 @@ for SessionFollowResultProjectionsValuesSubagentVariant0 {
     {
         Self::try_from(<()>::deserialize(deserializer)?)
             .map_err(|e| { <D::Error as ::serde::de::Error>::custom(e.to_string()) })
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionFollowResultProjectionsValuesTimeline {
+    #[serde(rename = "activeTreeId")]
+    pub active_tree_id: ::std::option::Option<::std::string::String>,
+    pub annotations: ::std::vec::Vec<
+        SessionFollowResultProjectionsValuesTimelineAnnotationsItem,
+    >,
+    pub error: ::std::option::Option<::std::string::String>,
+    pub reports: ::std::vec::Vec<
+        SessionFollowResultProjectionsValuesTimelineReportsItem,
+    >,
+    pub trees: ::std::vec::Vec<SessionFollowResultProjectionsValuesTimelineTreesItem>,
+}
+impl ::std::convert::From<&SessionFollowResultProjectionsValuesTimeline>
+for SessionFollowResultProjectionsValuesTimeline {
+    fn from(value: &SessionFollowResultProjectionsValuesTimeline) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionFollowResultProjectionsValuesTimelineAnnotationsItem {
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub control: ::std::option::Option<
+        SessionFollowResultProjectionsValuesTimelineAnnotationsItemControl,
+    >,
+    #[serde(rename = "createdAt")]
+    pub created_at: f64,
+    pub id: ::std::string::String,
+    pub reply: ::std::option::Option<
+        SessionFollowResultProjectionsValuesTimelineAnnotationsItemReply,
+    >,
+    pub target: SessionFollowResultProjectionsValuesTimelineAnnotationsItemTarget,
+    pub text: ::std::string::String,
+}
+impl ::std::convert::From<&SessionFollowResultProjectionsValuesTimelineAnnotationsItem>
+for SessionFollowResultProjectionsValuesTimelineAnnotationsItem {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesTimelineAnnotationsItem,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionFollowResultProjectionsValuesTimelineAnnotationsItemControl {
+    Variant0(::serde_json::Value),
+    Variant1 {
+        action: SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Action,
+        delivery: SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Delivery,
+        outcome: ::std::option::Option<
+            SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Outcome,
+        >,
+    },
+}
+impl ::std::convert::From<&Self>
+for SessionFollowResultProjectionsValuesTimelineAnnotationsItemControl {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesTimelineAnnotationsItemControl,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::From<::serde_json::Value>
+for SessionFollowResultProjectionsValuesTimelineAnnotationsItemControl {
+    fn from(value: ::serde_json::Value) -> Self {
+        Self::Variant0(value)
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Action {
+    #[serde(rename = "pause")]
+    Pause,
+    #[serde(rename = "resume")]
+    Resume,
+}
+impl ::std::convert::From<&Self>
+for SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Action {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Action,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display
+for SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Action {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Pause => f.write_str("pause"),
+            Self::Resume => f.write_str("resume"),
+        }
+    }
+}
+impl ::std::str::FromStr
+for SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Action {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "pause" => Ok(Self::Pause),
+            "resume" => Ok(Self::Resume),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Action {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Action {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Action {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Delivery {
+    #[serde(rename = "accepted")]
+    Accepted,
+    #[serde(rename = "unknown")]
+    Unknown,
+    #[serde(rename = "sending")]
+    Sending,
+}
+impl ::std::convert::From<&Self>
+for SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Delivery {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Delivery,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display
+for SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Delivery {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Accepted => f.write_str("accepted"),
+            Self::Unknown => f.write_str("unknown"),
+            Self::Sending => f.write_str("sending"),
+        }
+    }
+}
+impl ::std::str::FromStr
+for SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Delivery {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "accepted" => Ok(Self::Accepted),
+            "unknown" => Ok(Self::Unknown),
+            "sending" => Ok(Self::Sending),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Delivery {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Delivery {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Delivery {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Outcome {
+    pub at: f64,
+    pub status: SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1OutcomeStatus,
+}
+impl ::std::convert::From<
+    &SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Outcome,
+> for SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Outcome {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1Outcome,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1OutcomeStatus {
+    #[serde(rename = "completed")]
+    Completed,
+    #[serde(rename = "applied")]
+    Applied,
+    #[serde(rename = "unavailable")]
+    Unavailable,
+    #[serde(rename = "answered")]
+    Answered,
+    #[serde(rename = "superseded")]
+    Superseded,
+}
+impl ::std::convert::From<&Self>
+for SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1OutcomeStatus {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1OutcomeStatus,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display
+for SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1OutcomeStatus {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Completed => f.write_str("completed"),
+            Self::Applied => f.write_str("applied"),
+            Self::Unavailable => f.write_str("unavailable"),
+            Self::Answered => f.write_str("answered"),
+            Self::Superseded => f.write_str("superseded"),
+        }
+    }
+}
+impl ::std::str::FromStr
+for SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1OutcomeStatus {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "completed" => Ok(Self::Completed),
+            "applied" => Ok(Self::Applied),
+            "unavailable" => Ok(Self::Unavailable),
+            "answered" => Ok(Self::Answered),
+            "superseded" => Ok(Self::Superseded),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1OutcomeStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1OutcomeStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for SessionFollowResultProjectionsValuesTimelineAnnotationsItemControlVariant1OutcomeStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionFollowResultProjectionsValuesTimelineAnnotationsItemReply {
+    #[serde(rename = "createdAt")]
+    pub created_at: f64,
+    pub text: ::std::string::String,
+}
+impl ::std::convert::From<
+    &SessionFollowResultProjectionsValuesTimelineAnnotationsItemReply,
+> for SessionFollowResultProjectionsValuesTimelineAnnotationsItemReply {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesTimelineAnnotationsItemReply,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(tag = "kind")]
+pub enum SessionFollowResultProjectionsValuesTimelineAnnotationsItemTarget {
+    #[serde(rename = "tree")]
+    Tree { tree: ::std::string::String },
+    #[serde(rename = "task")]
+    Task { task: ::std::string::String, tree: ::std::string::String },
+    #[serde(rename = "report")]
+    Report { report: ::std::string::String },
+}
+impl ::std::convert::From<&Self>
+for SessionFollowResultProjectionsValuesTimelineAnnotationsItemTarget {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesTimelineAnnotationsItemTarget,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionFollowResultProjectionsValuesTimelineReportsItem {
+    pub children: ::std::vec::Vec<::std::string::String>,
+    #[serde(rename = "contextSeq")]
+    pub context_seq: f64,
+    pub covered: f64,
+    #[serde(
+        rename = "createdAt",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub created_at: ::std::option::Option<
+        SessionFollowResultProjectionsValuesTimelineReportsItemCreatedAt,
+    >,
+    pub end: f64,
+    pub id: ::std::string::String,
+    pub level: f64,
+    pub policy: ::std::string::String,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub ranges: ::std::option::Option<
+        SessionFollowResultProjectionsValuesTimelineReportsItemRanges,
+    >,
+    pub source: SessionFollowResultProjectionsValuesTimelineReportsItemSource,
+    pub start: f64,
+    pub summary: SessionFollowResultProjectionsValuesTimelineReportsItemSummary,
+    #[serde(rename = "toolCount")]
+    pub tool_count: f64,
+    #[serde(
+        rename = "workMs",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub work_ms: ::std::option::Option<
+        SessionFollowResultProjectionsValuesTimelineReportsItemWorkMs,
+    >,
+}
+impl ::std::convert::From<&SessionFollowResultProjectionsValuesTimelineReportsItem>
+for SessionFollowResultProjectionsValuesTimelineReportsItem {
+    fn from(value: &SessionFollowResultProjectionsValuesTimelineReportsItem) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionFollowResultProjectionsValuesTimelineReportsItemCreatedAt {
+    Variant0(::serde_json::Value),
+    Variant1(f64),
+}
+impl ::std::convert::From<&Self>
+for SessionFollowResultProjectionsValuesTimelineReportsItemCreatedAt {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesTimelineReportsItemCreatedAt,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::From<::serde_json::Value>
+for SessionFollowResultProjectionsValuesTimelineReportsItemCreatedAt {
+    fn from(value: ::serde_json::Value) -> Self {
+        Self::Variant0(value)
+    }
+}
+impl ::std::convert::From<f64>
+for SessionFollowResultProjectionsValuesTimelineReportsItemCreatedAt {
+    fn from(value: f64) -> Self {
+        Self::Variant1(value)
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionFollowResultProjectionsValuesTimelineReportsItemRanges {
+    Variant0(::serde_json::Value),
+    Variant1(::std::vec::Vec<(f64, f64)>),
+}
+impl ::std::convert::From<&Self>
+for SessionFollowResultProjectionsValuesTimelineReportsItemRanges {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesTimelineReportsItemRanges,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::From<::serde_json::Value>
+for SessionFollowResultProjectionsValuesTimelineReportsItemRanges {
+    fn from(value: ::serde_json::Value) -> Self {
+        Self::Variant0(value)
+    }
+}
+impl ::std::convert::From<::std::vec::Vec<(f64, f64)>>
+for SessionFollowResultProjectionsValuesTimelineReportsItemRanges {
+    fn from(value: ::std::vec::Vec<(f64, f64)>) -> Self {
+        Self::Variant1(value)
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionFollowResultProjectionsValuesTimelineReportsItemSource {
+    #[serde(rename = "model")]
+    Model,
+    #[serde(rename = "no-activity")]
+    NoActivity,
+}
+impl ::std::convert::From<&Self>
+for SessionFollowResultProjectionsValuesTimelineReportsItemSource {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesTimelineReportsItemSource,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display
+for SessionFollowResultProjectionsValuesTimelineReportsItemSource {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Model => f.write_str("model"),
+            Self::NoActivity => f.write_str("no-activity"),
+        }
+    }
+}
+impl ::std::str::FromStr
+for SessionFollowResultProjectionsValuesTimelineReportsItemSource {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "model" => Ok(Self::Model),
+            "no-activity" => Ok(Self::NoActivity),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for SessionFollowResultProjectionsValuesTimelineReportsItemSource {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionFollowResultProjectionsValuesTimelineReportsItemSource {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for SessionFollowResultProjectionsValuesTimelineReportsItemSource {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionFollowResultProjectionsValuesTimelineReportsItemSummary {
+    pub progress: ::std::vec::Vec<::std::string::String>,
+    pub uncertainties: ::std::vec::Vec<::std::string::String>,
+    #[serde(rename = "userActions")]
+    pub user_actions: ::std::vec::Vec<::std::string::String>,
+}
+impl ::std::convert::From<
+    &SessionFollowResultProjectionsValuesTimelineReportsItemSummary,
+> for SessionFollowResultProjectionsValuesTimelineReportsItemSummary {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesTimelineReportsItemSummary,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionFollowResultProjectionsValuesTimelineReportsItemWorkMs {
+    Variant0(::serde_json::Value),
+    Variant1(f64),
+}
+impl ::std::convert::From<&Self>
+for SessionFollowResultProjectionsValuesTimelineReportsItemWorkMs {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesTimelineReportsItemWorkMs,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::From<::serde_json::Value>
+for SessionFollowResultProjectionsValuesTimelineReportsItemWorkMs {
+    fn from(value: ::serde_json::Value) -> Self {
+        Self::Variant0(value)
+    }
+}
+impl ::std::convert::From<f64>
+for SessionFollowResultProjectionsValuesTimelineReportsItemWorkMs {
+    fn from(value: f64) -> Self {
+        Self::Variant1(value)
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionFollowResultProjectionsValuesTimelineTreesItem {
+    #[serde(rename = "createdAt")]
+    pub created_at: f64,
+    pub description: ::std::string::String,
+    pub id: ::std::string::String,
+    #[serde(
+        rename = "lastTaskUpdate",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub last_task_update: ::std::option::Option<
+        SessionFollowResultProjectionsValuesTimelineTreesItemLastTaskUpdate,
+    >,
+    pub tasks: ::std::vec::Vec<
+        SessionFollowResultProjectionsValuesTimelineTreesItemTasksItem,
+    >,
+    pub title: ::std::string::String,
+}
+impl ::std::convert::From<&SessionFollowResultProjectionsValuesTimelineTreesItem>
+for SessionFollowResultProjectionsValuesTimelineTreesItem {
+    fn from(value: &SessionFollowResultProjectionsValuesTimelineTreesItem) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionFollowResultProjectionsValuesTimelineTreesItemLastTaskUpdate {
+    Variant0(::serde_json::Value),
+    Variant1(f64),
+}
+impl ::std::convert::From<&Self>
+for SessionFollowResultProjectionsValuesTimelineTreesItemLastTaskUpdate {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesTimelineTreesItemLastTaskUpdate,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::From<::serde_json::Value>
+for SessionFollowResultProjectionsValuesTimelineTreesItemLastTaskUpdate {
+    fn from(value: ::serde_json::Value) -> Self {
+        Self::Variant0(value)
+    }
+}
+impl ::std::convert::From<f64>
+for SessionFollowResultProjectionsValuesTimelineTreesItemLastTaskUpdate {
+    fn from(value: f64) -> Self {
+        Self::Variant1(value)
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionFollowResultProjectionsValuesTimelineTreesItemTasksItem {
+    #[serde(rename = "createdAt")]
+    pub created_at: f64,
+    pub description: ::std::string::String,
+    pub details: ::std::string::String,
+    pub done: (f64, f64),
+    pub history: ::std::vec::Vec<
+        SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemHistoryItem,
+    >,
+    pub id: ::std::string::String,
+    pub mode: SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemMode,
+    pub note: ::std::string::String,
+    pub parent: ::std::option::Option<::std::string::String>,
+    pub priority: SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemPriority,
+    pub remaining: ::std::option::Option<f64>,
+    pub status: SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemStatus,
+    #[serde(rename = "timeShare")]
+    pub time_share: f64,
+    pub title: ::std::string::String,
+    #[serde(rename = "updatedAt")]
+    pub updated_at: f64,
+}
+impl ::std::convert::From<
+    &SessionFollowResultProjectionsValuesTimelineTreesItemTasksItem,
+> for SessionFollowResultProjectionsValuesTimelineTreesItemTasksItem {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesTimelineTreesItemTasksItem,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemHistoryItem {
+    pub at: f64,
+    pub description: ::std::string::String,
+    pub details: ::std::string::String,
+    pub done: (f64, f64),
+    pub note: ::std::string::String,
+    pub parent: ::std::option::Option<::std::string::String>,
+    #[serde(rename = "previousProgress")]
+    pub previous_progress: ::std::option::Option<f64>,
+    pub priority: SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemHistoryItemPriority,
+    pub progress: f64,
+    pub status: SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemHistoryItemStatus,
+    pub title: ::std::string::String,
+    pub weight: f64,
+}
+impl ::std::convert::From<
+    &SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemHistoryItem,
+> for SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemHistoryItem {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemHistoryItem,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemHistoryItemPriority {
+    Variant0,
+    Variant1(::std::string::String),
+    Variant2(::std::string::String),
+    Variant3(::std::string::String),
+    Variant4(::std::string::String),
+}
+impl ::std::convert::From<&Self>
+for SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemHistoryItemPriority {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemHistoryItemPriority,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemHistoryItemStatus {
+    #[serde(rename = "pending")]
+    Pending,
+    #[serde(rename = "active")]
+    Active,
+    #[serde(rename = "paused")]
+    Paused,
+    #[serde(rename = "blocked")]
+    Blocked,
+    #[serde(rename = "done")]
+    Done,
+    #[serde(rename = "retired")]
+    Retired,
+}
+impl ::std::convert::From<&Self>
+for SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemHistoryItemStatus {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemHistoryItemStatus,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display
+for SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemHistoryItemStatus {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Pending => f.write_str("pending"),
+            Self::Active => f.write_str("active"),
+            Self::Paused => f.write_str("paused"),
+            Self::Blocked => f.write_str("blocked"),
+            Self::Done => f.write_str("done"),
+            Self::Retired => f.write_str("retired"),
+        }
+    }
+}
+impl ::std::str::FromStr
+for SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemHistoryItemStatus {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "pending" => Ok(Self::Pending),
+            "active" => Ok(Self::Active),
+            "paused" => Ok(Self::Paused),
+            "blocked" => Ok(Self::Blocked),
+            "done" => Ok(Self::Done),
+            "retired" => Ok(Self::Retired),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemHistoryItemStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemHistoryItemStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemHistoryItemStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemMode {
+    #[serde(rename = "serial")]
+    Serial,
+    #[serde(rename = "parallel")]
+    Parallel,
+}
+impl ::std::convert::From<&Self>
+for SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemMode {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemMode,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display
+for SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemMode {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Serial => f.write_str("serial"),
+            Self::Parallel => f.write_str("parallel"),
+        }
+    }
+}
+impl ::std::str::FromStr
+for SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemMode {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "serial" => Ok(Self::Serial),
+            "parallel" => Ok(Self::Parallel),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemMode {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemMode {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemMode {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemPriority {
+    Variant0,
+    Variant1(::std::string::String),
+    Variant2(::std::string::String),
+    Variant3(::std::string::String),
+    Variant4(::std::string::String),
+}
+impl ::std::convert::From<&Self>
+for SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemPriority {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemPriority,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemStatus {
+    #[serde(rename = "pending")]
+    Pending,
+    #[serde(rename = "active")]
+    Active,
+    #[serde(rename = "paused")]
+    Paused,
+    #[serde(rename = "blocked")]
+    Blocked,
+    #[serde(rename = "done")]
+    Done,
+    #[serde(rename = "retired")]
+    Retired,
+}
+impl ::std::convert::From<&Self>
+for SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemStatus {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemStatus,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display
+for SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemStatus {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Pending => f.write_str("pending"),
+            Self::Active => f.write_str("active"),
+            Self::Paused => f.write_str("paused"),
+            Self::Blocked => f.write_str("blocked"),
+            Self::Done => f.write_str("done"),
+            Self::Retired => f.write_str("retired"),
+        }
+    }
+}
+impl ::std::str::FromStr
+for SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemStatus {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "pending" => Ok(Self::Pending),
+            "active" => Ok(Self::Active),
+            "paused" => Ok(Self::Paused),
+            "blocked" => Ok(Self::Blocked),
+            "done" => Ok(Self::Done),
+            "retired" => Ok(Self::Retired),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for SessionFollowResultProjectionsValuesTimelineTreesItemTasksItemStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
     }
 }
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
@@ -6732,9 +9111,6 @@ pub enum SessionFollowResultProjectionsValuesUserQuestionsActiveItemQuestionsIte
     },
     #[serde(rename = "approval")]
     Approval {
-        ///Optional persistent grant offered only when the caller supports it.
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-        always: ::std::option::Option<::std::string::String>,
         ///Option label granting the scope described by the caller.
         approve: ::std::string::String,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
@@ -6743,6 +9119,10 @@ pub enum SessionFollowResultProjectionsValuesUserQuestionsActiveItemQuestionsIte
         >,
         ///Option label refusing the requested access.
         reject: ::std::string::String,
+        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        remember: ::std::option::Option<
+            SessionFollowResultProjectionsValuesUserQuestionsActiveItemQuestionsItemIntentRemember,
+        >,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         subject: ::std::option::Option<
             SessionFollowResultProjectionsValuesUserQuestionsActiveItemQuestionsItemIntentSubject,
@@ -6823,6 +9203,21 @@ impl ::std::convert::From<
 for SessionFollowResultProjectionsValuesUserQuestionsActiveItemQuestionsItemIntentDisplayQuestion {
     fn from(
         value: &SessionFollowResultProjectionsValuesUserQuestionsActiveItemQuestionsItemIntentDisplayQuestion,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionFollowResultProjectionsValuesUserQuestionsActiveItemQuestionsItemIntentRemember {
+    pub approve: ::std::string::String,
+    pub reject: ::std::string::String,
+}
+impl ::std::convert::From<
+    &SessionFollowResultProjectionsValuesUserQuestionsActiveItemQuestionsItemIntentRemember,
+>
+for SessionFollowResultProjectionsValuesUserQuestionsActiveItemQuestionsItemIntentRemember {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesUserQuestionsActiveItemQuestionsItemIntentRemember,
     ) -> Self {
         value.clone()
     }
@@ -6993,6 +9388,81 @@ for SessionFollowResultProjectionsValuesWorkingDirectory {
         Self::Variant0(value)
     }
 }
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionFollowResultProjectionsValuesWorkingDirectoryHost {
+    Variant0(SessionFollowResultProjectionsValuesWorkingDirectoryHostVariant0),
+    Variant1 {
+        ///Absolute directory on that host.
+        cwd: ::std::string::String,
+        ///Handle of the execution host.
+        id: ::std::string::String,
+    },
+}
+impl ::std::convert::From<&Self>
+for SessionFollowResultProjectionsValuesWorkingDirectoryHost {
+    fn from(value: &SessionFollowResultProjectionsValuesWorkingDirectoryHost) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::From<
+    SessionFollowResultProjectionsValuesWorkingDirectoryHostVariant0,
+> for SessionFollowResultProjectionsValuesWorkingDirectoryHost {
+    fn from(
+        value: SessionFollowResultProjectionsValuesWorkingDirectoryHostVariant0,
+    ) -> Self {
+        Self::Variant0(value)
+    }
+}
+#[derive(::serde::Serialize, Clone, Debug)]
+#[serde(transparent)]
+pub struct SessionFollowResultProjectionsValuesWorkingDirectoryHostVariant0(());
+impl ::std::ops::Deref
+for SessionFollowResultProjectionsValuesWorkingDirectoryHostVariant0 {
+    type Target = ();
+    fn deref(&self) -> &() {
+        &self.0
+    }
+}
+impl ::std::convert::From<
+    SessionFollowResultProjectionsValuesWorkingDirectoryHostVariant0,
+> for () {
+    fn from(
+        value: SessionFollowResultProjectionsValuesWorkingDirectoryHostVariant0,
+    ) -> Self {
+        value.0
+    }
+}
+impl ::std::convert::From<
+    &SessionFollowResultProjectionsValuesWorkingDirectoryHostVariant0,
+> for SessionFollowResultProjectionsValuesWorkingDirectoryHostVariant0 {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesWorkingDirectoryHostVariant0,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::TryFrom<()>
+for SessionFollowResultProjectionsValuesWorkingDirectoryHostVariant0 {
+    type Error = self::error::ConversionError;
+    fn try_from(value: ()) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if ![()].contains(&value) {
+            Err("invalid value".into())
+        } else {
+            Ok(Self(value))
+        }
+    }
+}
+impl<'de> ::serde::Deserialize<'de>
+for SessionFollowResultProjectionsValuesWorkingDirectoryHostVariant0 {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        Self::try_from(<()>::deserialize(deserializer)?)
+            .map_err(|e| { <D::Error as ::serde::de::Error>::custom(e.to_string()) })
+    }
+}
 #[derive(::serde::Serialize, Clone, Debug)]
 #[serde(transparent)]
 pub struct SessionFollowResultProjectionsValuesWorkingDirectoryVariant0(());
@@ -7152,7 +9622,7 @@ pub struct SessionListResultItemsItem {
     )]
     pub format_status: ::std::option::Option<SessionListResultItemsItemFormatStatus>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-    pub origin: ::std::option::Option<::std::string::String>,
+    pub origin: ::std::option::Option<SessionListResultItemsItemOrigin>,
     #[serde(
         rename = "parentSessionId",
         default,
@@ -7234,6 +9704,79 @@ for SessionListResultItemsItemFormatStatus {
 }
 impl ::std::convert::TryFrom<::std::string::String>
 for SessionListResultItemsItemFormatStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionListResultItemsItemOrigin {
+    #[serde(rename = "subagent")]
+    Subagent,
+    #[serde(rename = "side")]
+    Side,
+    #[serde(rename = "rewind")]
+    Rewind,
+}
+impl ::std::convert::From<&Self> for SessionListResultItemsItemOrigin {
+    fn from(value: &SessionListResultItemsItemOrigin) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display for SessionListResultItemsItemOrigin {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Subagent => f.write_str("subagent"),
+            Self::Side => f.write_str("side"),
+            Self::Rewind => f.write_str("rewind"),
+        }
+    }
+}
+impl ::std::str::FromStr for SessionListResultItemsItemOrigin {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "subagent" => Ok(Self::Subagent),
+            "side" => Ok(Self::Side),
+            "rewind" => Ok(Self::Rewind),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for SessionListResultItemsItemOrigin {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionListResultItemsItemOrigin {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for SessionListResultItemsItemOrigin {
     type Error = self::error::ConversionError;
     fn try_from(
         value: ::std::string::String,
@@ -7326,13 +9869,20 @@ for SessionListResultItemsItemProjectionsKind {
 }
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct SessionListResultItemsItemProjectionsValues {
-    ///Preset the Session runs, or null when the deployment composes none.
+    ///Preset the Session's log records, or null when it records none.
     #[serde(
         rename = "agentPreset",
         default,
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub agent_preset: ::std::option::Option<::std::string::String>,
+    ///Whether the Session's preset can still change: no turn has started under the recorded one.
+    #[serde(
+        rename = "agentPresetSelectable",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub agent_preset_selectable: ::std::option::Option<bool>,
     #[serde(
         rename = "agentTeam",
         default,
@@ -7401,6 +9951,13 @@ pub struct SessionListResultItemsItemProjectionsValues {
     pub session_list_metadata: ::std::option::Option<
         SessionListResultItemsItemProjectionsValuesSessionListMetadata,
     >,
+    ///The Session's own used side conversations in first-use order, excluding fork-inherited records.
+    #[serde(
+        rename = "sideConversations",
+        default,
+        skip_serializing_if = "::std::vec::Vec::is_empty"
+    )]
+    pub side_conversations: ::std::vec::Vec<::std::string::String>,
     ///Identity of a descriptor-backed subagent session. `null` ⟺ no valid descriptor (missing, malformed, or unrecognized-version — deliberately undistinguished). The sentinel is deliberately serializable: a value pushed over JSON transports must survive `JSON.stringify` losslessly, where an `undefined` field would be dropped and a stale identity would survive on the receiving side. The entry itself stays non-optional.
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub subagent: ::std::option::Option<
@@ -7423,6 +9980,10 @@ pub struct SessionListResultItemsItemProjectionsValues {
     pub subagent_timing: ::std::option::Option<
         SessionListResultItemsItemProjectionsValuesSubagentTiming,
     >,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub timeline: ::std::option::Option<
+        SessionListResultItemsItemProjectionsValuesTimeline,
+    >,
     ///The session's current normalized title — the latest `session/title` event's text (last-wins), or `null` before the first title lands. A plain string: the shape the client list rows consume.
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub title: ::std::option::Option<::std::string::String>,
@@ -7442,7 +10003,7 @@ pub struct SessionListResultItemsItemProjectionsValues {
     pub user_questions: ::std::option::Option<
         SessionListResultItemsItemProjectionsValuesUserQuestions,
     >,
-    ///Recorded current directory for Session observations, or null when none is recorded.
+    ///Recorded directory of the Session for observations, or null when none is recorded.
     #[serde(
         rename = "workingDirectory",
         default,
@@ -7465,6 +10026,7 @@ impl ::std::default::Default for SessionListResultItemsItemProjectionsValues {
     fn default() -> Self {
         Self {
             agent_preset: Default::default(),
+            agent_preset_selectable: Default::default(),
             agent_team: Default::default(),
             conversation_continuation: Default::default(),
             forge_change_requests: Default::default(),
@@ -7476,9 +10038,11 @@ impl ::std::default::Default for SessionListResultItemsItemProjectionsValues {
             permissions: Default::default(),
             plan: Default::default(),
             session_list_metadata: Default::default(),
+            side_conversations: Default::default(),
             subagent: Default::default(),
             subagent_catalog: Default::default(),
             subagent_timing: Default::default(),
+            timeline: Default::default(),
             title: Default::default(),
             token_usage: Default::default(),
             user_questions: Default::default(),
@@ -7729,7 +10293,7 @@ pub struct SessionListResultItemsItemProjectionsValuesForgeWorktree {
     pub base_commit: ::std::string::String,
     ///Branch created for the checkout.
     pub branch: ::std::string::String,
-    ///Requested base branch, or null when the checkout started from HEAD of the source checkout.
+    ///Requested base: the full name of a local or remote-tracking branch, a short branch name that earlier panels recorded, or null when the checkout started from HEAD of the source checkout.
     pub from: ::std::option::Option<::std::string::String>,
     ///Canonical checkout directory.
     pub path: ::std::string::String,
@@ -8107,6 +10671,12 @@ pub struct SessionListResultItemsItemProjectionsValuesSubagentTiming {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub last_turn_completed: ::std::option::Option<bool>,
+    #[serde(
+        rename = "lastTurnEndedAt",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub last_turn_ended_at: ::std::option::Option<f64>,
     #[serde(rename = "settledMs")]
     pub settled_ms: f64,
 }
@@ -8128,6 +10698,981 @@ impl ::std::convert::From<
         value: &SessionListResultItemsItemProjectionsValuesSubagentTimingActive,
     ) -> Self {
         value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionListResultItemsItemProjectionsValuesTimeline {
+    #[serde(rename = "activeTreeId")]
+    pub active_tree_id: ::std::option::Option<::std::string::String>,
+    pub annotations: ::std::vec::Vec<
+        SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItem,
+    >,
+    pub error: ::std::option::Option<::std::string::String>,
+    pub reports: ::std::vec::Vec<
+        SessionListResultItemsItemProjectionsValuesTimelineReportsItem,
+    >,
+    pub trees: ::std::vec::Vec<
+        SessionListResultItemsItemProjectionsValuesTimelineTreesItem,
+    >,
+}
+impl ::std::convert::From<&SessionListResultItemsItemProjectionsValuesTimeline>
+for SessionListResultItemsItemProjectionsValuesTimeline {
+    fn from(value: &SessionListResultItemsItemProjectionsValuesTimeline) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItem {
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub control: ::std::option::Option<
+        SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControl,
+    >,
+    #[serde(rename = "createdAt")]
+    pub created_at: f64,
+    pub id: ::std::string::String,
+    pub reply: ::std::option::Option<
+        SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemReply,
+    >,
+    pub target: SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemTarget,
+    pub text: ::std::string::String,
+}
+impl ::std::convert::From<
+    &SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItem,
+> for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItem {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItem,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControl {
+    Variant0(::serde_json::Value),
+    Variant1 {
+        action: SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Action,
+        delivery: SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Delivery,
+        outcome: ::std::option::Option<
+            SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Outcome,
+        >,
+    },
+}
+impl ::std::convert::From<&Self>
+for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControl {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControl,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::From<::serde_json::Value>
+for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControl {
+    fn from(value: ::serde_json::Value) -> Self {
+        Self::Variant0(value)
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Action {
+    #[serde(rename = "pause")]
+    Pause,
+    #[serde(rename = "resume")]
+    Resume,
+}
+impl ::std::convert::From<&Self>
+for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Action {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Action,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display
+for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Action {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Pause => f.write_str("pause"),
+            Self::Resume => f.write_str("resume"),
+        }
+    }
+}
+impl ::std::str::FromStr
+for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Action {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "pause" => Ok(Self::Pause),
+            "resume" => Ok(Self::Resume),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Action {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Action {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Action {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Delivery {
+    #[serde(rename = "accepted")]
+    Accepted,
+    #[serde(rename = "unknown")]
+    Unknown,
+    #[serde(rename = "sending")]
+    Sending,
+}
+impl ::std::convert::From<&Self>
+for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Delivery {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Delivery,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display
+for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Delivery {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Accepted => f.write_str("accepted"),
+            Self::Unknown => f.write_str("unknown"),
+            Self::Sending => f.write_str("sending"),
+        }
+    }
+}
+impl ::std::str::FromStr
+for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Delivery {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "accepted" => Ok(Self::Accepted),
+            "unknown" => Ok(Self::Unknown),
+            "sending" => Ok(Self::Sending),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Delivery {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Delivery {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Delivery {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Outcome {
+    pub at: f64,
+    pub status: SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1OutcomeStatus,
+}
+impl ::std::convert::From<
+    &SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Outcome,
+>
+for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Outcome {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1Outcome,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1OutcomeStatus {
+    #[serde(rename = "completed")]
+    Completed,
+    #[serde(rename = "applied")]
+    Applied,
+    #[serde(rename = "unavailable")]
+    Unavailable,
+    #[serde(rename = "answered")]
+    Answered,
+    #[serde(rename = "superseded")]
+    Superseded,
+}
+impl ::std::convert::From<&Self>
+for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1OutcomeStatus {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1OutcomeStatus,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display
+for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1OutcomeStatus {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Completed => f.write_str("completed"),
+            Self::Applied => f.write_str("applied"),
+            Self::Unavailable => f.write_str("unavailable"),
+            Self::Answered => f.write_str("answered"),
+            Self::Superseded => f.write_str("superseded"),
+        }
+    }
+}
+impl ::std::str::FromStr
+for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1OutcomeStatus {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "completed" => Ok(Self::Completed),
+            "applied" => Ok(Self::Applied),
+            "unavailable" => Ok(Self::Unavailable),
+            "answered" => Ok(Self::Answered),
+            "superseded" => Ok(Self::Superseded),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1OutcomeStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1OutcomeStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemControlVariant1OutcomeStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemReply {
+    #[serde(rename = "createdAt")]
+    pub created_at: f64,
+    pub text: ::std::string::String,
+}
+impl ::std::convert::From<
+    &SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemReply,
+> for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemReply {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemReply,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(tag = "kind")]
+pub enum SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemTarget {
+    #[serde(rename = "tree")]
+    Tree { tree: ::std::string::String },
+    #[serde(rename = "task")]
+    Task { task: ::std::string::String, tree: ::std::string::String },
+    #[serde(rename = "report")]
+    Report { report: ::std::string::String },
+}
+impl ::std::convert::From<&Self>
+for SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemTarget {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineAnnotationsItemTarget,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionListResultItemsItemProjectionsValuesTimelineReportsItem {
+    pub children: ::std::vec::Vec<::std::string::String>,
+    #[serde(rename = "contextSeq")]
+    pub context_seq: f64,
+    pub covered: f64,
+    #[serde(
+        rename = "createdAt",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub created_at: ::std::option::Option<
+        SessionListResultItemsItemProjectionsValuesTimelineReportsItemCreatedAt,
+    >,
+    pub end: f64,
+    pub id: ::std::string::String,
+    pub level: f64,
+    pub policy: ::std::string::String,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub ranges: ::std::option::Option<
+        SessionListResultItemsItemProjectionsValuesTimelineReportsItemRanges,
+    >,
+    pub source: SessionListResultItemsItemProjectionsValuesTimelineReportsItemSource,
+    pub start: f64,
+    pub summary: SessionListResultItemsItemProjectionsValuesTimelineReportsItemSummary,
+    #[serde(rename = "toolCount")]
+    pub tool_count: f64,
+    #[serde(
+        rename = "workMs",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub work_ms: ::std::option::Option<
+        SessionListResultItemsItemProjectionsValuesTimelineReportsItemWorkMs,
+    >,
+}
+impl ::std::convert::From<
+    &SessionListResultItemsItemProjectionsValuesTimelineReportsItem,
+> for SessionListResultItemsItemProjectionsValuesTimelineReportsItem {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineReportsItem,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionListResultItemsItemProjectionsValuesTimelineReportsItemCreatedAt {
+    Variant0(::serde_json::Value),
+    Variant1(f64),
+}
+impl ::std::convert::From<&Self>
+for SessionListResultItemsItemProjectionsValuesTimelineReportsItemCreatedAt {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineReportsItemCreatedAt,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::From<::serde_json::Value>
+for SessionListResultItemsItemProjectionsValuesTimelineReportsItemCreatedAt {
+    fn from(value: ::serde_json::Value) -> Self {
+        Self::Variant0(value)
+    }
+}
+impl ::std::convert::From<f64>
+for SessionListResultItemsItemProjectionsValuesTimelineReportsItemCreatedAt {
+    fn from(value: f64) -> Self {
+        Self::Variant1(value)
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionListResultItemsItemProjectionsValuesTimelineReportsItemRanges {
+    Variant0(::serde_json::Value),
+    Variant1(::std::vec::Vec<(f64, f64)>),
+}
+impl ::std::convert::From<&Self>
+for SessionListResultItemsItemProjectionsValuesTimelineReportsItemRanges {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineReportsItemRanges,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::From<::serde_json::Value>
+for SessionListResultItemsItemProjectionsValuesTimelineReportsItemRanges {
+    fn from(value: ::serde_json::Value) -> Self {
+        Self::Variant0(value)
+    }
+}
+impl ::std::convert::From<::std::vec::Vec<(f64, f64)>>
+for SessionListResultItemsItemProjectionsValuesTimelineReportsItemRanges {
+    fn from(value: ::std::vec::Vec<(f64, f64)>) -> Self {
+        Self::Variant1(value)
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionListResultItemsItemProjectionsValuesTimelineReportsItemSource {
+    #[serde(rename = "model")]
+    Model,
+    #[serde(rename = "no-activity")]
+    NoActivity,
+}
+impl ::std::convert::From<&Self>
+for SessionListResultItemsItemProjectionsValuesTimelineReportsItemSource {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineReportsItemSource,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display
+for SessionListResultItemsItemProjectionsValuesTimelineReportsItemSource {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Model => f.write_str("model"),
+            Self::NoActivity => f.write_str("no-activity"),
+        }
+    }
+}
+impl ::std::str::FromStr
+for SessionListResultItemsItemProjectionsValuesTimelineReportsItemSource {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "model" => Ok(Self::Model),
+            "no-activity" => Ok(Self::NoActivity),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for SessionListResultItemsItemProjectionsValuesTimelineReportsItemSource {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionListResultItemsItemProjectionsValuesTimelineReportsItemSource {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for SessionListResultItemsItemProjectionsValuesTimelineReportsItemSource {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionListResultItemsItemProjectionsValuesTimelineReportsItemSummary {
+    pub progress: ::std::vec::Vec<::std::string::String>,
+    pub uncertainties: ::std::vec::Vec<::std::string::String>,
+    #[serde(rename = "userActions")]
+    pub user_actions: ::std::vec::Vec<::std::string::String>,
+}
+impl ::std::convert::From<
+    &SessionListResultItemsItemProjectionsValuesTimelineReportsItemSummary,
+> for SessionListResultItemsItemProjectionsValuesTimelineReportsItemSummary {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineReportsItemSummary,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionListResultItemsItemProjectionsValuesTimelineReportsItemWorkMs {
+    Variant0(::serde_json::Value),
+    Variant1(f64),
+}
+impl ::std::convert::From<&Self>
+for SessionListResultItemsItemProjectionsValuesTimelineReportsItemWorkMs {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineReportsItemWorkMs,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::From<::serde_json::Value>
+for SessionListResultItemsItemProjectionsValuesTimelineReportsItemWorkMs {
+    fn from(value: ::serde_json::Value) -> Self {
+        Self::Variant0(value)
+    }
+}
+impl ::std::convert::From<f64>
+for SessionListResultItemsItemProjectionsValuesTimelineReportsItemWorkMs {
+    fn from(value: f64) -> Self {
+        Self::Variant1(value)
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionListResultItemsItemProjectionsValuesTimelineTreesItem {
+    #[serde(rename = "createdAt")]
+    pub created_at: f64,
+    pub description: ::std::string::String,
+    pub id: ::std::string::String,
+    #[serde(
+        rename = "lastTaskUpdate",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub last_task_update: ::std::option::Option<
+        SessionListResultItemsItemProjectionsValuesTimelineTreesItemLastTaskUpdate,
+    >,
+    pub tasks: ::std::vec::Vec<
+        SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItem,
+    >,
+    pub title: ::std::string::String,
+}
+impl ::std::convert::From<&SessionListResultItemsItemProjectionsValuesTimelineTreesItem>
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItem {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineTreesItem,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionListResultItemsItemProjectionsValuesTimelineTreesItemLastTaskUpdate {
+    Variant0(::serde_json::Value),
+    Variant1(f64),
+}
+impl ::std::convert::From<&Self>
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemLastTaskUpdate {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineTreesItemLastTaskUpdate,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::From<::serde_json::Value>
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemLastTaskUpdate {
+    fn from(value: ::serde_json::Value) -> Self {
+        Self::Variant0(value)
+    }
+}
+impl ::std::convert::From<f64>
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemLastTaskUpdate {
+    fn from(value: f64) -> Self {
+        Self::Variant1(value)
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItem {
+    #[serde(rename = "createdAt")]
+    pub created_at: f64,
+    pub description: ::std::string::String,
+    pub details: ::std::string::String,
+    pub done: (f64, f64),
+    pub history: ::std::vec::Vec<
+        SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemHistoryItem,
+    >,
+    pub id: ::std::string::String,
+    pub mode: SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemMode,
+    pub note: ::std::string::String,
+    pub parent: ::std::option::Option<::std::string::String>,
+    pub priority: SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemPriority,
+    pub remaining: ::std::option::Option<f64>,
+    pub status: SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemStatus,
+    #[serde(rename = "timeShare")]
+    pub time_share: f64,
+    pub title: ::std::string::String,
+    #[serde(rename = "updatedAt")]
+    pub updated_at: f64,
+}
+impl ::std::convert::From<
+    &SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItem,
+> for SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItem {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItem,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemHistoryItem {
+    pub at: f64,
+    pub description: ::std::string::String,
+    pub details: ::std::string::String,
+    pub done: (f64, f64),
+    pub note: ::std::string::String,
+    pub parent: ::std::option::Option<::std::string::String>,
+    #[serde(rename = "previousProgress")]
+    pub previous_progress: ::std::option::Option<f64>,
+    pub priority: SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemHistoryItemPriority,
+    pub progress: f64,
+    pub status: SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemHistoryItemStatus,
+    pub title: ::std::string::String,
+    pub weight: f64,
+}
+impl ::std::convert::From<
+    &SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemHistoryItem,
+> for SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemHistoryItem {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemHistoryItem,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemHistoryItemPriority {
+    Variant0,
+    Variant1(::std::string::String),
+    Variant2(::std::string::String),
+    Variant3(::std::string::String),
+    Variant4(::std::string::String),
+}
+impl ::std::convert::From<&Self>
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemHistoryItemPriority {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemHistoryItemPriority,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemHistoryItemStatus {
+    #[serde(rename = "pending")]
+    Pending,
+    #[serde(rename = "active")]
+    Active,
+    #[serde(rename = "paused")]
+    Paused,
+    #[serde(rename = "blocked")]
+    Blocked,
+    #[serde(rename = "done")]
+    Done,
+    #[serde(rename = "retired")]
+    Retired,
+}
+impl ::std::convert::From<&Self>
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemHistoryItemStatus {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemHistoryItemStatus,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemHistoryItemStatus {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Pending => f.write_str("pending"),
+            Self::Active => f.write_str("active"),
+            Self::Paused => f.write_str("paused"),
+            Self::Blocked => f.write_str("blocked"),
+            Self::Done => f.write_str("done"),
+            Self::Retired => f.write_str("retired"),
+        }
+    }
+}
+impl ::std::str::FromStr
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemHistoryItemStatus {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "pending" => Ok(Self::Pending),
+            "active" => Ok(Self::Active),
+            "paused" => Ok(Self::Paused),
+            "blocked" => Ok(Self::Blocked),
+            "done" => Ok(Self::Done),
+            "retired" => Ok(Self::Retired),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemHistoryItemStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemHistoryItemStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemHistoryItemStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemMode {
+    #[serde(rename = "serial")]
+    Serial,
+    #[serde(rename = "parallel")]
+    Parallel,
+}
+impl ::std::convert::From<&Self>
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemMode {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemMode,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemMode {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Serial => f.write_str("serial"),
+            Self::Parallel => f.write_str("parallel"),
+        }
+    }
+}
+impl ::std::str::FromStr
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemMode {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "serial" => Ok(Self::Serial),
+            "parallel" => Ok(Self::Parallel),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemMode {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemMode {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemMode {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemPriority {
+    Variant0,
+    Variant1(::std::string::String),
+    Variant2(::std::string::String),
+    Variant3(::std::string::String),
+    Variant4(::std::string::String),
+}
+impl ::std::convert::From<&Self>
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemPriority {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemPriority,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemStatus {
+    #[serde(rename = "pending")]
+    Pending,
+    #[serde(rename = "active")]
+    Active,
+    #[serde(rename = "paused")]
+    Paused,
+    #[serde(rename = "blocked")]
+    Blocked,
+    #[serde(rename = "done")]
+    Done,
+    #[serde(rename = "retired")]
+    Retired,
+}
+impl ::std::convert::From<&Self>
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemStatus {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemStatus,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemStatus {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Pending => f.write_str("pending"),
+            Self::Active => f.write_str("active"),
+            Self::Paused => f.write_str("paused"),
+            Self::Blocked => f.write_str("blocked"),
+            Self::Done => f.write_str("done"),
+            Self::Retired => f.write_str("retired"),
+        }
+    }
+}
+impl ::std::str::FromStr
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemStatus {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "pending" => Ok(Self::Pending),
+            "active" => Ok(Self::Active),
+            "paused" => Ok(Self::Paused),
+            "blocked" => Ok(Self::Blocked),
+            "done" => Ok(Self::Done),
+            "retired" => Ok(Self::Retired),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for SessionListResultItemsItemProjectionsValuesTimelineTreesItemTasksItemStatus {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
     }
 }
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
@@ -8238,9 +11783,6 @@ pub enum SessionListResultItemsItemProjectionsValuesUserQuestionsActiveItemQuest
     },
     #[serde(rename = "approval")]
     Approval {
-        ///Optional persistent grant offered only when the caller supports it.
-        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-        always: ::std::option::Option<::std::string::String>,
         ///Option label granting the scope described by the caller.
         approve: ::std::string::String,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
@@ -8249,6 +11791,10 @@ pub enum SessionListResultItemsItemProjectionsValuesUserQuestionsActiveItemQuest
         >,
         ///Option label refusing the requested access.
         reject: ::std::string::String,
+        #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+        remember: ::std::option::Option<
+            SessionListResultItemsItemProjectionsValuesUserQuestionsActiveItemQuestionsItemIntentRemember,
+        >,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         subject: ::std::option::Option<
             SessionListResultItemsItemProjectionsValuesUserQuestionsActiveItemQuestionsItemIntentSubject,
@@ -8329,6 +11875,21 @@ impl ::std::convert::From<
 for SessionListResultItemsItemProjectionsValuesUserQuestionsActiveItemQuestionsItemIntentDisplayQuestion {
     fn from(
         value: &SessionListResultItemsItemProjectionsValuesUserQuestionsActiveItemQuestionsItemIntentDisplayQuestion,
+    ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionListResultItemsItemProjectionsValuesUserQuestionsActiveItemQuestionsItemIntentRemember {
+    pub approve: ::std::string::String,
+    pub reject: ::std::string::String,
+}
+impl ::std::convert::From<
+    &SessionListResultItemsItemProjectionsValuesUserQuestionsActiveItemQuestionsItemIntentRemember,
+>
+for SessionListResultItemsItemProjectionsValuesUserQuestionsActiveItemQuestionsItemIntentRemember {
+    fn from(
+        value: &SessionListResultItemsItemProjectionsValuesUserQuestionsActiveItemQuestionsItemIntentRemember,
     ) -> Self {
         value.clone()
     }
@@ -8510,222 +12071,6 @@ impl ::std::convert::From<
 > for SessionListResultItemsItemProjectionsValuesWorktreeItemWorktree {
     fn from(
         value: &SessionListResultItemsItemProjectionsValuesWorktreeItemWorktree,
-    ) -> Self {
-        value.clone()
-    }
-}
-#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-pub struct SessionModelCatalogResult {
-    pub default: SessionModelCatalogResultDefault,
-    pub failures: ::std::vec::Vec<SessionModelCatalogResultFailuresItem>,
-    pub groups: ::std::vec::Vec<SessionModelCatalogResultGroupsItem>,
-    ///Provider routes with at least one currently available catalog model.
-    #[serde(rename = "routableProviders")]
-    pub routable_providers: ::std::vec::Vec<::std::string::String>,
-}
-impl ::std::convert::From<&SessionModelCatalogResult> for SessionModelCatalogResult {
-    fn from(value: &SessionModelCatalogResult) -> Self {
-        value.clone()
-    }
-}
-#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-pub struct SessionModelCatalogResultDefault {
-    pub model: ::std::string::String,
-    pub provider: ::std::string::String,
-    #[serde(
-        rename = "reasoningEffort",
-        default,
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
-    pub reasoning_effort: ::std::option::Option<::std::string::String>,
-}
-impl ::std::convert::From<&SessionModelCatalogResultDefault>
-for SessionModelCatalogResultDefault {
-    fn from(value: &SessionModelCatalogResultDefault) -> Self {
-        value.clone()
-    }
-}
-#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-pub struct SessionModelCatalogResultFailuresItem {
-    pub id: ::std::string::String,
-    pub message: ::std::string::String,
-    pub name: ::std::string::String,
-}
-impl ::std::convert::From<&SessionModelCatalogResultFailuresItem>
-for SessionModelCatalogResultFailuresItem {
-    fn from(value: &SessionModelCatalogResultFailuresItem) -> Self {
-        value.clone()
-    }
-}
-#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-pub struct SessionModelCatalogResultGroupsItem {
-    pub id: ::std::string::String,
-    pub models: ::std::vec::Vec<SessionModelCatalogResultGroupsItemModelsItem>,
-    pub name: ::std::string::String,
-}
-impl ::std::convert::From<&SessionModelCatalogResultGroupsItem>
-for SessionModelCatalogResultGroupsItem {
-    fn from(value: &SessionModelCatalogResultGroupsItem) -> Self {
-        value.clone()
-    }
-}
-#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-pub struct SessionModelCatalogResultGroupsItemModelsItem {
-    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-    pub badge: ::std::option::Option<SessionModelCatalogResultGroupsItemModelsItemBadge>,
-    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-    pub description: ::std::option::Option<::std::string::String>,
-    pub id: ::std::string::String,
-    pub name: ::std::string::String,
-    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-    pub reasoning: ::std::option::Option<
-        SessionModelCatalogResultGroupsItemModelsItemReasoning,
-    >,
-}
-impl ::std::convert::From<&SessionModelCatalogResultGroupsItemModelsItem>
-for SessionModelCatalogResultGroupsItemModelsItem {
-    fn from(value: &SessionModelCatalogResultGroupsItemModelsItem) -> Self {
-        value.clone()
-    }
-}
-#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-pub struct SessionModelCatalogResultGroupsItemModelsItemBadge {
-    ///One literal, or translations keyed by lowercase language id with a required English entry.
-    pub text: SessionModelCatalogResultGroupsItemModelsItemBadgeText,
-    ///Emphasis of the label.
-    pub tone: SessionModelCatalogResultGroupsItemModelsItemBadgeTone,
-}
-impl ::std::convert::From<&SessionModelCatalogResultGroupsItemModelsItemBadge>
-for SessionModelCatalogResultGroupsItemModelsItemBadge {
-    fn from(value: &SessionModelCatalogResultGroupsItemModelsItemBadge) -> Self {
-        value.clone()
-    }
-}
-#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(untagged)]
-pub enum SessionModelCatalogResultGroupsItemModelsItemBadgeText {
-    Variant0(::std::string::String),
-    Variant1 {
-        en: ::std::string::String,
-        #[serde(flatten)]
-        extra: ::std::collections::HashMap<::std::string::String, ::std::string::String>,
-    },
-}
-impl ::std::convert::From<&Self>
-for SessionModelCatalogResultGroupsItemModelsItemBadgeText {
-    fn from(value: &SessionModelCatalogResultGroupsItemModelsItemBadgeText) -> Self {
-        value.clone()
-    }
-}
-#[derive(
-    ::serde::Deserialize,
-    ::serde::Serialize,
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd
-)]
-pub enum SessionModelCatalogResultGroupsItemModelsItemBadgeTone {
-    #[serde(rename = "neutral")]
-    Neutral,
-    #[serde(rename = "info")]
-    Info,
-    #[serde(rename = "success")]
-    Success,
-    #[serde(rename = "warning")]
-    Warning,
-}
-impl ::std::convert::From<&Self>
-for SessionModelCatalogResultGroupsItemModelsItemBadgeTone {
-    fn from(value: &SessionModelCatalogResultGroupsItemModelsItemBadgeTone) -> Self {
-        value.clone()
-    }
-}
-impl ::std::fmt::Display for SessionModelCatalogResultGroupsItemModelsItemBadgeTone {
-    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-        match *self {
-            Self::Neutral => f.write_str("neutral"),
-            Self::Info => f.write_str("info"),
-            Self::Success => f.write_str("success"),
-            Self::Warning => f.write_str("warning"),
-        }
-    }
-}
-impl ::std::str::FromStr for SessionModelCatalogResultGroupsItemModelsItemBadgeTone {
-    type Err = self::error::ConversionError;
-    fn from_str(
-        value: &str,
-    ) -> ::std::result::Result<Self, self::error::ConversionError> {
-        match value {
-            "neutral" => Ok(Self::Neutral),
-            "info" => Ok(Self::Info),
-            "success" => Ok(Self::Success),
-            "warning" => Ok(Self::Warning),
-            _ => Err("invalid value".into()),
-        }
-    }
-}
-impl ::std::convert::TryFrom<&str>
-for SessionModelCatalogResultGroupsItemModelsItemBadgeTone {
-    type Error = self::error::ConversionError;
-    fn try_from(
-        value: &str,
-    ) -> ::std::result::Result<Self, self::error::ConversionError> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&::std::string::String>
-for SessionModelCatalogResultGroupsItemModelsItemBadgeTone {
-    type Error = self::error::ConversionError;
-    fn try_from(
-        value: &::std::string::String,
-    ) -> ::std::result::Result<Self, self::error::ConversionError> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<::std::string::String>
-for SessionModelCatalogResultGroupsItemModelsItemBadgeTone {
-    type Error = self::error::ConversionError;
-    fn try_from(
-        value: ::std::string::String,
-    ) -> ::std::result::Result<Self, self::error::ConversionError> {
-        value.parse()
-    }
-}
-#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-pub struct SessionModelCatalogResultGroupsItemModelsItemReasoning {
-    #[serde(
-        rename = "defaultEffort",
-        default,
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
-    pub default_effort: ::std::option::Option<::std::string::String>,
-    pub efforts: ::std::vec::Vec<
-        SessionModelCatalogResultGroupsItemModelsItemReasoningEffortsItem,
-    >,
-}
-impl ::std::convert::From<&SessionModelCatalogResultGroupsItemModelsItemReasoning>
-for SessionModelCatalogResultGroupsItemModelsItemReasoning {
-    fn from(value: &SessionModelCatalogResultGroupsItemModelsItemReasoning) -> Self {
-        value.clone()
-    }
-}
-#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-pub struct SessionModelCatalogResultGroupsItemModelsItemReasoningEffortsItem {
-    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-    pub description: ::std::option::Option<::std::string::String>,
-    pub id: ::std::string::String,
-    pub name: ::std::string::String,
-}
-impl ::std::convert::From<
-    &SessionModelCatalogResultGroupsItemModelsItemReasoningEffortsItem,
-> for SessionModelCatalogResultGroupsItemModelsItemReasoningEffortsItem {
-    fn from(
-        value: &SessionModelCatalogResultGroupsItemModelsItemReasoningEffortsItem,
     ) -> Self {
         value.clone()
     }

@@ -19,10 +19,10 @@ const { runProfile } = await import(pathToFileURL(join(dirname(anchor), 'lib/pro
 // app could not continue a session for as long as this engine runs, so the disposers are collected here.
 const { AgentRegistry } = await load('@deepseek-ai/dsh-agent')
 const handles = new Map()
-for (const name of ['create', 'resume']) {
+for (const name of ['create', 'resume', 'createFromData']) {
   const original = AgentRegistry.prototype[name]
-  AgentRegistry.prototype[name] = async function (options) {
-    const handle = await original.call(this, options)
+  AgentRegistry.prototype[name] = async function (...args) {
+    const handle = await original.apply(this, args)
     handles.set(handle.agent.id, handle)
     return handle
   }
@@ -76,5 +76,9 @@ createInterface({ input: process.stdin }).on('line', line => {
   open = next
 }).on('close', stop)
 
-const url = ctx.connection.authenticatedUrl(`${ctx.webServer.protocol}//127.0.0.1:${String(ctx.webServer.port)}`)
+// The token provider adds its launch token to the entry URLs the web server collects, as for the browser window.
+const entries = []
+ctx.emit(ctx.webServer, 'webserver/entry-url', `${ctx.webServer.protocol}//127.0.0.1:${String(ctx.webServer.port)}`, entries)
+const url = entries.find(entry => new URL(entry.url).searchParams.get('token'))?.url
+if (url === undefined) throw new Error('the engine offers no entry URL with a launch token')
 process.stdout.write(`\nPETO_ENGINE ${JSON.stringify({ url, version: require(anchor).version })}\n`)

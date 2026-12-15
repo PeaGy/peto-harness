@@ -1,7 +1,9 @@
 {
   "packages": [
     "api/session-controller",
-    "credentials/deepseek-account",
+    "api/settings-controller",
+    "account/deepseek-account",
+    "context/file-reference",
     "interaction/commands",
     "interaction/permission-presets"
   ],
@@ -15,7 +17,7 @@
     "session/rename",
     "session/updateQueue",
     "session/selectModel",
-    "session/modelCatalog",
+    "models/catalog",
     "fileReferences/list",
     "skills/list",
     "account/getState",

@@ -305,7 +305,10 @@ fn unpack(archive: &Path, folder: &Path, id: &str) -> Result<()> {
     fs::create_dir_all(&partial)?;
     let mut decoder = zstd::Decoder::new(File::open(archive)?)?;
     decoder.window_log_max(WINDOW_LOG)?;
-    for entry in tar::Archive::new(decoder).entries()? {
+    let mut archive = tar::Archive::new(decoder);
+    // The archive dates every file 1970 so that it is reproducible; cleaners of old files must not mistake the engine for one.
+    archive.set_preserve_mtime(false);
+    for entry in archive.entries()? {
         let mut entry = entry?;
         ensure!(entry.header().entry_type().is_file(), "unexpected entry in the engine archive");
         // Refuses paths that leave the folder.

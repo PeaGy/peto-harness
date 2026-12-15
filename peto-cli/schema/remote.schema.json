@@ -2,36 +2,6 @@
  "$schema": "http://json-schema.org/draft-07/schema#",
  "title": "RemoteApi",
  "definitions": {
-  "FileReferencesListAgentId": {
-   "type": "string"
-  },
-  "FileReferencesListQuery": {
-   "type": "string"
-  },
-  "FileReferencesListResult": {
-   "type": "array",
-   "items": {
-    "type": "object",
-    "properties": {
-     "path": {
-      "type": "string",
-      "description": "User-facing path accepted by normal prompts and filesystem tools."
-     },
-     "kind": {
-      "description": "Directories keep completion open; files finish the mention.",
-      "type": "string",
-      "enum": [
-       "file",
-       "directory"
-      ]
-     }
-    },
-    "required": [
-     "path",
-     "kind"
-    ]
-   }
-  },
   "SessionCancelRequest": {
    "type": "object",
    "properties": {
@@ -169,6 +139,44 @@
                  "next"
                 ]
                },
+               "workingDirectory": {
+                "description": "Recorded directory of the Session for observations, or null when none is recorded.",
+                "oneOf": [
+                 {
+                  "type": "null",
+                  "const": null
+                 },
+                 {
+                  "type": "string"
+                 }
+                ]
+               },
+               "workingDirectoryHost": {
+                "description": "Execution host the Session's last `workspace-root/change` selected, or null while its tool calls run on the local host. Only an open Session carries it; a Session list row does not.",
+                "oneOf": [
+                 {
+                  "type": "null",
+                  "const": null
+                 },
+                 {
+                  "type": "object",
+                  "properties": {
+                   "id": {
+                    "description": "Handle of the execution host.",
+                    "type": "string"
+                   },
+                   "cwd": {
+                    "description": "Absolute directory on that host.",
+                    "type": "string"
+                   }
+                  },
+                  "required": [
+                   "id",
+                   "cwd"
+                  ]
+                 }
+                ]
+               },
                "actionCards": {
                 "description": "Action card proposals and decisions for the currently open Session.",
                 "type": "object",
@@ -178,8 +186,7 @@
                   "additionalProperties": {
                    "type": "object",
                    "properties": {
-                    "callId": {
-                     "description": "Id of the logged tool call.",
+                    "cardId": {
                      "type": "string"
                     },
                     "turn": {
@@ -187,7 +194,7 @@
                      "type": "number"
                     },
                     "action": {
-                     "description": "Registered action kind named by the call.",
+                     "description": "Registered action kind the card names.",
                      "type": "string"
                     },
                     "title": {
@@ -204,7 +211,7 @@
                     }
                    },
                    "required": [
-                    "callId",
+                    "cardId",
                     "turn",
                     "action",
                     "title",
@@ -218,7 +225,7 @@
                   "additionalProperties": {
                    "type": "object",
                    "properties": {
-                    "callId": {
+                    "cardId": {
                      "type": "string"
                     },
                     "action": {
@@ -239,7 +246,7 @@
                     }
                    },
                    "required": [
-                    "callId",
+                    "cardId",
                     "action",
                     "phase"
                    ]
@@ -252,7 +259,7 @@
                 ]
                },
                "agentPreset": {
-                "description": "Preset the Session runs, or null when the deployment composes none.",
+                "description": "Preset the Session's log records, or null when it records none.",
                 "oneOf": [
                  {
                   "type": "null",
@@ -262,6 +269,10 @@
                   "type": "string"
                  }
                 ]
+               },
+               "agentPresetSelectable": {
+                "description": "Whether the Session's preset can still change: no turn has started under the recorded one.",
+                "type": "boolean"
                },
                "agentTeam": {
                 "description": "Saved selection and non-deleted task board of the Team rooted at the projected Session.",
@@ -345,18 +356,6 @@
                 "required": [
                  "enabled",
                  "tasks"
-                ]
-               },
-               "workingDirectory": {
-                "description": "Recorded current directory for Session observations, or null when none is recorded.",
-                "oneOf": [
-                 {
-                  "type": "null",
-                  "const": null
-                 },
-                 {
-                  "type": "string"
-                 }
                 ]
                },
                "subagentCatalog": {
@@ -503,6 +502,10 @@
                  "lastTurnCompleted": {
                   "description": "Whether the latest closed turn after the child's own descriptor completed normally; absent while a turn is open or before one closes.",
                   "type": "boolean"
+                 },
+                 "lastTurnEndedAt": {
+                  "description": "Epoch ms when the latest closed turn after the child's own descriptor ended; absent while a turn is open or before one closes.",
+                  "type": "number"
                  }
                 },
                 "required": [
@@ -575,6 +578,32 @@
                  }
                 ]
                },
+               "sessionListMetadata": {
+                "description": "Persisted facts used to summarize a Session without activating it.",
+                "type": "object",
+                "properties": {
+                 "blank": {
+                  "description": "Whether the folded prefix contains no turn.",
+                  "type": "boolean"
+                 },
+                 "lastPromptAt": {
+                  "description": "Latest human-authored prompt time in the folded prefix.",
+                  "oneOf": [
+                   {
+                    "type": "null",
+                    "const": null
+                   },
+                   {
+                    "type": "number"
+                   }
+                  ]
+                 }
+                },
+                "required": [
+                 "blank",
+                 "lastPromptAt"
+                ]
+               },
                "todos": {
                 "description": "The agent's current whole todo list (the latest `todo/write` snapshot), or `null` before the first write. Whole-value rule: every `todo/write` carries the complete replacement list, so the fold is last-wins. Excluded from Session summary payloads, with `null` kept outside the exclusion mark so the pre-first-write value stays expressible.",
                 "oneOf": [
@@ -634,32 +663,6 @@
                  }
                 ]
                },
-               "sessionListMetadata": {
-                "description": "Persisted facts used to summarize a Session without activating it.",
-                "type": "object",
-                "properties": {
-                 "blank": {
-                  "description": "Whether the folded prefix contains no turn.",
-                  "type": "boolean"
-                 },
-                 "lastPromptAt": {
-                  "description": "Latest human-authored prompt time in the folded prefix.",
-                  "oneOf": [
-                   {
-                    "type": "null",
-                    "const": null
-                   },
-                   {
-                    "type": "number"
-                   }
-                  ]
-                 }
-                },
-                "required": [
-                 "blank",
-                 "lastPromptAt"
-                ]
-               },
                "imageLimits": {
                 "description": "Image-intake limits enforced by the Session prompt endpoint. Boot constant, excluded from Session summary payloads: every Session shares it, so a list row would repeat one host-wide fact.",
                 "type": "object",
@@ -700,71 +703,6 @@
                  "maxImagePixels",
                  "maxImageDimension",
                  "mediaTypes"
-                ]
-               },
-               "tokenUsage": {
-                "description": "Provider-reported usage accumulated across the complete durable log.",
-                "type": "object",
-                "properties": {
-                 "uncachedInputTokens": {
-                  "type": "number"
-                 },
-                 "outputTokens": {
-                  "type": "number"
-                 },
-                 "cacheReadTokens": {
-                  "type": "number"
-                 },
-                 "cacheWriteTokens": {
-                  "type": "number"
-                 }
-                },
-                "required": [
-                 "uncachedInputTokens",
-                 "outputTokens",
-                 "cacheReadTokens",
-                 "cacheWriteTokens"
-                ]
-               },
-               "contextPressure": {
-                "description": "Newest request pressure paired with the newest known route capacity.",
-                "type": "object",
-                "properties": {
-                 "pressureTokens": {
-                  "description": "Provider-reported prompt size of the most recent request: uncached input plus cache reads and writes. Response output is excluded, so this does not grow as the current turn streams. Absent until a provider reports usage.",
-                  "type": "number"
-                 },
-                 "projectedTokens": {
-                  "description": "What the NEXT request's prompt would cost: {@link pressureTokens} plus the heuristic repricing of everything the surface gained or lost since that sample. Only the delta is estimated, so the figure stays anchored to the provider while still reacting the moment a compaction shadows a span — which `pressureTokens` alone cannot do, since compaction reports no usage of its own. Absent until a provider reports usage.",
-                  "type": "number"
-                 },
-                 "contextWindow": {
-                  "description": "Newest recorded route capacity; absent when no adapter advertised one.",
-                  "type": "number"
-                 }
-                }
-               },
-               "contextBreakdown": {
-                "description": "Heuristic system/tools/message composition of the next request.",
-                "type": "object",
-                "properties": {
-                 "systemTokens": {
-                  "type": "number",
-                  "description": "Heuristic tokens of the last nonempty surviving system prompt in surface order; 0 when none exists."
-                 },
-                 "toolsTokens": {
-                  "type": "number",
-                  "description": "Heuristic tokens of the newest request envelope's tool schemas; 0 before any request."
-                 },
-                 "messageTokens": {
-                  "type": "number",
-                  "description": "Heuristic tokens of every other visible surface node, including superseded system prompts."
-                 }
-                },
-                "required": [
-                 "systemTokens",
-                 "toolsTokens",
-                 "messageTokens"
                 ]
                },
                "userQuestions": {
@@ -866,9 +804,21 @@
                             "type": "string",
                             "description": "Option label refusing the requested access."
                            },
-                           "always": {
-                            "description": "Optional persistent grant offered only when the caller supports it.",
-                            "type": "string"
+                           "remember": {
+                            "description": "Optional persistent choices paired behind a remember toggle; absent when the caller cannot save decisions.",
+                            "type": "object",
+                            "properties": {
+                             "approve": {
+                              "type": "string"
+                             },
+                             "reject": {
+                              "type": "string"
+                             }
+                            },
+                            "required": [
+                             "approve",
+                             "reject"
+                            ]
                            },
                            "subject": {
                             "description": "Metadata for human recognition; the caller admits icon sources, which the UI may load as URLs. Never an authorization identity.",
@@ -886,7 +836,7 @@
                             ]
                            },
                            "display": {
-                            "description": "Localized question and limited-grant label; fixed cards own reject/always wording. Option labels remain answer values.",
+                            "description": "Localized question and scope copy; fixed cards own reject, allow, and remember wording. Option labels stay answer values.",
                             "type": "object",
                             "properties": {
                              "question": {
@@ -1039,159 +989,12 @@
                  "settled"
                 ]
                },
-               "forgeChangeRequests": {
-                "description": "Every change request bound to the Session, hidden ones included, in binding order.",
+               "sideConversations": {
+                "description": "The Session's own used side conversations in first-use order, excluding fork-inherited records.",
                 "type": "array",
                 "items": {
-                 "type": "object",
-                 "properties": {
-                  "url": {
-                   "description": "Web URL as first recorded.",
-                   "type": "string"
-                  },
-                  "origin": {
-                   "description": "How the change request became bound.",
-                   "type": "string",
-                   "enum": [
-                    "created",
-                    "referenced",
-                    "discovered",
-                    "tracked"
-                   ]
-                  },
-                  "dismissed": {
-                   "description": "Whether a dismissal hides the binding.",
-                   "type": "boolean"
-                  }
-                 },
-                 "required": [
-                  "url",
-                  "origin",
-                  "dismissed"
-                 ]
+                 "type": "string"
                 }
-               },
-               "forgeWorktree": {
-                "description": "The worktree the panel created for the Session while the Session works in it, else null.",
-                "oneOf": [
-                 {
-                  "type": "null",
-                  "const": null
-                 },
-                 {
-                  "type": "object",
-                  "properties": {
-                   "path": {
-                    "description": "Canonical checkout directory.",
-                    "type": "string"
-                   },
-                   "branch": {
-                    "description": "Branch created for the checkout.",
-                    "type": "string"
-                   },
-                   "from": {
-                    "description": "Requested base branch, or null when the checkout started from HEAD of the source checkout.",
-                    "oneOf": [
-                     {
-                      "type": "null",
-                      "const": null
-                     },
-                     {
-                      "type": "string"
-                     }
-                    ]
-                   },
-                   "baseCommit": {
-                    "description": "Commit object name the branch started from.",
-                    "type": "string"
-                   },
-                   "repositoryRoot": {
-                    "description": "Canonical root of the source checkout.",
-                    "type": "string"
-                   }
-                  },
-                  "required": [
-                   "path",
-                   "branch",
-                   "from",
-                   "baseCommit",
-                   "repositoryRoot"
-                  ]
-                 }
-                ]
-               },
-               "worktree": {
-                "description": "Checkouts recorded in the Session's log, in creation order.",
-                "type": "array",
-                "items": {
-                 "type": "object",
-                 "properties": {
-                  "worktree": {
-                   "type": "object",
-                   "properties": {
-                    "path": {
-                     "type": "string",
-                     "description": "Canonical absolute checkout directory in the filesystem provider's execution world."
-                    },
-                    "branch": {
-                     "type": "string",
-                     "description": "Newly created branch name."
-                    },
-                    "baseCommit": {
-                     "type": "string",
-                     "description": "Resolved commit object name; repository-local replacement refs can change its checked-out content."
-                    },
-                    "repositoryRoot": {
-                     "type": "string",
-                     "description": "Canonical root of the source checkout."
-                    }
-                   },
-                   "required": [
-                    "path",
-                    "branch",
-                    "baseCommit",
-                    "repositoryRoot"
-                   ]
-                  },
-                  "owned": {
-                   "description": "False for a creation inside the fork-inherited prefix.",
-                   "type": "boolean"
-                  }
-                 },
-                 "required": [
-                  "worktree",
-                  "owned"
-                 ]
-                }
-               },
-               "forkLineage": {
-                "description": "Branch facts one reader was given for a branch of a shared Session.",
-                "type": "object",
-                "properties": {
-                 "origin": {
-                  "description": "How the Session came to exist; only `fork` is published under this key.",
-                  "type": "string",
-                  "const": "fork"
-                 },
-                 "sourceSessionId": {
-                  "description": "Session the branch was cut from.",
-                  "type": "string"
-                 },
-                 "authoredByViewer": {
-                  "description": "True when the reader created the branch it is reading.",
-                  "type": "boolean"
-                 },
-                 "workspaceReadOnly": {
-                  "description": "True when the branch's workspace stays read-only for its reader.",
-                  "type": "boolean"
-                 }
-                },
-                "required": [
-                 "origin",
-                 "sourceSessionId",
-                 "authoredByViewer",
-                 "workspaceReadOnly"
-                ]
                },
                "goal": {
                 "description": "The session's current goal and admitted-round count, or `null` before the first create and after a clear tombstone. `goal/change` supplies the whole lifecycle value; matching admitted `user/message` events advance `roundsStarted`.",
@@ -1297,6 +1100,822 @@
                  "active",
                  "pending"
                 ]
+               },
+               "tokenUsage": {
+                "description": "Provider-reported usage accumulated across the complete durable log.",
+                "type": "object",
+                "properties": {
+                 "uncachedInputTokens": {
+                  "type": "number"
+                 },
+                 "outputTokens": {
+                  "type": "number"
+                 },
+                 "cacheReadTokens": {
+                  "type": "number"
+                 },
+                 "cacheWriteTokens": {
+                  "type": "number"
+                 }
+                },
+                "required": [
+                 "uncachedInputTokens",
+                 "outputTokens",
+                 "cacheReadTokens",
+                 "cacheWriteTokens"
+                ]
+               },
+               "contextPressure": {
+                "description": "Newest request pressure paired with the newest known route capacity.",
+                "type": "object",
+                "properties": {
+                 "pressureTokens": {
+                  "description": "Provider-reported prompt size of the most recent request: uncached input plus cache reads and writes. Response output is excluded, so this does not grow as the current turn streams. Absent until a provider reports usage.",
+                  "type": "number"
+                 },
+                 "projectedTokens": {
+                  "description": "What the NEXT request's prompt would cost: {@link pressureTokens} plus the heuristic repricing of everything the surface gained or lost since that sample. Only the delta is estimated, so the figure stays anchored to the provider while still reacting the moment a compaction shadows a span — which `pressureTokens` alone cannot do, since compaction reports no usage of its own. Absent until a provider reports usage.",
+                  "type": "number"
+                 },
+                 "contextWindow": {
+                  "description": "Newest recorded route capacity; absent when no adapter advertised one.",
+                  "type": "number"
+                 }
+                }
+               },
+               "contextBreakdown": {
+                "description": "Heuristic system/tools/message composition of the next request.",
+                "type": "object",
+                "properties": {
+                 "systemTokens": {
+                  "type": "number",
+                  "description": "Heuristic tokens of all nonempty surviving system messages; 0 when none exists."
+                 },
+                 "toolsTokens": {
+                  "type": "number",
+                  "description": "Heuristic tokens of the newest request envelope's tool schemas; 0 before any request."
+                 },
+                 "messageTokens": {
+                  "type": "number",
+                  "description": "Heuristic tokens of every other visible surface node."
+                 }
+                },
+                "required": [
+                 "systemTokens",
+                 "toolsTokens",
+                 "messageTokens"
+                ]
+               },
+               "forgeChangeRequests": {
+                "description": "Every change request bound to the Session, hidden ones included, in binding order.",
+                "type": "array",
+                "items": {
+                 "type": "object",
+                 "properties": {
+                  "url": {
+                   "description": "Web URL as first recorded.",
+                   "type": "string"
+                  },
+                  "origin": {
+                   "description": "How the change request became bound.",
+                   "type": "string",
+                   "enum": [
+                    "created",
+                    "referenced",
+                    "discovered",
+                    "tracked"
+                   ]
+                  },
+                  "dismissed": {
+                   "description": "Whether a dismissal hides the binding.",
+                   "type": "boolean"
+                  }
+                 },
+                 "required": [
+                  "url",
+                  "origin",
+                  "dismissed"
+                 ]
+                }
+               },
+               "forgeWorktree": {
+                "description": "The worktree the panel created for the Session while the Session works in it, else null.",
+                "oneOf": [
+                 {
+                  "type": "null",
+                  "const": null
+                 },
+                 {
+                  "type": "object",
+                  "properties": {
+                   "path": {
+                    "description": "Canonical checkout directory.",
+                    "type": "string"
+                   },
+                   "branch": {
+                    "description": "Branch created for the checkout.",
+                    "type": "string"
+                   },
+                   "from": {
+                    "description": "Requested base: the full name of a local or remote-tracking branch, a short branch name that earlier panels recorded, or null when the checkout started from HEAD of the source checkout.",
+                    "oneOf": [
+                     {
+                      "type": "null",
+                      "const": null
+                     },
+                     {
+                      "type": "string"
+                     }
+                    ]
+                   },
+                   "baseCommit": {
+                    "description": "Commit object name the branch started from.",
+                    "type": "string"
+                   },
+                   "repositoryRoot": {
+                    "description": "Canonical root of the source checkout.",
+                    "type": "string"
+                   }
+                  },
+                  "required": [
+                   "path",
+                   "branch",
+                   "from",
+                   "baseCommit",
+                   "repositoryRoot"
+                  ]
+                 }
+                ]
+               },
+               "worktree": {
+                "description": "Checkouts recorded in the Session's log, in creation order.",
+                "type": "array",
+                "items": {
+                 "type": "object",
+                 "properties": {
+                  "worktree": {
+                   "type": "object",
+                   "properties": {
+                    "path": {
+                     "type": "string",
+                     "description": "Canonical absolute checkout directory in the filesystem provider's execution world."
+                    },
+                    "branch": {
+                     "type": "string",
+                     "description": "Newly created branch name."
+                    },
+                    "baseCommit": {
+                     "type": "string",
+                     "description": "Resolved commit object name; repository-local replacement refs can change its checked-out content."
+                    },
+                    "repositoryRoot": {
+                     "type": "string",
+                     "description": "Canonical root of the source checkout."
+                    }
+                   },
+                   "required": [
+                    "path",
+                    "branch",
+                    "baseCommit",
+                    "repositoryRoot"
+                   ]
+                  },
+                  "owned": {
+                   "description": "False for a creation inside the fork-inherited prefix.",
+                   "type": "boolean"
+                  }
+                 },
+                 "required": [
+                  "worktree",
+                  "owned"
+                 ]
+                }
+               },
+               "forkLineage": {
+                "description": "Branch facts one reader was given for a branch of a shared Session.",
+                "type": "object",
+                "properties": {
+                 "origin": {
+                  "description": "How the Session came to exist; only `fork` is published under this key.",
+                  "type": "string",
+                  "const": "fork"
+                 },
+                 "sourceSessionId": {
+                  "description": "Session the branch was cut from.",
+                  "type": "string"
+                 },
+                 "authoredByViewer": {
+                  "description": "True when the reader created the branch it is reading.",
+                  "type": "boolean"
+                 },
+                 "workspaceReadOnly": {
+                  "description": "True when the branch's workspace stays read-only for its reader.",
+                  "type": "boolean"
+                 }
+                },
+                "required": [
+                 "origin",
+                 "sourceSessionId",
+                 "authoredByViewer",
+                 "workspaceReadOnly"
+                ]
+               },
+               "timeline": {
+                "type": "object",
+                "properties": {
+                 "trees": {
+                  "type": "array",
+                  "items": {
+                   "type": "object",
+                   "properties": {
+                    "id": {
+                     "type": "string"
+                    },
+                    "title": {
+                     "type": "string"
+                    },
+                    "description": {
+                     "type": "string"
+                    },
+                    "tasks": {
+                     "type": "array",
+                     "items": {
+                      "type": "object",
+                      "properties": {
+                       "id": {
+                        "type": "string"
+                       },
+                       "parent": {
+                        "oneOf": [
+                         {
+                          "type": "null",
+                          "const": null
+                         },
+                         {
+                          "type": "string"
+                         }
+                        ]
+                       },
+                       "title": {
+                        "type": "string"
+                       },
+                       "description": {
+                        "type": "string"
+                       },
+                       "status": {
+                        "type": "string",
+                        "enum": [
+                         "pending",
+                         "active",
+                         "paused",
+                         "blocked",
+                         "done",
+                         "retired"
+                        ]
+                       },
+                       "done": {
+                        "type": "array",
+                        "items": [
+                         {
+                          "type": "number"
+                         },
+                         {
+                          "type": "number"
+                         }
+                        ],
+                        "additionalItems": false,
+                        "minItems": 2,
+                        "maxItems": 2
+                       },
+                       "timeShare": {
+                        "type": "number"
+                       },
+                       "remaining": {
+                        "oneOf": [
+                         {
+                          "type": "null",
+                          "const": null
+                         },
+                         {
+                          "type": "number"
+                         }
+                        ]
+                       },
+                       "mode": {
+                        "type": "string",
+                        "enum": [
+                         "serial",
+                         "parallel"
+                        ]
+                       },
+                       "note": {
+                        "type": "string"
+                       },
+                       "details": {
+                        "type": "string"
+                       },
+                       "priority": {
+                        "oneOf": [
+                         {
+                          "type": "null",
+                          "const": null
+                         },
+                         {
+                          "type": "string",
+                          "const": "P0"
+                         },
+                         {
+                          "type": "string",
+                          "const": "P1"
+                         },
+                         {
+                          "type": "string",
+                          "const": "P2"
+                         },
+                         {
+                          "type": "string",
+                          "const": "P3"
+                         }
+                        ]
+                       },
+                       "createdAt": {
+                        "type": "number"
+                       },
+                       "updatedAt": {
+                        "type": "number"
+                       },
+                       "history": {
+                        "type": "array",
+                        "items": {
+                         "type": "object",
+                         "properties": {
+                          "status": {
+                           "type": "string",
+                           "enum": [
+                            "pending",
+                            "active",
+                            "paused",
+                            "blocked",
+                            "done",
+                            "retired"
+                           ]
+                          },
+                          "title": {
+                           "type": "string"
+                          },
+                          "description": {
+                           "type": "string"
+                          },
+                          "parent": {
+                           "oneOf": [
+                            {
+                             "type": "null",
+                             "const": null
+                            },
+                            {
+                             "type": "string"
+                            }
+                           ]
+                          },
+                          "done": {
+                           "type": "array",
+                           "items": [
+                            {
+                             "type": "number"
+                            },
+                            {
+                             "type": "number"
+                            }
+                           ],
+                           "additionalItems": false,
+                           "minItems": 2,
+                           "maxItems": 2
+                          },
+                          "note": {
+                           "type": "string"
+                          },
+                          "details": {
+                           "type": "string"
+                          },
+                          "priority": {
+                           "oneOf": [
+                            {
+                             "type": "null",
+                             "const": null
+                            },
+                            {
+                             "type": "string",
+                             "const": "P0"
+                            },
+                            {
+                             "type": "string",
+                             "const": "P1"
+                            },
+                            {
+                             "type": "string",
+                             "const": "P2"
+                            },
+                            {
+                             "type": "string",
+                             "const": "P3"
+                            }
+                           ]
+                          },
+                          "at": {
+                           "type": "number"
+                          },
+                          "progress": {
+                           "type": "number"
+                          },
+                          "previousProgress": {
+                           "oneOf": [
+                            {
+                             "type": "null",
+                             "const": null
+                            },
+                            {
+                             "type": "number"
+                            }
+                           ]
+                          },
+                          "weight": {
+                           "type": "number"
+                          }
+                         },
+                         "required": [
+                          "status",
+                          "title",
+                          "description",
+                          "parent",
+                          "done",
+                          "note",
+                          "details",
+                          "priority",
+                          "at",
+                          "progress",
+                          "previousProgress",
+                          "weight"
+                         ]
+                        }
+                       }
+                      },
+                      "required": [
+                       "id",
+                       "parent",
+                       "title",
+                       "description",
+                       "status",
+                       "done",
+                       "timeShare",
+                       "remaining",
+                       "mode",
+                       "note",
+                       "details",
+                       "priority",
+                       "createdAt",
+                       "updatedAt",
+                       "history"
+                      ]
+                     }
+                    },
+                    "createdAt": {
+                     "type": "number"
+                    },
+                    "lastTaskUpdate": {
+                     "oneOf": [
+                      {},
+                      {
+                       "type": "number"
+                      }
+                     ]
+                    }
+                   },
+                   "required": [
+                    "id",
+                    "title",
+                    "description",
+                    "tasks",
+                    "createdAt"
+                   ]
+                  }
+                 },
+                 "annotations": {
+                  "type": "array",
+                  "items": {
+                   "type": "object",
+                   "properties": {
+                    "id": {
+                     "type": "string"
+                    },
+                    "target": {
+                     "oneOf": [
+                      {
+                       "type": "object",
+                       "properties": {
+                        "kind": {
+                         "type": "string",
+                         "const": "tree"
+                        },
+                        "tree": {
+                         "type": "string"
+                        }
+                       },
+                       "required": [
+                        "kind",
+                        "tree"
+                       ]
+                      },
+                      {
+                       "type": "object",
+                       "properties": {
+                        "kind": {
+                         "type": "string",
+                         "const": "task"
+                        },
+                        "tree": {
+                         "type": "string"
+                        },
+                        "task": {
+                         "type": "string"
+                        }
+                       },
+                       "required": [
+                        "kind",
+                        "tree",
+                        "task"
+                       ]
+                      },
+                      {
+                       "type": "object",
+                       "properties": {
+                        "kind": {
+                         "type": "string",
+                         "const": "report"
+                        },
+                        "report": {
+                         "type": "string"
+                        }
+                       },
+                       "required": [
+                        "kind",
+                        "report"
+                       ]
+                      }
+                     ]
+                    },
+                    "text": {
+                     "type": "string"
+                    },
+                    "createdAt": {
+                     "type": "number"
+                    },
+                    "reply": {
+                     "oneOf": [
+                      {
+                       "type": "null",
+                       "const": null
+                      },
+                      {
+                       "type": "object",
+                       "properties": {
+                        "text": {
+                         "type": "string"
+                        },
+                        "createdAt": {
+                         "type": "number"
+                        }
+                       },
+                       "required": [
+                        "text",
+                        "createdAt"
+                       ]
+                      }
+                     ]
+                    },
+                    "control": {
+                     "oneOf": [
+                      {},
+                      {
+                       "type": "object",
+                       "properties": {
+                        "action": {
+                         "type": "string",
+                         "enum": [
+                          "pause",
+                          "resume"
+                         ]
+                        },
+                        "delivery": {
+                         "type": "string",
+                         "enum": [
+                          "accepted",
+                          "unknown",
+                          "sending"
+                         ]
+                        },
+                        "outcome": {
+                         "oneOf": [
+                          {
+                           "type": "null",
+                           "const": null
+                          },
+                          {
+                           "type": "object",
+                           "properties": {
+                            "status": {
+                             "type": "string",
+                             "enum": [
+                              "completed",
+                              "applied",
+                              "unavailable",
+                              "answered",
+                              "superseded"
+                             ]
+                            },
+                            "at": {
+                             "type": "number"
+                            }
+                           },
+                           "required": [
+                            "status",
+                            "at"
+                           ]
+                          }
+                         ]
+                        }
+                       },
+                       "required": [
+                        "action",
+                        "delivery",
+                        "outcome"
+                       ]
+                      }
+                     ]
+                    }
+                   },
+                   "required": [
+                    "id",
+                    "target",
+                    "text",
+                    "createdAt",
+                    "reply"
+                   ]
+                  }
+                 },
+                 "activeTreeId": {
+                  "oneOf": [
+                   {
+                    "type": "null",
+                    "const": null
+                   },
+                   {
+                    "type": "string"
+                   }
+                  ]
+                 },
+                 "reports": {
+                  "type": "array",
+                  "items": {
+                   "type": "object",
+                   "properties": {
+                    "id": {
+                     "type": "string"
+                    },
+                    "level": {
+                     "type": "number"
+                    },
+                    "start": {
+                     "type": "number"
+                    },
+                    "end": {
+                     "type": "number"
+                    },
+                    "policy": {
+                     "type": "string"
+                    },
+                    "children": {
+                     "type": "array",
+                     "items": {
+                      "type": "string"
+                     }
+                    },
+                    "source": {
+                     "type": "string",
+                     "enum": [
+                      "model",
+                      "no-activity"
+                     ]
+                    },
+                    "toolCount": {
+                     "type": "number"
+                    },
+                    "covered": {
+                     "type": "number"
+                    },
+                    "contextSeq": {
+                     "type": "number"
+                    },
+                    "summary": {
+                     "type": "object",
+                     "properties": {
+                      "progress": {
+                       "type": "array",
+                       "items": {
+                        "type": "string"
+                       }
+                      },
+                      "uncertainties": {
+                       "type": "array",
+                       "items": {
+                        "type": "string"
+                       }
+                      },
+                      "userActions": {
+                       "type": "array",
+                       "items": {
+                        "type": "string"
+                       }
+                      }
+                     },
+                     "required": [
+                      "progress",
+                      "uncertainties",
+                      "userActions"
+                     ]
+                    },
+                    "createdAt": {
+                     "oneOf": [
+                      {},
+                      {
+                       "type": "number"
+                      }
+                     ]
+                    },
+                    "workMs": {
+                     "oneOf": [
+                      {},
+                      {
+                       "type": "number"
+                      }
+                     ]
+                    },
+                    "ranges": {
+                     "oneOf": [
+                      {},
+                      {
+                       "type": "array",
+                       "items": {
+                        "type": "array",
+                        "items": [
+                         {
+                          "type": "number"
+                         },
+                         {
+                          "type": "number"
+                         }
+                        ],
+                        "additionalItems": false,
+                        "minItems": 2,
+                        "maxItems": 2
+                       }
+                      }
+                     ]
+                    }
+                   },
+                   "required": [
+                    "id",
+                    "level",
+                    "start",
+                    "end",
+                    "policy",
+                    "children",
+                    "source",
+                    "toolCount",
+                    "covered",
+                    "contextSeq",
+                    "summary"
+                   ]
+                  }
+                 },
+                 "error": {
+                  "oneOf": [
+                   {
+                    "type": "null",
+                    "const": null
+                   },
+                   {
+                    "type": "string"
+                   }
+                  ]
+                 }
+                },
+                "required": [
+                 "trees",
+                 "annotations",
+                 "activeTreeId",
+                 "reports",
+                 "error"
+                ]
                }
               }
              },
@@ -1335,11 +1954,11 @@
        "type": "string"
       },
       "seq": {
-       "description": "Seq of the committed event that caused every listed change.",
+       "description": "Seq of the driven event: the log watermark every listed value reflects through.",
        "type": "number"
       },
       "changes": {
-       "description": "One entry per client-visible key whose view the event changed, in registration order without duplicate keys, with the key's new value as `val`. A key absent from `changes` is unchanged; unlike a baseline, absence does not mean an absent capability.",
+       "description": "One entry per client-visible key whose view the event published, in registration order without duplicate keys, with the key's new value as `val`: a key appears when its view changed by `Object.is` since the prior publication, or when the unit is compared for the first time. A key absent from `changes` is unchanged; unlike a baseline, absence does not mean an absent capability.",
        "type": "array",
        "items": {
         "type": "object",
@@ -1443,9 +2062,9 @@
         "mode": {
          "type": "string",
          "enum": [
+          "unknown",
           "one-shot",
-          "continuable",
-          "unknown"
+          "continuable"
          ]
         }
        },
@@ -1580,7 +2199,11 @@
         },
         "origin": {
          "type": "string",
-         "const": "subagent"
+         "enum": [
+          "subagent",
+          "side",
+          "rewind"
+         ]
         },
         "delegationDepth": {
          "type": "number"
@@ -1759,6 +2382,44 @@
               "next"
              ]
             },
+            "workingDirectory": {
+             "description": "Recorded directory of the Session for observations, or null when none is recorded.",
+             "oneOf": [
+              {
+               "type": "null",
+               "const": null
+              },
+              {
+               "type": "string"
+              }
+             ]
+            },
+            "workingDirectoryHost": {
+             "description": "Execution host the Session's last `workspace-root/change` selected, or null while its tool calls run on the local host. Only an open Session carries it; a Session list row does not.",
+             "oneOf": [
+              {
+               "type": "null",
+               "const": null
+              },
+              {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "description": "Handle of the execution host.",
+                 "type": "string"
+                },
+                "cwd": {
+                 "description": "Absolute directory on that host.",
+                 "type": "string"
+                }
+               },
+               "required": [
+                "id",
+                "cwd"
+               ]
+              }
+             ]
+            },
             "actionCards": {
              "description": "Action card proposals and decisions for the currently open Session.",
              "type": "object",
@@ -1768,8 +2429,7 @@
                "additionalProperties": {
                 "type": "object",
                 "properties": {
-                 "callId": {
-                  "description": "Id of the logged tool call.",
+                 "cardId": {
                   "type": "string"
                  },
                  "turn": {
@@ -1777,7 +2437,7 @@
                   "type": "number"
                  },
                  "action": {
-                  "description": "Registered action kind named by the call.",
+                  "description": "Registered action kind the card names.",
                   "type": "string"
                  },
                  "title": {
@@ -1794,7 +2454,7 @@
                  }
                 },
                 "required": [
-                 "callId",
+                 "cardId",
                  "turn",
                  "action",
                  "title",
@@ -1808,7 +2468,7 @@
                "additionalProperties": {
                 "type": "object",
                 "properties": {
-                 "callId": {
+                 "cardId": {
                   "type": "string"
                  },
                  "action": {
@@ -1829,7 +2489,7 @@
                  }
                 },
                 "required": [
-                 "callId",
+                 "cardId",
                  "action",
                  "phase"
                 ]
@@ -1842,7 +2502,7 @@
              ]
             },
             "agentPreset": {
-             "description": "Preset the Session runs, or null when the deployment composes none.",
+             "description": "Preset the Session's log records, or null when it records none.",
              "oneOf": [
               {
                "type": "null",
@@ -1852,6 +2512,10 @@
                "type": "string"
               }
              ]
+            },
+            "agentPresetSelectable": {
+             "description": "Whether the Session's preset can still change: no turn has started under the recorded one.",
+             "type": "boolean"
             },
             "agentTeam": {
              "description": "Saved selection and non-deleted task board of the Team rooted at the projected Session.",
@@ -1935,18 +2599,6 @@
              "required": [
               "enabled",
               "tasks"
-             ]
-            },
-            "workingDirectory": {
-             "description": "Recorded current directory for Session observations, or null when none is recorded.",
-             "oneOf": [
-              {
-               "type": "null",
-               "const": null
-              },
-              {
-               "type": "string"
-              }
              ]
             },
             "subagentCatalog": {
@@ -2093,6 +2745,10 @@
               "lastTurnCompleted": {
                "description": "Whether the latest closed turn after the child's own descriptor completed normally; absent while a turn is open or before one closes.",
                "type": "boolean"
+              },
+              "lastTurnEndedAt": {
+               "description": "Epoch ms when the latest closed turn after the child's own descriptor ended; absent while a turn is open or before one closes.",
+               "type": "number"
               }
              },
              "required": [
@@ -2165,6 +2821,32 @@
               }
              ]
             },
+            "sessionListMetadata": {
+             "description": "Persisted facts used to summarize a Session without activating it.",
+             "type": "object",
+             "properties": {
+              "blank": {
+               "description": "Whether the folded prefix contains no turn.",
+               "type": "boolean"
+              },
+              "lastPromptAt": {
+               "description": "Latest human-authored prompt time in the folded prefix.",
+               "oneOf": [
+                {
+                 "type": "null",
+                 "const": null
+                },
+                {
+                 "type": "number"
+                }
+               ]
+              }
+             },
+             "required": [
+              "blank",
+              "lastPromptAt"
+             ]
+            },
             "todos": {
              "description": "The agent's current whole todo list (the latest `todo/write` snapshot), or `null` before the first write. Whole-value rule: every `todo/write` carries the complete replacement list, so the fold is last-wins. Excluded from Session summary payloads, with `null` kept outside the exclusion mark so the pre-first-write value stays expressible.",
              "oneOf": [
@@ -2224,32 +2906,6 @@
               }
              ]
             },
-            "sessionListMetadata": {
-             "description": "Persisted facts used to summarize a Session without activating it.",
-             "type": "object",
-             "properties": {
-              "blank": {
-               "description": "Whether the folded prefix contains no turn.",
-               "type": "boolean"
-              },
-              "lastPromptAt": {
-               "description": "Latest human-authored prompt time in the folded prefix.",
-               "oneOf": [
-                {
-                 "type": "null",
-                 "const": null
-                },
-                {
-                 "type": "number"
-                }
-               ]
-              }
-             },
-             "required": [
-              "blank",
-              "lastPromptAt"
-             ]
-            },
             "imageLimits": {
              "description": "Image-intake limits enforced by the Session prompt endpoint. Boot constant, excluded from Session summary payloads: every Session shares it, so a list row would repeat one host-wide fact.",
              "type": "object",
@@ -2290,71 +2946,6 @@
               "maxImagePixels",
               "maxImageDimension",
               "mediaTypes"
-             ]
-            },
-            "tokenUsage": {
-             "description": "Provider-reported usage accumulated across the complete durable log.",
-             "type": "object",
-             "properties": {
-              "uncachedInputTokens": {
-               "type": "number"
-              },
-              "outputTokens": {
-               "type": "number"
-              },
-              "cacheReadTokens": {
-               "type": "number"
-              },
-              "cacheWriteTokens": {
-               "type": "number"
-              }
-             },
-             "required": [
-              "uncachedInputTokens",
-              "outputTokens",
-              "cacheReadTokens",
-              "cacheWriteTokens"
-             ]
-            },
-            "contextPressure": {
-             "description": "Newest request pressure paired with the newest known route capacity.",
-             "type": "object",
-             "properties": {
-              "pressureTokens": {
-               "description": "Provider-reported prompt size of the most recent request: uncached input plus cache reads and writes. Response output is excluded, so this does not grow as the current turn streams. Absent until a provider reports usage.",
-               "type": "number"
-              },
-              "projectedTokens": {
-               "description": "What the NEXT request's prompt would cost: {@link pressureTokens} plus the heuristic repricing of everything the surface gained or lost since that sample. Only the delta is estimated, so the figure stays anchored to the provider while still reacting the moment a compaction shadows a span — which `pressureTokens` alone cannot do, since compaction reports no usage of its own. Absent until a provider reports usage.",
-               "type": "number"
-              },
-              "contextWindow": {
-               "description": "Newest recorded route capacity; absent when no adapter advertised one.",
-               "type": "number"
-              }
-             }
-            },
-            "contextBreakdown": {
-             "description": "Heuristic system/tools/message composition of the next request.",
-             "type": "object",
-             "properties": {
-              "systemTokens": {
-               "type": "number",
-               "description": "Heuristic tokens of the last nonempty surviving system prompt in surface order; 0 when none exists."
-              },
-              "toolsTokens": {
-               "type": "number",
-               "description": "Heuristic tokens of the newest request envelope's tool schemas; 0 before any request."
-              },
-              "messageTokens": {
-               "type": "number",
-               "description": "Heuristic tokens of every other visible surface node, including superseded system prompts."
-              }
-             },
-             "required": [
-              "systemTokens",
-              "toolsTokens",
-              "messageTokens"
              ]
             },
             "userQuestions": {
@@ -2456,9 +3047,21 @@
                          "type": "string",
                          "description": "Option label refusing the requested access."
                         },
-                        "always": {
-                         "description": "Optional persistent grant offered only when the caller supports it.",
-                         "type": "string"
+                        "remember": {
+                         "description": "Optional persistent choices paired behind a remember toggle; absent when the caller cannot save decisions.",
+                         "type": "object",
+                         "properties": {
+                          "approve": {
+                           "type": "string"
+                          },
+                          "reject": {
+                           "type": "string"
+                          }
+                         },
+                         "required": [
+                          "approve",
+                          "reject"
+                         ]
                         },
                         "subject": {
                          "description": "Metadata for human recognition; the caller admits icon sources, which the UI may load as URLs. Never an authorization identity.",
@@ -2476,7 +3079,7 @@
                          ]
                         },
                         "display": {
-                         "description": "Localized question and limited-grant label; fixed cards own reject/always wording. Option labels remain answer values.",
+                         "description": "Localized question and scope copy; fixed cards own reject, allow, and remember wording. Option labels stay answer values.",
                          "type": "object",
                          "properties": {
                           "question": {
@@ -2629,159 +3232,12 @@
               "settled"
              ]
             },
-            "forgeChangeRequests": {
-             "description": "Every change request bound to the Session, hidden ones included, in binding order.",
+            "sideConversations": {
+             "description": "The Session's own used side conversations in first-use order, excluding fork-inherited records.",
              "type": "array",
              "items": {
-              "type": "object",
-              "properties": {
-               "url": {
-                "description": "Web URL as first recorded.",
-                "type": "string"
-               },
-               "origin": {
-                "description": "How the change request became bound.",
-                "type": "string",
-                "enum": [
-                 "created",
-                 "referenced",
-                 "discovered",
-                 "tracked"
-                ]
-               },
-               "dismissed": {
-                "description": "Whether a dismissal hides the binding.",
-                "type": "boolean"
-               }
-              },
-              "required": [
-               "url",
-               "origin",
-               "dismissed"
-              ]
+              "type": "string"
              }
-            },
-            "forgeWorktree": {
-             "description": "The worktree the panel created for the Session while the Session works in it, else null.",
-             "oneOf": [
-              {
-               "type": "null",
-               "const": null
-              },
-              {
-               "type": "object",
-               "properties": {
-                "path": {
-                 "description": "Canonical checkout directory.",
-                 "type": "string"
-                },
-                "branch": {
-                 "description": "Branch created for the checkout.",
-                 "type": "string"
-                },
-                "from": {
-                 "description": "Requested base branch, or null when the checkout started from HEAD of the source checkout.",
-                 "oneOf": [
-                  {
-                   "type": "null",
-                   "const": null
-                  },
-                  {
-                   "type": "string"
-                  }
-                 ]
-                },
-                "baseCommit": {
-                 "description": "Commit object name the branch started from.",
-                 "type": "string"
-                },
-                "repositoryRoot": {
-                 "description": "Canonical root of the source checkout.",
-                 "type": "string"
-                }
-               },
-               "required": [
-                "path",
-                "branch",
-                "from",
-                "baseCommit",
-                "repositoryRoot"
-               ]
-              }
-             ]
-            },
-            "worktree": {
-             "description": "Checkouts recorded in the Session's log, in creation order.",
-             "type": "array",
-             "items": {
-              "type": "object",
-              "properties": {
-               "worktree": {
-                "type": "object",
-                "properties": {
-                 "path": {
-                  "type": "string",
-                  "description": "Canonical absolute checkout directory in the filesystem provider's execution world."
-                 },
-                 "branch": {
-                  "type": "string",
-                  "description": "Newly created branch name."
-                 },
-                 "baseCommit": {
-                  "type": "string",
-                  "description": "Resolved commit object name; repository-local replacement refs can change its checked-out content."
-                 },
-                 "repositoryRoot": {
-                  "type": "string",
-                  "description": "Canonical root of the source checkout."
-                 }
-                },
-                "required": [
-                 "path",
-                 "branch",
-                 "baseCommit",
-                 "repositoryRoot"
-                ]
-               },
-               "owned": {
-                "description": "False for a creation inside the fork-inherited prefix.",
-                "type": "boolean"
-               }
-              },
-              "required": [
-               "worktree",
-               "owned"
-              ]
-             }
-            },
-            "forkLineage": {
-             "description": "Branch facts one reader was given for a branch of a shared Session.",
-             "type": "object",
-             "properties": {
-              "origin": {
-               "description": "How the Session came to exist; only `fork` is published under this key.",
-               "type": "string",
-               "const": "fork"
-              },
-              "sourceSessionId": {
-               "description": "Session the branch was cut from.",
-               "type": "string"
-              },
-              "authoredByViewer": {
-               "description": "True when the reader created the branch it is reading.",
-               "type": "boolean"
-              },
-              "workspaceReadOnly": {
-               "description": "True when the branch's workspace stays read-only for its reader.",
-               "type": "boolean"
-              }
-             },
-             "required": [
-              "origin",
-              "sourceSessionId",
-              "authoredByViewer",
-              "workspaceReadOnly"
-             ]
             },
             "goal": {
              "description": "The session's current goal and admitted-round count, or `null` before the first create and after a clear tombstone. `goal/change` supplies the whole lifecycle value; matching admitted `user/message` events advance `roundsStarted`.",
@@ -2886,6 +3342,822 @@
              "required": [
               "active",
               "pending"
+             ]
+            },
+            "tokenUsage": {
+             "description": "Provider-reported usage accumulated across the complete durable log.",
+             "type": "object",
+             "properties": {
+              "uncachedInputTokens": {
+               "type": "number"
+              },
+              "outputTokens": {
+               "type": "number"
+              },
+              "cacheReadTokens": {
+               "type": "number"
+              },
+              "cacheWriteTokens": {
+               "type": "number"
+              }
+             },
+             "required": [
+              "uncachedInputTokens",
+              "outputTokens",
+              "cacheReadTokens",
+              "cacheWriteTokens"
+             ]
+            },
+            "contextPressure": {
+             "description": "Newest request pressure paired with the newest known route capacity.",
+             "type": "object",
+             "properties": {
+              "pressureTokens": {
+               "description": "Provider-reported prompt size of the most recent request: uncached input plus cache reads and writes. Response output is excluded, so this does not grow as the current turn streams. Absent until a provider reports usage.",
+               "type": "number"
+              },
+              "projectedTokens": {
+               "description": "What the NEXT request's prompt would cost: {@link pressureTokens} plus the heuristic repricing of everything the surface gained or lost since that sample. Only the delta is estimated, so the figure stays anchored to the provider while still reacting the moment a compaction shadows a span — which `pressureTokens` alone cannot do, since compaction reports no usage of its own. Absent until a provider reports usage.",
+               "type": "number"
+              },
+              "contextWindow": {
+               "description": "Newest recorded route capacity; absent when no adapter advertised one.",
+               "type": "number"
+              }
+             }
+            },
+            "contextBreakdown": {
+             "description": "Heuristic system/tools/message composition of the next request.",
+             "type": "object",
+             "properties": {
+              "systemTokens": {
+               "type": "number",
+               "description": "Heuristic tokens of all nonempty surviving system messages; 0 when none exists."
+              },
+              "toolsTokens": {
+               "type": "number",
+               "description": "Heuristic tokens of the newest request envelope's tool schemas; 0 before any request."
+              },
+              "messageTokens": {
+               "type": "number",
+               "description": "Heuristic tokens of every other visible surface node."
+              }
+             },
+             "required": [
+              "systemTokens",
+              "toolsTokens",
+              "messageTokens"
+             ]
+            },
+            "forgeChangeRequests": {
+             "description": "Every change request bound to the Session, hidden ones included, in binding order.",
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "url": {
+                "description": "Web URL as first recorded.",
+                "type": "string"
+               },
+               "origin": {
+                "description": "How the change request became bound.",
+                "type": "string",
+                "enum": [
+                 "created",
+                 "referenced",
+                 "discovered",
+                 "tracked"
+                ]
+               },
+               "dismissed": {
+                "description": "Whether a dismissal hides the binding.",
+                "type": "boolean"
+               }
+              },
+              "required": [
+               "url",
+               "origin",
+               "dismissed"
+              ]
+             }
+            },
+            "forgeWorktree": {
+             "description": "The worktree the panel created for the Session while the Session works in it, else null.",
+             "oneOf": [
+              {
+               "type": "null",
+               "const": null
+              },
+              {
+               "type": "object",
+               "properties": {
+                "path": {
+                 "description": "Canonical checkout directory.",
+                 "type": "string"
+                },
+                "branch": {
+                 "description": "Branch created for the checkout.",
+                 "type": "string"
+                },
+                "from": {
+                 "description": "Requested base: the full name of a local or remote-tracking branch, a short branch name that earlier panels recorded, or null when the checkout started from HEAD of the source checkout.",
+                 "oneOf": [
+                  {
+                   "type": "null",
+                   "const": null
+                  },
+                  {
+                   "type": "string"
+                  }
+                 ]
+                },
+                "baseCommit": {
+                 "description": "Commit object name the branch started from.",
+                 "type": "string"
+                },
+                "repositoryRoot": {
+                 "description": "Canonical root of the source checkout.",
+                 "type": "string"
+                }
+               },
+               "required": [
+                "path",
+                "branch",
+                "from",
+                "baseCommit",
+                "repositoryRoot"
+               ]
+              }
+             ]
+            },
+            "worktree": {
+             "description": "Checkouts recorded in the Session's log, in creation order.",
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "worktree": {
+                "type": "object",
+                "properties": {
+                 "path": {
+                  "type": "string",
+                  "description": "Canonical absolute checkout directory in the filesystem provider's execution world."
+                 },
+                 "branch": {
+                  "type": "string",
+                  "description": "Newly created branch name."
+                 },
+                 "baseCommit": {
+                  "type": "string",
+                  "description": "Resolved commit object name; repository-local replacement refs can change its checked-out content."
+                 },
+                 "repositoryRoot": {
+                  "type": "string",
+                  "description": "Canonical root of the source checkout."
+                 }
+                },
+                "required": [
+                 "path",
+                 "branch",
+                 "baseCommit",
+                 "repositoryRoot"
+                ]
+               },
+               "owned": {
+                "description": "False for a creation inside the fork-inherited prefix.",
+                "type": "boolean"
+               }
+              },
+              "required": [
+               "worktree",
+               "owned"
+              ]
+             }
+            },
+            "forkLineage": {
+             "description": "Branch facts one reader was given for a branch of a shared Session.",
+             "type": "object",
+             "properties": {
+              "origin": {
+               "description": "How the Session came to exist; only `fork` is published under this key.",
+               "type": "string",
+               "const": "fork"
+              },
+              "sourceSessionId": {
+               "description": "Session the branch was cut from.",
+               "type": "string"
+              },
+              "authoredByViewer": {
+               "description": "True when the reader created the branch it is reading.",
+               "type": "boolean"
+              },
+              "workspaceReadOnly": {
+               "description": "True when the branch's workspace stays read-only for its reader.",
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "origin",
+              "sourceSessionId",
+              "authoredByViewer",
+              "workspaceReadOnly"
+             ]
+            },
+            "timeline": {
+             "type": "object",
+             "properties": {
+              "trees": {
+               "type": "array",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "id": {
+                  "type": "string"
+                 },
+                 "title": {
+                  "type": "string"
+                 },
+                 "description": {
+                  "type": "string"
+                 },
+                 "tasks": {
+                  "type": "array",
+                  "items": {
+                   "type": "object",
+                   "properties": {
+                    "id": {
+                     "type": "string"
+                    },
+                    "parent": {
+                     "oneOf": [
+                      {
+                       "type": "null",
+                       "const": null
+                      },
+                      {
+                       "type": "string"
+                      }
+                     ]
+                    },
+                    "title": {
+                     "type": "string"
+                    },
+                    "description": {
+                     "type": "string"
+                    },
+                    "status": {
+                     "type": "string",
+                     "enum": [
+                      "pending",
+                      "active",
+                      "paused",
+                      "blocked",
+                      "done",
+                      "retired"
+                     ]
+                    },
+                    "done": {
+                     "type": "array",
+                     "items": [
+                      {
+                       "type": "number"
+                      },
+                      {
+                       "type": "number"
+                      }
+                     ],
+                     "additionalItems": false,
+                     "minItems": 2,
+                     "maxItems": 2
+                    },
+                    "timeShare": {
+                     "type": "number"
+                    },
+                    "remaining": {
+                     "oneOf": [
+                      {
+                       "type": "null",
+                       "const": null
+                      },
+                      {
+                       "type": "number"
+                      }
+                     ]
+                    },
+                    "mode": {
+                     "type": "string",
+                     "enum": [
+                      "serial",
+                      "parallel"
+                     ]
+                    },
+                    "note": {
+                     "type": "string"
+                    },
+                    "details": {
+                     "type": "string"
+                    },
+                    "priority": {
+                     "oneOf": [
+                      {
+                       "type": "null",
+                       "const": null
+                      },
+                      {
+                       "type": "string",
+                       "const": "P0"
+                      },
+                      {
+                       "type": "string",
+                       "const": "P1"
+                      },
+                      {
+                       "type": "string",
+                       "const": "P2"
+                      },
+                      {
+                       "type": "string",
+                       "const": "P3"
+                      }
+                     ]
+                    },
+                    "createdAt": {
+                     "type": "number"
+                    },
+                    "updatedAt": {
+                     "type": "number"
+                    },
+                    "history": {
+                     "type": "array",
+                     "items": {
+                      "type": "object",
+                      "properties": {
+                       "status": {
+                        "type": "string",
+                        "enum": [
+                         "pending",
+                         "active",
+                         "paused",
+                         "blocked",
+                         "done",
+                         "retired"
+                        ]
+                       },
+                       "title": {
+                        "type": "string"
+                       },
+                       "description": {
+                        "type": "string"
+                       },
+                       "parent": {
+                        "oneOf": [
+                         {
+                          "type": "null",
+                          "const": null
+                         },
+                         {
+                          "type": "string"
+                         }
+                        ]
+                       },
+                       "done": {
+                        "type": "array",
+                        "items": [
+                         {
+                          "type": "number"
+                         },
+                         {
+                          "type": "number"
+                         }
+                        ],
+                        "additionalItems": false,
+                        "minItems": 2,
+                        "maxItems": 2
+                       },
+                       "note": {
+                        "type": "string"
+                       },
+                       "details": {
+                        "type": "string"
+                       },
+                       "priority": {
+                        "oneOf": [
+                         {
+                          "type": "null",
+                          "const": null
+                         },
+                         {
+                          "type": "string",
+                          "const": "P0"
+                         },
+                         {
+                          "type": "string",
+                          "const": "P1"
+                         },
+                         {
+                          "type": "string",
+                          "const": "P2"
+                         },
+                         {
+                          "type": "string",
+                          "const": "P3"
+                         }
+                        ]
+                       },
+                       "at": {
+                        "type": "number"
+                       },
+                       "progress": {
+                        "type": "number"
+                       },
+                       "previousProgress": {
+                        "oneOf": [
+                         {
+                          "type": "null",
+                          "const": null
+                         },
+                         {
+                          "type": "number"
+                         }
+                        ]
+                       },
+                       "weight": {
+                        "type": "number"
+                       }
+                      },
+                      "required": [
+                       "status",
+                       "title",
+                       "description",
+                       "parent",
+                       "done",
+                       "note",
+                       "details",
+                       "priority",
+                       "at",
+                       "progress",
+                       "previousProgress",
+                       "weight"
+                      ]
+                     }
+                    }
+                   },
+                   "required": [
+                    "id",
+                    "parent",
+                    "title",
+                    "description",
+                    "status",
+                    "done",
+                    "timeShare",
+                    "remaining",
+                    "mode",
+                    "note",
+                    "details",
+                    "priority",
+                    "createdAt",
+                    "updatedAt",
+                    "history"
+                   ]
+                  }
+                 },
+                 "createdAt": {
+                  "type": "number"
+                 },
+                 "lastTaskUpdate": {
+                  "oneOf": [
+                   {},
+                   {
+                    "type": "number"
+                   }
+                  ]
+                 }
+                },
+                "required": [
+                 "id",
+                 "title",
+                 "description",
+                 "tasks",
+                 "createdAt"
+                ]
+               }
+              },
+              "annotations": {
+               "type": "array",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "id": {
+                  "type": "string"
+                 },
+                 "target": {
+                  "oneOf": [
+                   {
+                    "type": "object",
+                    "properties": {
+                     "kind": {
+                      "type": "string",
+                      "const": "tree"
+                     },
+                     "tree": {
+                      "type": "string"
+                     }
+                    },
+                    "required": [
+                     "kind",
+                     "tree"
+                    ]
+                   },
+                   {
+                    "type": "object",
+                    "properties": {
+                     "kind": {
+                      "type": "string",
+                      "const": "task"
+                     },
+                     "tree": {
+                      "type": "string"
+                     },
+                     "task": {
+                      "type": "string"
+                     }
+                    },
+                    "required": [
+                     "kind",
+                     "tree",
+                     "task"
+                    ]
+                   },
+                   {
+                    "type": "object",
+                    "properties": {
+                     "kind": {
+                      "type": "string",
+                      "const": "report"
+                     },
+                     "report": {
+                      "type": "string"
+                     }
+                    },
+                    "required": [
+                     "kind",
+                     "report"
+                    ]
+                   }
+                  ]
+                 },
+                 "text": {
+                  "type": "string"
+                 },
+                 "createdAt": {
+                  "type": "number"
+                 },
+                 "reply": {
+                  "oneOf": [
+                   {
+                    "type": "null",
+                    "const": null
+                   },
+                   {
+                    "type": "object",
+                    "properties": {
+                     "text": {
+                      "type": "string"
+                     },
+                     "createdAt": {
+                      "type": "number"
+                     }
+                    },
+                    "required": [
+                     "text",
+                     "createdAt"
+                    ]
+                   }
+                  ]
+                 },
+                 "control": {
+                  "oneOf": [
+                   {},
+                   {
+                    "type": "object",
+                    "properties": {
+                     "action": {
+                      "type": "string",
+                      "enum": [
+                       "pause",
+                       "resume"
+                      ]
+                     },
+                     "delivery": {
+                      "type": "string",
+                      "enum": [
+                       "accepted",
+                       "unknown",
+                       "sending"
+                      ]
+                     },
+                     "outcome": {
+                      "oneOf": [
+                       {
+                        "type": "null",
+                        "const": null
+                       },
+                       {
+                        "type": "object",
+                        "properties": {
+                         "status": {
+                          "type": "string",
+                          "enum": [
+                           "completed",
+                           "applied",
+                           "unavailable",
+                           "answered",
+                           "superseded"
+                          ]
+                         },
+                         "at": {
+                          "type": "number"
+                         }
+                        },
+                        "required": [
+                         "status",
+                         "at"
+                        ]
+                       }
+                      ]
+                     }
+                    },
+                    "required": [
+                     "action",
+                     "delivery",
+                     "outcome"
+                    ]
+                   }
+                  ]
+                 }
+                },
+                "required": [
+                 "id",
+                 "target",
+                 "text",
+                 "createdAt",
+                 "reply"
+                ]
+               }
+              },
+              "activeTreeId": {
+               "oneOf": [
+                {
+                 "type": "null",
+                 "const": null
+                },
+                {
+                 "type": "string"
+                }
+               ]
+              },
+              "reports": {
+               "type": "array",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "id": {
+                  "type": "string"
+                 },
+                 "level": {
+                  "type": "number"
+                 },
+                 "start": {
+                  "type": "number"
+                 },
+                 "end": {
+                  "type": "number"
+                 },
+                 "policy": {
+                  "type": "string"
+                 },
+                 "children": {
+                  "type": "array",
+                  "items": {
+                   "type": "string"
+                  }
+                 },
+                 "source": {
+                  "type": "string",
+                  "enum": [
+                   "model",
+                   "no-activity"
+                  ]
+                 },
+                 "toolCount": {
+                  "type": "number"
+                 },
+                 "covered": {
+                  "type": "number"
+                 },
+                 "contextSeq": {
+                  "type": "number"
+                 },
+                 "summary": {
+                  "type": "object",
+                  "properties": {
+                   "progress": {
+                    "type": "array",
+                    "items": {
+                     "type": "string"
+                    }
+                   },
+                   "uncertainties": {
+                    "type": "array",
+                    "items": {
+                     "type": "string"
+                    }
+                   },
+                   "userActions": {
+                    "type": "array",
+                    "items": {
+                     "type": "string"
+                    }
+                   }
+                  },
+                  "required": [
+                   "progress",
+                   "uncertainties",
+                   "userActions"
+                  ]
+                 },
+                 "createdAt": {
+                  "oneOf": [
+                   {},
+                   {
+                    "type": "number"
+                   }
+                  ]
+                 },
+                 "workMs": {
+                  "oneOf": [
+                   {},
+                   {
+                    "type": "number"
+                   }
+                  ]
+                 },
+                 "ranges": {
+                  "oneOf": [
+                   {},
+                   {
+                    "type": "array",
+                    "items": {
+                     "type": "array",
+                     "items": [
+                      {
+                       "type": "number"
+                      },
+                      {
+                       "type": "number"
+                      }
+                     ],
+                     "additionalItems": false,
+                     "minItems": 2,
+                     "maxItems": 2
+                    }
+                   }
+                  ]
+                 }
+                },
+                "required": [
+                 "id",
+                 "level",
+                 "start",
+                 "end",
+                 "policy",
+                 "children",
+                 "source",
+                 "toolCount",
+                 "covered",
+                 "contextSeq",
+                 "summary"
+                ]
+               }
+              },
+              "error": {
+               "oneOf": [
+                {
+                 "type": "null",
+                 "const": null
+                },
+                {
+                 "type": "string"
+                }
+               ]
+              }
+             },
+             "required": [
+              "trees",
+              "annotations",
+              "activeTreeId",
+              "reports",
+              "error"
              ]
             }
            }
@@ -3154,7 +4426,11 @@
        },
        "origin": {
         "type": "string",
-        "const": "subagent"
+        "enum": [
+         "subagent",
+         "side",
+         "rewind"
+        ]
        },
        "cwd": {
         "type": "string"
@@ -3320,8 +4596,8 @@
              "next"
             ]
            },
-           "agentPreset": {
-            "description": "Preset the Session runs, or null when the deployment composes none.",
+           "workingDirectory": {
+            "description": "Recorded directory of the Session for observations, or null when none is recorded.",
             "oneOf": [
              {
               "type": "null",
@@ -3331,6 +4607,22 @@
               "type": "string"
              }
             ]
+           },
+           "agentPreset": {
+            "description": "Preset the Session's log records, or null when it records none.",
+            "oneOf": [
+             {
+              "type": "null",
+              "const": null
+             },
+             {
+              "type": "string"
+             }
+            ]
+           },
+           "agentPresetSelectable": {
+            "description": "Whether the Session's preset can still change: no turn has started under the recorded one.",
+            "type": "boolean"
            },
            "agentTeam": {
             "description": "Saved selection and non-deleted task board of the Team rooted at the projected Session.",
@@ -3414,18 +4706,6 @@
             "required": [
              "enabled",
              "tasks"
-            ]
-           },
-           "workingDirectory": {
-            "description": "Recorded current directory for Session observations, or null when none is recorded.",
-            "oneOf": [
-             {
-              "type": "null",
-              "const": null
-             },
-             {
-              "type": "string"
-             }
             ]
            },
            "subagentCatalog": {
@@ -3572,6 +4852,10 @@
              "lastTurnCompleted": {
               "description": "Whether the latest closed turn after the child's own descriptor completed normally; absent while a turn is open or before one closes.",
               "type": "boolean"
+             },
+             "lastTurnEndedAt": {
+              "description": "Epoch ms when the latest closed turn after the child's own descriptor ended; absent while a turn is open or before one closes.",
+              "type": "number"
              }
             },
             "required": [
@@ -3587,31 +4871,6 @@
              },
              {
               "type": "string"
-             }
-            ]
-           },
-           "permissions": {
-            "description": "The session's current permission, folded from the three whole-value knob events (`permission/preset`, `sandbox/mode`, `approval/policy`) over the composition defaults. Selectable options come from the process-level catalog Remote. Key absence means no permission service is composed — clients hide the control.",
-            "type": "object",
-            "properties": {
-             "currentValue": {
-              "type": "string",
-              "description": "The effective current value: a configured preset key, `auto`, or `custom`."
-             }
-            },
-            "required": [
-             "currentValue"
-            ]
-           },
-           "conversationContinuation": {
-            "description": "Eligible latest failed turn/end for an empty prompt, or null.",
-            "oneOf": [
-             {
-              "type": "null",
-              "const": null
-             },
-             {
-              "type": "number"
              }
             ]
            },
@@ -3641,28 +4900,29 @@
              "lastPromptAt"
             ]
            },
-           "tokenUsage": {
-            "description": "Provider-reported usage accumulated across the complete durable log.",
+           "permissions": {
+            "description": "The session's current permission, folded from the three whole-value knob events (`permission/preset`, `sandbox/mode`, `approval/policy`) over the composition defaults. Selectable options come from the process-level catalog Remote. Key absence means no permission service is composed — clients hide the control.",
             "type": "object",
             "properties": {
-             "uncachedInputTokens": {
-              "type": "number"
-             },
-             "outputTokens": {
-              "type": "number"
-             },
-             "cacheReadTokens": {
-              "type": "number"
-             },
-             "cacheWriteTokens": {
-              "type": "number"
+             "currentValue": {
+              "type": "string",
+              "description": "The effective current value: a configured preset key, `auto`, or `custom`."
              }
             },
             "required": [
-             "uncachedInputTokens",
-             "outputTokens",
-             "cacheReadTokens",
-             "cacheWriteTokens"
+             "currentValue"
+            ]
+           },
+           "conversationContinuation": {
+            "description": "Eligible latest failed turn/end for an empty prompt, or null.",
+            "oneOf": [
+             {
+              "type": "null",
+              "const": null
+             },
+             {
+              "type": "number"
+             }
             ]
            },
            "userQuestions": {
@@ -3764,9 +5024,21 @@
                         "type": "string",
                         "description": "Option label refusing the requested access."
                        },
-                       "always": {
-                        "description": "Optional persistent grant offered only when the caller supports it.",
-                        "type": "string"
+                       "remember": {
+                        "description": "Optional persistent choices paired behind a remember toggle; absent when the caller cannot save decisions.",
+                        "type": "object",
+                        "properties": {
+                         "approve": {
+                          "type": "string"
+                         },
+                         "reject": {
+                          "type": "string"
+                         }
+                        },
+                        "required": [
+                         "approve",
+                         "reject"
+                        ]
                        },
                        "subject": {
                         "description": "Metadata for human recognition; the caller admits icon sources, which the UI may load as URLs. Never an authorization identity.",
@@ -3784,7 +5056,7 @@
                         ]
                        },
                        "display": {
-                        "description": "Localized question and limited-grant label; fixed cards own reject/always wording. Option labels remain answer values.",
+                        "description": "Localized question and scope copy; fixed cards own reject, allow, and remember wording. Option labels stay answer values.",
                         "type": "object",
                         "properties": {
                          "question": {
@@ -3937,159 +5209,12 @@
              "settled"
             ]
            },
-           "forgeChangeRequests": {
-            "description": "Every change request bound to the Session, hidden ones included, in binding order.",
+           "sideConversations": {
+            "description": "The Session's own used side conversations in first-use order, excluding fork-inherited records.",
             "type": "array",
             "items": {
-             "type": "object",
-             "properties": {
-              "url": {
-               "description": "Web URL as first recorded.",
-               "type": "string"
-              },
-              "origin": {
-               "description": "How the change request became bound.",
-               "type": "string",
-               "enum": [
-                "created",
-                "referenced",
-                "discovered",
-                "tracked"
-               ]
-              },
-              "dismissed": {
-               "description": "Whether a dismissal hides the binding.",
-               "type": "boolean"
-              }
-             },
-             "required": [
-              "url",
-              "origin",
-              "dismissed"
-             ]
+             "type": "string"
             }
-           },
-           "forgeWorktree": {
-            "description": "The worktree the panel created for the Session while the Session works in it, else null.",
-            "oneOf": [
-             {
-              "type": "null",
-              "const": null
-             },
-             {
-              "type": "object",
-              "properties": {
-               "path": {
-                "description": "Canonical checkout directory.",
-                "type": "string"
-               },
-               "branch": {
-                "description": "Branch created for the checkout.",
-                "type": "string"
-               },
-               "from": {
-                "description": "Requested base branch, or null when the checkout started from HEAD of the source checkout.",
-                "oneOf": [
-                 {
-                  "type": "null",
-                  "const": null
-                 },
-                 {
-                  "type": "string"
-                 }
-                ]
-               },
-               "baseCommit": {
-                "description": "Commit object name the branch started from.",
-                "type": "string"
-               },
-               "repositoryRoot": {
-                "description": "Canonical root of the source checkout.",
-                "type": "string"
-               }
-              },
-              "required": [
-               "path",
-               "branch",
-               "from",
-               "baseCommit",
-               "repositoryRoot"
-              ]
-             }
-            ]
-           },
-           "worktree": {
-            "description": "Checkouts recorded in the Session's log, in creation order.",
-            "type": "array",
-            "items": {
-             "type": "object",
-             "properties": {
-              "worktree": {
-               "type": "object",
-               "properties": {
-                "path": {
-                 "type": "string",
-                 "description": "Canonical absolute checkout directory in the filesystem provider's execution world."
-                },
-                "branch": {
-                 "type": "string",
-                 "description": "Newly created branch name."
-                },
-                "baseCommit": {
-                 "type": "string",
-                 "description": "Resolved commit object name; repository-local replacement refs can change its checked-out content."
-                },
-                "repositoryRoot": {
-                 "type": "string",
-                 "description": "Canonical root of the source checkout."
-                }
-               },
-               "required": [
-                "path",
-                "branch",
-                "baseCommit",
-                "repositoryRoot"
-               ]
-              },
-              "owned": {
-               "description": "False for a creation inside the fork-inherited prefix.",
-               "type": "boolean"
-              }
-             },
-             "required": [
-              "worktree",
-              "owned"
-             ]
-            }
-           },
-           "forkLineage": {
-            "description": "Branch facts one reader was given for a branch of a shared Session.",
-            "type": "object",
-            "properties": {
-             "origin": {
-              "description": "How the Session came to exist; only `fork` is published under this key.",
-              "type": "string",
-              "const": "fork"
-             },
-             "sourceSessionId": {
-              "description": "Session the branch was cut from.",
-              "type": "string"
-             },
-             "authoredByViewer": {
-              "description": "True when the reader created the branch it is reading.",
-              "type": "boolean"
-             },
-             "workspaceReadOnly": {
-              "description": "True when the branch's workspace stays read-only for its reader.",
-              "type": "boolean"
-             }
-            },
-            "required": [
-             "origin",
-             "sourceSessionId",
-             "authoredByViewer",
-             "workspaceReadOnly"
-            ]
            },
            "goal": {
             "description": "The session's current goal and admitted-round count, or `null` before the first create and after a clear tombstone. `goal/change` supplies the whole lifecycle value; matching admitted `user/message` events advance `roundsStarted`.",
@@ -4195,6 +5320,781 @@
              "active",
              "pending"
             ]
+           },
+           "tokenUsage": {
+            "description": "Provider-reported usage accumulated across the complete durable log.",
+            "type": "object",
+            "properties": {
+             "uncachedInputTokens": {
+              "type": "number"
+             },
+             "outputTokens": {
+              "type": "number"
+             },
+             "cacheReadTokens": {
+              "type": "number"
+             },
+             "cacheWriteTokens": {
+              "type": "number"
+             }
+            },
+            "required": [
+             "uncachedInputTokens",
+             "outputTokens",
+             "cacheReadTokens",
+             "cacheWriteTokens"
+            ]
+           },
+           "forgeChangeRequests": {
+            "description": "Every change request bound to the Session, hidden ones included, in binding order.",
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "url": {
+               "description": "Web URL as first recorded.",
+               "type": "string"
+              },
+              "origin": {
+               "description": "How the change request became bound.",
+               "type": "string",
+               "enum": [
+                "created",
+                "referenced",
+                "discovered",
+                "tracked"
+               ]
+              },
+              "dismissed": {
+               "description": "Whether a dismissal hides the binding.",
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "url",
+              "origin",
+              "dismissed"
+             ]
+            }
+           },
+           "forgeWorktree": {
+            "description": "The worktree the panel created for the Session while the Session works in it, else null.",
+            "oneOf": [
+             {
+              "type": "null",
+              "const": null
+             },
+             {
+              "type": "object",
+              "properties": {
+               "path": {
+                "description": "Canonical checkout directory.",
+                "type": "string"
+               },
+               "branch": {
+                "description": "Branch created for the checkout.",
+                "type": "string"
+               },
+               "from": {
+                "description": "Requested base: the full name of a local or remote-tracking branch, a short branch name that earlier panels recorded, or null when the checkout started from HEAD of the source checkout.",
+                "oneOf": [
+                 {
+                  "type": "null",
+                  "const": null
+                 },
+                 {
+                  "type": "string"
+                 }
+                ]
+               },
+               "baseCommit": {
+                "description": "Commit object name the branch started from.",
+                "type": "string"
+               },
+               "repositoryRoot": {
+                "description": "Canonical root of the source checkout.",
+                "type": "string"
+               }
+              },
+              "required": [
+               "path",
+               "branch",
+               "from",
+               "baseCommit",
+               "repositoryRoot"
+              ]
+             }
+            ]
+           },
+           "worktree": {
+            "description": "Checkouts recorded in the Session's log, in creation order.",
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "worktree": {
+               "type": "object",
+               "properties": {
+                "path": {
+                 "type": "string",
+                 "description": "Canonical absolute checkout directory in the filesystem provider's execution world."
+                },
+                "branch": {
+                 "type": "string",
+                 "description": "Newly created branch name."
+                },
+                "baseCommit": {
+                 "type": "string",
+                 "description": "Resolved commit object name; repository-local replacement refs can change its checked-out content."
+                },
+                "repositoryRoot": {
+                 "type": "string",
+                 "description": "Canonical root of the source checkout."
+                }
+               },
+               "required": [
+                "path",
+                "branch",
+                "baseCommit",
+                "repositoryRoot"
+               ]
+              },
+              "owned": {
+               "description": "False for a creation inside the fork-inherited prefix.",
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "worktree",
+              "owned"
+             ]
+            }
+           },
+           "forkLineage": {
+            "description": "Branch facts one reader was given for a branch of a shared Session.",
+            "type": "object",
+            "properties": {
+             "origin": {
+              "description": "How the Session came to exist; only `fork` is published under this key.",
+              "type": "string",
+              "const": "fork"
+             },
+             "sourceSessionId": {
+              "description": "Session the branch was cut from.",
+              "type": "string"
+             },
+             "authoredByViewer": {
+              "description": "True when the reader created the branch it is reading.",
+              "type": "boolean"
+             },
+             "workspaceReadOnly": {
+              "description": "True when the branch's workspace stays read-only for its reader.",
+              "type": "boolean"
+             }
+            },
+            "required": [
+             "origin",
+             "sourceSessionId",
+             "authoredByViewer",
+             "workspaceReadOnly"
+            ]
+           },
+           "timeline": {
+            "type": "object",
+            "properties": {
+             "trees": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string"
+                },
+                "title": {
+                 "type": "string"
+                },
+                "description": {
+                 "type": "string"
+                },
+                "tasks": {
+                 "type": "array",
+                 "items": {
+                  "type": "object",
+                  "properties": {
+                   "id": {
+                    "type": "string"
+                   },
+                   "parent": {
+                    "oneOf": [
+                     {
+                      "type": "null",
+                      "const": null
+                     },
+                     {
+                      "type": "string"
+                     }
+                    ]
+                   },
+                   "title": {
+                    "type": "string"
+                   },
+                   "description": {
+                    "type": "string"
+                   },
+                   "status": {
+                    "type": "string",
+                    "enum": [
+                     "pending",
+                     "active",
+                     "paused",
+                     "blocked",
+                     "done",
+                     "retired"
+                    ]
+                   },
+                   "done": {
+                    "type": "array",
+                    "items": [
+                     {
+                      "type": "number"
+                     },
+                     {
+                      "type": "number"
+                     }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                   },
+                   "timeShare": {
+                    "type": "number"
+                   },
+                   "remaining": {
+                    "oneOf": [
+                     {
+                      "type": "null",
+                      "const": null
+                     },
+                     {
+                      "type": "number"
+                     }
+                    ]
+                   },
+                   "mode": {
+                    "type": "string",
+                    "enum": [
+                     "serial",
+                     "parallel"
+                    ]
+                   },
+                   "note": {
+                    "type": "string"
+                   },
+                   "details": {
+                    "type": "string"
+                   },
+                   "priority": {
+                    "oneOf": [
+                     {
+                      "type": "null",
+                      "const": null
+                     },
+                     {
+                      "type": "string",
+                      "const": "P0"
+                     },
+                     {
+                      "type": "string",
+                      "const": "P1"
+                     },
+                     {
+                      "type": "string",
+                      "const": "P2"
+                     },
+                     {
+                      "type": "string",
+                      "const": "P3"
+                     }
+                    ]
+                   },
+                   "createdAt": {
+                    "type": "number"
+                   },
+                   "updatedAt": {
+                    "type": "number"
+                   },
+                   "history": {
+                    "type": "array",
+                    "items": {
+                     "type": "object",
+                     "properties": {
+                      "status": {
+                       "type": "string",
+                       "enum": [
+                        "pending",
+                        "active",
+                        "paused",
+                        "blocked",
+                        "done",
+                        "retired"
+                       ]
+                      },
+                      "title": {
+                       "type": "string"
+                      },
+                      "description": {
+                       "type": "string"
+                      },
+                      "parent": {
+                       "oneOf": [
+                        {
+                         "type": "null",
+                         "const": null
+                        },
+                        {
+                         "type": "string"
+                        }
+                       ]
+                      },
+                      "done": {
+                       "type": "array",
+                       "items": [
+                        {
+                         "type": "number"
+                        },
+                        {
+                         "type": "number"
+                        }
+                       ],
+                       "additionalItems": false,
+                       "minItems": 2,
+                       "maxItems": 2
+                      },
+                      "note": {
+                       "type": "string"
+                      },
+                      "details": {
+                       "type": "string"
+                      },
+                      "priority": {
+                       "oneOf": [
+                        {
+                         "type": "null",
+                         "const": null
+                        },
+                        {
+                         "type": "string",
+                         "const": "P0"
+                        },
+                        {
+                         "type": "string",
+                         "const": "P1"
+                        },
+                        {
+                         "type": "string",
+                         "const": "P2"
+                        },
+                        {
+                         "type": "string",
+                         "const": "P3"
+                        }
+                       ]
+                      },
+                      "at": {
+                       "type": "number"
+                      },
+                      "progress": {
+                       "type": "number"
+                      },
+                      "previousProgress": {
+                       "oneOf": [
+                        {
+                         "type": "null",
+                         "const": null
+                        },
+                        {
+                         "type": "number"
+                        }
+                       ]
+                      },
+                      "weight": {
+                       "type": "number"
+                      }
+                     },
+                     "required": [
+                      "status",
+                      "title",
+                      "description",
+                      "parent",
+                      "done",
+                      "note",
+                      "details",
+                      "priority",
+                      "at",
+                      "progress",
+                      "previousProgress",
+                      "weight"
+                     ]
+                    }
+                   }
+                  },
+                  "required": [
+                   "id",
+                   "parent",
+                   "title",
+                   "description",
+                   "status",
+                   "done",
+                   "timeShare",
+                   "remaining",
+                   "mode",
+                   "note",
+                   "details",
+                   "priority",
+                   "createdAt",
+                   "updatedAt",
+                   "history"
+                  ]
+                 }
+                },
+                "createdAt": {
+                 "type": "number"
+                },
+                "lastTaskUpdate": {
+                 "oneOf": [
+                  {},
+                  {
+                   "type": "number"
+                  }
+                 ]
+                }
+               },
+               "required": [
+                "id",
+                "title",
+                "description",
+                "tasks",
+                "createdAt"
+               ]
+              }
+             },
+             "annotations": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string"
+                },
+                "target": {
+                 "oneOf": [
+                  {
+                   "type": "object",
+                   "properties": {
+                    "kind": {
+                     "type": "string",
+                     "const": "tree"
+                    },
+                    "tree": {
+                     "type": "string"
+                    }
+                   },
+                   "required": [
+                    "kind",
+                    "tree"
+                   ]
+                  },
+                  {
+                   "type": "object",
+                   "properties": {
+                    "kind": {
+                     "type": "string",
+                     "const": "task"
+                    },
+                    "tree": {
+                     "type": "string"
+                    },
+                    "task": {
+                     "type": "string"
+                    }
+                   },
+                   "required": [
+                    "kind",
+                    "tree",
+                    "task"
+                   ]
+                  },
+                  {
+                   "type": "object",
+                   "properties": {
+                    "kind": {
+                     "type": "string",
+                     "const": "report"
+                    },
+                    "report": {
+                     "type": "string"
+                    }
+                   },
+                   "required": [
+                    "kind",
+                    "report"
+                   ]
+                  }
+                 ]
+                },
+                "text": {
+                 "type": "string"
+                },
+                "createdAt": {
+                 "type": "number"
+                },
+                "reply": {
+                 "oneOf": [
+                  {
+                   "type": "null",
+                   "const": null
+                  },
+                  {
+                   "type": "object",
+                   "properties": {
+                    "text": {
+                     "type": "string"
+                    },
+                    "createdAt": {
+                     "type": "number"
+                    }
+                   },
+                   "required": [
+                    "text",
+                    "createdAt"
+                   ]
+                  }
+                 ]
+                },
+                "control": {
+                 "oneOf": [
+                  {},
+                  {
+                   "type": "object",
+                   "properties": {
+                    "action": {
+                     "type": "string",
+                     "enum": [
+                      "pause",
+                      "resume"
+                     ]
+                    },
+                    "delivery": {
+                     "type": "string",
+                     "enum": [
+                      "accepted",
+                      "unknown",
+                      "sending"
+                     ]
+                    },
+                    "outcome": {
+                     "oneOf": [
+                      {
+                       "type": "null",
+                       "const": null
+                      },
+                      {
+                       "type": "object",
+                       "properties": {
+                        "status": {
+                         "type": "string",
+                         "enum": [
+                          "completed",
+                          "applied",
+                          "unavailable",
+                          "answered",
+                          "superseded"
+                         ]
+                        },
+                        "at": {
+                         "type": "number"
+                        }
+                       },
+                       "required": [
+                        "status",
+                        "at"
+                       ]
+                      }
+                     ]
+                    }
+                   },
+                   "required": [
+                    "action",
+                    "delivery",
+                    "outcome"
+                   ]
+                  }
+                 ]
+                }
+               },
+               "required": [
+                "id",
+                "target",
+                "text",
+                "createdAt",
+                "reply"
+               ]
+              }
+             },
+             "activeTreeId": {
+              "oneOf": [
+               {
+                "type": "null",
+                "const": null
+               },
+               {
+                "type": "string"
+               }
+              ]
+             },
+             "reports": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string"
+                },
+                "level": {
+                 "type": "number"
+                },
+                "start": {
+                 "type": "number"
+                },
+                "end": {
+                 "type": "number"
+                },
+                "policy": {
+                 "type": "string"
+                },
+                "children": {
+                 "type": "array",
+                 "items": {
+                  "type": "string"
+                 }
+                },
+                "source": {
+                 "type": "string",
+                 "enum": [
+                  "model",
+                  "no-activity"
+                 ]
+                },
+                "toolCount": {
+                 "type": "number"
+                },
+                "covered": {
+                 "type": "number"
+                },
+                "contextSeq": {
+                 "type": "number"
+                },
+                "summary": {
+                 "type": "object",
+                 "properties": {
+                  "progress": {
+                   "type": "array",
+                   "items": {
+                    "type": "string"
+                   }
+                  },
+                  "uncertainties": {
+                   "type": "array",
+                   "items": {
+                    "type": "string"
+                   }
+                  },
+                  "userActions": {
+                   "type": "array",
+                   "items": {
+                    "type": "string"
+                   }
+                  }
+                 },
+                 "required": [
+                  "progress",
+                  "uncertainties",
+                  "userActions"
+                 ]
+                },
+                "createdAt": {
+                 "oneOf": [
+                  {},
+                  {
+                   "type": "number"
+                  }
+                 ]
+                },
+                "workMs": {
+                 "oneOf": [
+                  {},
+                  {
+                   "type": "number"
+                  }
+                 ]
+                },
+                "ranges": {
+                 "oneOf": [
+                  {},
+                  {
+                   "type": "array",
+                   "items": {
+                    "type": "array",
+                    "items": [
+                     {
+                      "type": "number"
+                     },
+                     {
+                      "type": "number"
+                     }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                   }
+                  }
+                 ]
+                }
+               },
+               "required": [
+                "id",
+                "level",
+                "start",
+                "end",
+                "policy",
+                "children",
+                "source",
+                "toolCount",
+                "covered",
+                "contextSeq",
+                "summary"
+               ]
+              }
+             },
+             "error": {
+              "oneOf": [
+               {
+                "type": "null",
+                "const": null
+               },
+               {
+                "type": "string"
+               }
+              ]
+             }
+            },
+            "required": [
+             "trees",
+             "annotations",
+             "activeTreeId",
+             "reports",
+             "error"
+            ]
            }
           }
          }
@@ -4218,185 +6118,6 @@
    },
    "required": [
     "items"
-   ]
-  },
-  "SessionModelCatalogResult": {
-   "type": "object",
-   "properties": {
-    "default": {
-     "type": "object",
-     "properties": {
-      "provider": {
-       "type": "string"
-      },
-      "model": {
-       "type": "string"
-      },
-      "reasoningEffort": {
-       "type": "string"
-      }
-     },
-     "required": [
-      "provider",
-      "model"
-     ]
-    },
-    "routableProviders": {
-     "description": "Provider routes with at least one currently available catalog model.",
-     "type": "array",
-     "items": {
-      "type": "string"
-     }
-    },
-    "groups": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "properties": {
-       "id": {
-        "type": "string"
-       },
-       "name": {
-        "type": "string"
-       },
-       "models": {
-        "type": "array",
-        "items": {
-         "type": "object",
-         "properties": {
-          "id": {
-           "type": "string"
-          },
-          "name": {
-           "type": "string"
-          },
-          "description": {
-           "type": "string"
-          },
-          "reasoning": {
-           "type": "object",
-           "properties": {
-            "efforts": {
-             "type": "array",
-             "items": {
-              "type": "object",
-              "properties": {
-               "id": {
-                "type": "string"
-               },
-               "name": {
-                "type": "string"
-               },
-               "description": {
-                "type": "string"
-               }
-              },
-              "required": [
-               "id",
-               "name"
-              ]
-             }
-            },
-            "defaultEffort": {
-             "type": "string"
-            }
-           },
-           "required": [
-            "efforts"
-           ]
-          },
-          "badge": {
-           "description": "Provider-authored label shown beside the name; display data only.",
-           "type": "object",
-           "properties": {
-            "text": {
-             "description": "One literal, or translations keyed by lowercase language id with a required English entry.",
-             "oneOf": [
-              {
-               "type": "string"
-              },
-              {
-               "allOf": [
-                {
-                 "type": "object",
-                 "properties": {
-                  "en": {
-                   "type": "string"
-                  }
-                 },
-                 "required": [
-                  "en"
-                 ]
-                },
-                {
-                 "type": "object",
-                 "additionalProperties": {
-                  "type": "string"
-                 }
-                }
-               ]
-              }
-             ]
-            },
-            "tone": {
-             "description": "Emphasis of the label.",
-             "type": "string",
-             "enum": [
-              "neutral",
-              "info",
-              "success",
-              "warning"
-             ]
-            }
-           },
-           "required": [
-            "text",
-            "tone"
-           ]
-          }
-         },
-         "required": [
-          "id",
-          "name"
-         ]
-        }
-       }
-      },
-      "required": [
-       "id",
-       "name",
-       "models"
-      ]
-     }
-    },
-    "failures": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "properties": {
-       "id": {
-        "type": "string"
-       },
-       "name": {
-        "type": "string"
-       },
-       "message": {
-        "type": "string"
-       }
-      },
-      "required": [
-       "id",
-       "name",
-       "message"
-      ]
-     }
-    }
-   },
-   "required": [
-    "default",
-    "routableProviders",
-    "groups",
-    "failures"
    ]
   },
   "SessionPromptRequest": {
@@ -4727,6 +6448,185 @@
     "skills"
    ]
   },
+  "ModelsCatalogResult": {
+   "type": "object",
+   "properties": {
+    "default": {
+     "type": "object",
+     "properties": {
+      "provider": {
+       "type": "string"
+      },
+      "model": {
+       "type": "string"
+      },
+      "reasoningEffort": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "provider",
+      "model"
+     ]
+    },
+    "routableProviders": {
+     "description": "Provider routes with at least one currently available catalog model.",
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "groups": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "models": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "name": {
+           "type": "string"
+          },
+          "description": {
+           "type": "string"
+          },
+          "reasoning": {
+           "type": "object",
+           "properties": {
+            "efforts": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "id": {
+                "type": "string"
+               },
+               "name": {
+                "type": "string"
+               },
+               "description": {
+                "type": "string"
+               }
+              },
+              "required": [
+               "id",
+               "name"
+              ]
+             }
+            },
+            "defaultEffort": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "efforts"
+           ]
+          },
+          "badge": {
+           "description": "Provider-authored label shown beside the name; display data only.",
+           "type": "object",
+           "properties": {
+            "text": {
+             "description": "One literal, or translations keyed by lowercase language id with a required English entry.",
+             "oneOf": [
+              {
+               "type": "string"
+              },
+              {
+               "allOf": [
+                {
+                 "type": "object",
+                 "properties": {
+                  "en": {
+                   "type": "string"
+                  }
+                 },
+                 "required": [
+                  "en"
+                 ]
+                },
+                {
+                 "type": "object",
+                 "additionalProperties": {
+                  "type": "string"
+                 }
+                }
+               ]
+              }
+             ]
+            },
+            "tone": {
+             "description": "Emphasis of the label.",
+             "type": "string",
+             "enum": [
+              "success",
+              "neutral",
+              "info",
+              "warning"
+             ]
+            }
+           },
+           "required": [
+            "text",
+            "tone"
+           ]
+          }
+         },
+         "required": [
+          "id",
+          "name"
+         ]
+        }
+       }
+      },
+      "required": [
+       "id",
+       "name",
+       "models"
+      ]
+     }
+    },
+    "failures": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "message": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "name",
+       "message"
+      ]
+     }
+    }
+   },
+   "required": [
+    "default",
+    "routableProviders",
+    "groups",
+    "failures"
+   ]
+  },
   "AccountCancelSignInAttemptId": {
    "type": "string"
   },
@@ -4775,13 +6675,13 @@
          "type": "string",
          "enum": [
           "failed",
+          "expired",
           "cancelled",
           "initializing",
           "waiting-browser",
           "exchanging",
           "committing",
-          "succeeded",
-          "expired"
+          "succeeded"
          ]
         },
         "authorizeUrl": {
@@ -5149,13 +7049,13 @@
          "type": "string",
          "enum": [
           "failed",
+          "expired",
           "cancelled",
           "initializing",
           "waiting-browser",
           "exchanging",
           "committing",
-          "succeeded",
-          "expired"
+          "succeeded"
          ]
         },
         "authorizeUrl": {
@@ -5255,13 +7155,13 @@
          "type": "string",
          "enum": [
           "failed",
+          "expired",
           "cancelled",
           "initializing",
           "waiting-browser",
           "exchanging",
           "committing",
-          "succeeded",
-          "expired"
+          "succeeded"
          ]
         },
         "authorizeUrl": {
@@ -5371,13 +7271,13 @@
          "type": "string",
          "enum": [
           "failed",
+          "expired",
           "cancelled",
           "initializing",
           "waiting-browser",
           "exchanging",
           "committing",
-          "succeeded",
-          "expired"
+          "succeeded"
          ]
         },
         "authorizeUrl": {
@@ -5410,6 +7310,36 @@
     "links",
     "attempt"
    ]
+  },
+  "FileReferencesListAgentId": {
+   "type": "string"
+  },
+  "FileReferencesListQuery": {
+   "type": "string"
+  },
+  "FileReferencesListResult": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string",
+      "description": "User-facing path accepted by normal prompts and filesystem tools."
+     },
+     "kind": {
+      "description": "Directories keep completion open; files finish the mention.",
+      "type": "string",
+      "enum": [
+       "file",
+       "directory"
+      ]
+     }
+    },
+    "required": [
+     "path",
+     "kind"
+    ]
+   }
   },
   "CommandsExecuteAgentId": {
    "type": "string"
