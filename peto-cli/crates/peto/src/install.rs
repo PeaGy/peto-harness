@@ -152,7 +152,8 @@ pub fn has_engine() -> bool {
         || ENGINE_ID.is_none_or(|id| engine_folder(id).is_ok_and(|folder| folder.join("engine.json").is_file()))
 }
 
-fn program_path() -> Result<PathBuf> {
+/// Where the installed program lives.
+pub fn program_path() -> Result<PathBuf> {
     let data = data_directory()?;
     Ok(data.parent().unwrap_or(&data).join("bin").join(format!("{COMMAND}.exe")))
 }

@@ -59,17 +59,43 @@ enum Action {
     Help,
 }
 
-#[tokio::main]
-async fn main() -> ExitCode {
+fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let runtime = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            eprintln!("peto: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
     let outcome = match parse(&arguments) {
-        Ok(action) => run(action).await,
+        Ok(Action::Open { folder, start }) => {
+            runtime.block_on(async { open(working_directory(folder.as_deref())?, start).await })
+        }
+        Ok(action) => runtime.block_on(run(action)).map(|()| None),
         Err(error) => Err(error),
     };
+    // The connections to the engine close here, so that it lets go of the session before the new version opens it.
+    runtime.shutdown_timeout(Duration::from_secs(2));
     match outcome {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(None) => ExitCode::SUCCESS,
+        Ok(Some(arguments)) => relaunch(&arguments),
         Err(error) => {
             eprintln!("peto: {error:#}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Opens the version just installed in this terminal and leaves with its exit code, as the old `peto` did.
+fn relaunch(arguments: &[String]) -> ExitCode {
+    let started =
+        install::program_path().and_then(|program| Ok(std::process::Command::new(program).args(arguments).status()?));
+    match started {
+        Ok(status) => ExitCode::from(status.code().and_then(|code| u8::try_from(code).ok()).unwrap_or(1)),
+        Err(error) => {
+            let hint = tr("Gõ peto --resume để mở lại phiên.", "Type peto --resume to open the session again.");
+            eprintln!("peto: {} ({error:#}). {hint}", tr("Không mở được bản mới", "Cannot open the new version"));
             ExitCode::FAILURE
         }
     }
@@ -111,7 +137,7 @@ fn parse(arguments: &[String]) -> Result<Action> {
 
 async fn run(action: Action) -> Result<()> {
     match action {
-        Action::Open { folder, start } => open(working_directory(folder.as_deref())?, start).await,
+        Action::Open { .. } => unreachable!("main opens a window itself"),
         Action::EngineServe => engine::serve().await,
         Action::EngineStatus => {
             match engine::status(&Engine::locate()?).await? {
@@ -189,7 +215,8 @@ async fn install_here(source: &Source) -> Result<Outcome> {
     outcome
 }
 
-async fn open(cwd: String, start: Start) -> Result<()> {
+/// Runs the window. Returns the arguments to open the new version with, when an update asked for that.
+async fn open(cwd: String, start: Start) -> Result<Option<Vec<String>>> {
     if !install::has_engine() {
         install_here(&Source::server()?).await?;
         if !install::has_engine() {
@@ -228,7 +255,7 @@ async fn open(cwd: String, start: Start) -> Result<()> {
             tokio::select! {
                 alive = receive(&mut messages, &mut batch) => {
                     if !alive {
-                        return Ok(());
+                        return Ok(None);
                     }
                     batch.drain(..).for_each(|message| app.handle(message));
                     break;
@@ -240,7 +267,10 @@ async fn open(cwd: String, start: Start) -> Result<()> {
             }
         }
     }
-    Ok(())
+    if app.relaunch.is_some() {
+        input::stop_reading();
+    }
+    Ok(app.relaunch.take())
 }
 
 /// Puts the terminal back however the program ends.

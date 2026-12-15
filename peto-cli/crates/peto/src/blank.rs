@@ -48,6 +48,11 @@ impl Blank {
         }
     }
 
+    /// Whether the open session is still this folder's unused one.
+    pub fn holds(&self) -> bool {
+        self.record.is_some()
+    }
+
     /// The session has a message now, or another was opened.
     pub fn release(&mut self) {
         if let Some(record) = self.record.take() {

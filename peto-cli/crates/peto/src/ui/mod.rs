@@ -578,8 +578,10 @@ fn picker_rows(app: &App, picker: &Picker, width: usize, height: usize) -> Rows 
     } else {
         vec![plain(clean(&picker.query), theme.text), plain("█", theme.primary)]
     };
-    rows.push((Line::from(query), None));
-    rows.push((Line::default(), None));
+    if picker.searchable() {
+        rows.push((Line::from(query), None));
+        rows.push((Line::default(), None));
+    }
     let choices = picker.visible();
     if choices.is_empty() {
         rows.push((Line::from(plain(tr("Không thấy gì khớp.", "Nothing matches."), theme.muted)), None));

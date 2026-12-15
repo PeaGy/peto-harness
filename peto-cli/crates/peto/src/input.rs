@@ -109,21 +109,42 @@ fn parse_color(text: &str) -> Option<[u8; 3]> {
 }
 
 /// Reads input on its own thread until the receiver is gone, after the events that were already read.
+/// Set to stop the reader before another program reads this console.
+static STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static READER: std::sync::Mutex<Option<std::thread::JoinHandle<()>>> = std::sync::Mutex::new(None);
+/// How often an idle reader looks whether it should stop.
+const IDLE_CHECK: Duration = Duration::from_millis(50);
+
+/// Stops reading the console and waits until the reader has let go of it, so that no key meant for the next program is
+/// taken.
+pub fn stop_reading() {
+    STOP.store(true, std::sync::atomic::Ordering::Relaxed);
+    if let Some(reader) = READER.lock().ok().and_then(|mut reader| reader.take()) {
+        let _ = reader.join();
+    }
+}
+
 pub fn read_into<T: From<Input> + Send + 'static>(sender: UnboundedSender<T>, early: Vec<Event>) {
-    std::thread::spawn(move || {
+    let reader = std::thread::spawn(move || {
         let mut run = Run::default();
         for input in early.into_iter().flat_map(|event| run.add(event)).collect::<Vec<_>>() {
             let _ = sender.send(input.into());
         }
         loop {
+            if STOP.load(std::sync::atomic::Ordering::Relaxed) {
+                return;
+            }
             let gap = match run.keys.len() {
-                0 => Duration::ZERO,
+                0 => IDLE_CHECK,
                 _ if run.looks_pasted() => PASTE_GAP,
                 _ => KEY_GAP,
             };
             let Ok(waiting) = event::poll(gap) else { return };
             let mut inputs = if waiting { vec![] } else { run.finish() };
             if inputs.is_empty() {
+                if !waiting {
+                    continue;
+                }
                 let Ok(event) = event::read() else { return };
                 inputs = run.add(event);
             }
@@ -134,6 +155,9 @@ pub fn read_into<T: From<Input> + Send + 'static>(sender: UnboundedSender<T>, ea
             }
         }
     });
+    if let Ok(mut slot) = READER.lock() {
+        *slot = Some(reader);
+    }
 }
 
 /// Text keys read since the console queue was last empty.

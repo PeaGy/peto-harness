@@ -210,6 +210,10 @@ pub struct App {
     pub newer: Option<String>,
     /// What a running update is doing.
     pub installing: Option<String>,
+    /// The version an update installed during this window.
+    installed: Option<String>,
+    /// Arguments to open the new version with, in this terminal, once this window has closed.
+    pub relaunch: Option<Vec<String>>,
     pub connecting: Option<Instant>,
     pub turn_started: Option<Instant>,
     pub account: Option<api::AccountGetStateResult>,
@@ -274,6 +278,8 @@ impl App {
             notice: None,
             newer: None,
             installing: None,
+            installed: None,
+            relaunch: None,
             connecting: None,
             turn_started: None,
             account: None,
@@ -562,9 +568,8 @@ impl App {
                     }
                     Ok(Installed::Installed(version)) => {
                         self.newer = None;
-                        let hint = tr("Thoát rồi mở lại để dùng.", "Leave and open it again to use it.");
-                        self.session
-                            .notice(&format!("{} {version}. {hint}", tr("Đã cài bản", "Installed version")), false);
+                        self.installed = Some(version);
+                        self.offer_restart();
                     }
                     Err(error) => self.session.notice(&error, true),
                 }
@@ -1304,6 +1309,10 @@ impl App {
                 self.select_model(provider, model, Some(choice.id));
             }
             Kind::Permissions => self.run_engine_command(format!("/permission {}", choice.id)),
+            Kind::Restart if choice.id == "now" => self.restart(),
+            Kind::Restart => {
+                self.note(tr("Bản mới chạy từ lần mở peto sau.", "The new version runs from the next start."))
+            }
             Kind::Sessions => {
                 if let Some(row) = self.sessions.iter().find(|row| row.id == choice.id) {
                     let (id, cwd) = (row.id.clone(), row.cwd.clone());
@@ -1370,6 +1379,9 @@ impl App {
             return self
                 .note(tr("Bản đang phát triển không tự cập nhật.", "A development build does not update itself."));
         }
+        if self.installed.is_some() {
+            return self.offer_restart();
+        }
         if self.installing.is_some() {
             return;
         }
@@ -1382,6 +1394,61 @@ impl App {
             };
             let _ = messages.send(Msg::Installed(work.await.map_err(|error| format!("{error:#}"))));
         });
+    }
+
+    /// Asks whether to open the version just installed now, as the old `peto` did.
+    fn offer_restart(&mut self) {
+        let Some(version) = self.installed.clone() else { return };
+        let installed = format!("{} {version}.", tr("Đã cài bản", "Installed version"));
+        if self.session.running {
+            let hint = tr(
+                "Peto làm xong thì gõ /update để mở lại bằng bản mới.",
+                "When Peto is done, type /update to reopen in it.",
+            );
+            return self.session.notice(&format!("{installed} {hint}"), false);
+        }
+        if self.overlay.is_some() {
+            let hint = tr("Gõ /update để mở lại bằng bản mới.", "Type /update to reopen in it.");
+            return self.session.notice(&format!("{installed} {hint}"), false);
+        }
+        let choice = |id: &str, label: &str, detail: &str| Choice {
+            id: id.into(),
+            label: label.into(),
+            detail: detail.into(),
+            group: String::new(),
+            current: false,
+        };
+        let choices = vec![
+            choice(
+                "now",
+                tr("Mở lại ngay", "Reopen now"),
+                tr("tiếp tục phiên này ở bản mới", "continue this session in it"),
+            ),
+            choice(
+                "later",
+                tr("Để sau", "Later"),
+                tr("bản mới chạy từ lần mở peto sau", "it runs from the next start"),
+            ),
+        ];
+        let title = format!("{} {version}", tr("Đã cài bản", "Installed version"));
+        self.overlay = Some(Overlay::Picker(Picker::new(Kind::Restart, &title, choices)));
+    }
+
+    /// Closes this window so that the new version opens in the same terminal, on the same session.
+    fn restart(&mut self) {
+        if self.session.running {
+            return self.note(tr(
+                "Peto đang làm dở. Xong việc thì gõ /update để mở lại.",
+                "Peto is still working. Type /update when it is done.",
+            ));
+        }
+        let mut arguments = vec!["-C".to_string(), self.cwd.clone()];
+        // An unused session is not resumed: the new window takes it over as this folder's unused one.
+        if !self.session.id.is_empty() && !self.blank.holds() {
+            arguments.extend(["--resume".to_string(), self.session.id.clone()]);
+        }
+        self.relaunch = Some(arguments);
+        self.quit = true;
     }
 
     /// Asks in the background whether an update exists.
@@ -1863,6 +1930,30 @@ mod tests {
         assert_eq!(selection.text(&rows), "$ cargo test\nĐã đạt.");
         let selection = Selection { from: (1, 3), to: (1, 4) };
         assert_eq!(selection.text(&rows), "Đã");
+    }
+
+    #[test]
+    fn offers_to_reopen_after_an_update() {
+        let (sender, _messages) = tokio::sync::mpsc::unbounded_channel();
+        let mut app = App::new("C:/du-an".into(), Start::default(), &crate::ui::theme::DARK, None, sender);
+        app.session.id = "phien-1".into();
+        app.handle(Msg::Installed(Ok(Installed::Installed("1.0.0-dev.6".into()))));
+        let Some(Overlay::Picker(picker)) = &app.overlay else { panic!("chưa hỏi mở lại") };
+        assert_eq!((picker.kind, picker.choices[0].id.as_str()), (Kind::Restart, "now"));
+        let now = picker.choices[0].clone();
+        app.chosen(Kind::Restart, now.clone());
+        assert!(app.quit);
+        let expected = ["-C", "C:/du-an", "--resume", "phien-1"].map(String::from).to_vec();
+        assert_eq!(app.relaunch, Some(expected));
+
+        // While Peto works, closing would leave the turn behind; /update asks again later.
+        let (sender, _messages) = tokio::sync::mpsc::unbounded_channel();
+        let mut app = App::new("C:/du-an".into(), Start::default(), &crate::ui::theme::DARK, None, sender);
+        app.session.running = true;
+        app.handle(Msg::Installed(Ok(Installed::Installed("1.0.0-dev.6".into()))));
+        assert!(app.overlay.is_none());
+        app.chosen(Kind::Restart, now);
+        assert!(!app.quit && app.relaunch.is_none());
     }
 
     #[test]

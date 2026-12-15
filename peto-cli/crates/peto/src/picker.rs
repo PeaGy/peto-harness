@@ -7,6 +7,8 @@ pub enum Kind {
     Effort,
     Sessions,
     Permissions,
+    /// After an update: open the new version now or later.
+    Restart,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -41,6 +43,11 @@ impl Picker {
         Picker { kind, title: title.into(), query: String::new(), choices, selected }
     }
 
+    /// Short lists of answers take no search words.
+    pub fn searchable(&self) -> bool {
+        self.kind != Kind::Restart
+    }
+
     pub fn visible(&self) -> Vec<&Choice> {
         let query = fold(&self.query.to_lowercase());
         let words: Vec<&str> = query.split_whitespace().collect();
@@ -60,6 +67,7 @@ impl Picker {
             KeyCode::Down if count > 0 => self.selected = (self.selected + 1) % count,
             KeyCode::PageUp => self.selected = self.selected.saturating_sub(10),
             KeyCode::PageDown => self.selected = (self.selected + 10).min(count.saturating_sub(1)),
+            KeyCode::Backspace | KeyCode::Char(_) if !self.searchable() => {}
             KeyCode::Backspace => {
                 self.query.pop();
                 self.selected = 0;
