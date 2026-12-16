@@ -46,8 +46,8 @@ A build given to anyone must not keep talking to DeepSeek. Each item below is on
   can recommend an update channel or enable experimental plugins.
 - **DeepSeek chat import.** Off (DSH 0.3.0-rc.1 merge): the General settings row offers the signed-in account as its
   source, which is a Peto account here.
-- **Computer Use.** Built in and off by default since the DSH 0.3.0-rc.2 merge (`packages/bundle/web-app/cua.patch.yml`,
-  switch in Plugins). It contacts no server. A Windows installer build compiles its helpers and needs
+- **Computer Use.** Built in since the DSH 0.3.0-rc.2 merge and on by default since 0.3.0-rc.3, as upstream (the owner's
+  choice, 2026-12-16; `packages/bundle/web-app/cua.patch.yml`, switch in Plugins). It contacts no server. A Windows installer build compiles its helpers and needs
   the .NET 10 SDK, the Visual C++ tools and PowerShell 7 (`pwsh`).
   `packages/computer-use/cua-windows/src/guidance.ts` adds Peto's working rules after live runs on 2026-12-15: a
   covered window may return an old picture, ask which application owns a window instead of requesting every one, keep
