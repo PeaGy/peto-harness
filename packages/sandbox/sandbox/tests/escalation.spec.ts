@@ -117,6 +117,18 @@ describe('approveEscalation', () => {
     })
   })
 
+  it('offers a session grant bound to the standing and target modes', async () => {
+    const seen: unknown[] = []
+    const sessionGrant = { scope: { kind: 'command' as const, command: 'pytest' }, keys: ['narrow', 'wide'] as [string, string] }
+    await approveEscalation(req({ sessionGrant }), ingredients({ approver: approver('allowed-once', r => seen.push(r)) }))
+    expect(seen[0]).toMatchObject({ sessionGrant: {
+      scope: { kind: 'command', command: 'pytest' },
+      keys: ['sandbox:read-only>workspace-write:narrow', 'sandbox:read-only>workspace-write:wide'],
+    } })
+    await approveEscalation(req(), ingredients({ approver: approver('allowed-once', r => seen.push(r)) }))
+    expect(seen[1]).not.toHaveProperty('sessionGrant')
+  })
+
   it('names the execution host and its directory in the audit reason and the prompt', async () => {
     const seen: unknown[] = []
     const host = { name: 'Build host', directory: '/srv/build' }

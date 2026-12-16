@@ -410,14 +410,14 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     methods: [
       {
         signature: 'setPolicy(agent: Agent, policy: ApprovalPolicy): void',
-        description: 'Switch one live agent\'s policy and queue the transition for its next model step. Session initialization uses setApprovalPolicy directly because there is no previously visible policy to change.',
+        description: 'Switch one live agent\'s policy, forget its session grants, and queue the transition for its next model step. Session initialization uses setApprovalPolicy directly because there is no previously visible policy to change.',
         parameters: [{ name: 'agent', description: 'the live agent whose policy is changing.' }, { name: 'policy', description: 'the new effective policy.' }],
       },
       {
         signature: 'async request(req: ApprovalRequest): Promise<ApprovalOutcome>',
-        description: 'Ask the composed answerers to decide one readonly same-process request. The service borrows the request, agent, session, and live signal directly. The request requires an open turn because the audit pair must be enclosed by the durable log\'s commit/replay boundary; an idle ask rejects before appending anything. The answerer phase always produces an outcome: an aborted signal yields `\'cancelled\'`, a missing or throwing answerer yields `\'unavailable\'` (fail closed), and a rogue non-vocabulary return value is normalized to `\'unavailable\'`. A failure that prevents either audit append from committing still rejects because returning an unlogged decision would violate the pair. Session contains post-commit observer failures, so an authoritative append cannot reject the request or suppress its matching audit event.',
-        parameters: [{ name: 'req', description: 'the pending decision (agent, tool identity, reason, signal).' }],
-        returns: 'the closed outcome; `\'allowed-once\'` is the only grant.',
+        description: 'Ask the composed answerers to decide one readonly same-process request. The service borrows the request, agent, session, and live signal directly. The request requires an open turn because the audit pair must be enclosed by the durable log\'s commit/replay boundary; an idle ask rejects before appending anything. The answerer phase always produces an outcome: an aborted signal yields `\'cancelled\'`, a missing or throwing answerer yields `\'unavailable\'` (fail closed), and a rogue non-vocabulary return value is normalized to `\'unavailable\'`. A failure that prevents either audit append from committing still rejects because returning an unlogged decision would violate the pair. Session contains post-commit observer failures, so an authoritative append cannot reject the request or suppress its matching audit event.\n\nA request that offers a session grant is allowed without reaching an answerer when an earlier `\'allowed-session\'` answer of the same session covers it. The audit pair is written either way.',
+        parameters: [{ name: 'req', description: 'the pending decision (agent, tool identity, reason, optional session grant, signal).' }],
+        returns: 'the closed outcome; `\'allowed-once\'` is the only grant, also for a request a session grant covers.',
         throws: ['when no turn is open or either audit event fails before the session append commit point.'],
       },
       {
@@ -6273,8 +6273,8 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
   },
   {
     key: 'workspaceChanges',
-    summary: 'Serves the summaries and file comparisons the recorder keeps for live Sessions.',
-    description: 'Serves the summaries and file comparisons the recorder keeps for live Sessions.',
+    summary: 'Serves the summaries and file comparisons the recorder keeps for live Sessions, and undoes file-tool edits.',
+    description: 'Serves the summaries and file comparisons the recorder keeps for live Sessions, and undoes file-tool edits.',
     methods: [
       {
         signature: 'summary(sessionId: SessionId, seq: number): WorkspaceChangesSummary | undefined',
@@ -6288,6 +6288,18 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [{ name: 'sessionId', description: 'the Session that appended the event.' }, { name: 'seq', description: 'the event\'s sequence number.' }, { name: 'index', description: 'the file\'s index in the summary\'s `files`.' }, { name: 'signal', description: 'cancels the reads.' }],
         returns: 'the comparison, or undefined once its Session was disposed, when this Host never recorded it, or when no file has that index.',
         throws: ['when a snapshot read fails for a live Session.'],
+      },
+      {
+        signature: 'undoable(sessionId: SessionId): Promise<WorkspaceUndoTurn[]>',
+        description: 'List the turns whose file-tool edits can be undone.',
+        parameters: [{ name: 'sessionId', description: 'the Session to read.' }],
+        returns: 'the turns newest first; empty when this Host recorded no undoable edit for the Session.',
+      },
+      {
+        signature: 'undo(sessionId: SessionId, turn: number): Promise<WorkspaceUndoResult | \'busy\' | undefined>',
+        description: 'Return every file-tool edit from one turn onward to its content before that turn, and tell the Session\'s agent which files changed. The conversation itself is not rewound.',
+        parameters: [{ name: 'sessionId', description: 'the Session whose edits are undone.' }, { name: 'turn', description: 'the first turn to undo, as listed by {@link undoable}.' }],
+        returns: 'the outcome, `busy` while a turn is open, or undefined when the turn is not listed.',
       },
     ],
   },
@@ -6692,9 +6704,9 @@ export const EVENT_API: readonly EventApiEntry[] = [
   {
     name: 'approval/request',
     mode: 'waterfall',
-    signature: '\'approval/request\'( this: Scoped<Agent>, req: ApprovalRequestEvent, next: () => Promise<ApprovalOutcome>, ): Promise<ApprovalOutcome>',
+    signature: '\'approval/request\'( this: Scoped<Agent>, req: ApprovalRequestEvent, next: () => Promise<ApprovalAnswer>, ): Promise<ApprovalAnswer>',
     summary: 'Ask composed answerers for one decision.',
-    description: 'Ask composed answerers for one decision. Return an outcome to claim the request or call `next()` to delegate. Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.',
+    description: 'Ask composed answerers for one decision. Return an outcome to claim the request or call `next()` to delegate. `allowed-session` is meaningful only for a request that offers `sessionGrant`; otherwise it counts as `allowed-once`. Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.',
     parameters: [{ name: 'req', description: 'pending approval request.' }],
   },
   {
@@ -7682,6 +7694,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type ApiSessionAgentResult = {\n    readonly agent: Agent;\n} | {\n    readonly error: ApiSessionAgentError;\n};',
   },
   {
+    name: 'ApprovalAnswer',
+    declaration: 'export type ApprovalAnswer = ApprovalOutcome | \'allowed-session\';',
+  },
+  {
+    name: 'ApprovalGrantScope',
+    declaration: 'export type ApprovalGrantScope = {\n    readonly kind: \'command\';\n    readonly command: string;\n} | {\n    readonly kind: \'exact-command\';\n} | {\n    readonly kind: \'directory\';\n    readonly directory: string;\n};',
+  },
+  {
     name: 'ApprovalOutcome',
     declaration: 'export type ApprovalOutcome = \'allowed-once\' | \'rejected\' | \'cancelled\' | \'unavailable\';',
   },
@@ -7695,7 +7715,11 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'ApprovalRequestEvent',
-    declaration: 'export interface ApprovalRequestEvent {\n    readonly agent: Agent;\n    readonly toolName: string;\n    readonly callId?: ToolCallId;\n    readonly reason?: string;\n    readonly displayReason?: {\n        readonly en: string;\n        readonly [locale: string]: string;\n    };\n    readonly signal?: AbortSignal;\n}',
+    declaration: 'export interface ApprovalRequestEvent {\n    readonly agent: Agent;\n    readonly toolName: string;\n    readonly callId?: ToolCallId;\n    readonly reason?: string;\n    readonly displayReason?: {\n        readonly en: string;\n        readonly [locale: string]: string;\n    };\n    readonly sessionGrant?: ApprovalSessionGrant;\n    readonly signal?: AbortSignal;\n}',
+  },
+  {
+    name: 'ApprovalSessionGrant',
+    declaration: 'export interface ApprovalSessionGrant {\n    readonly scope: ApprovalGrantScope;\n    readonly keys: readonly [\n        string,\n        ...string[]\n    ];\n}',
   },
   {
     name: 'ArchiveSessionOptions',
@@ -14288,6 +14312,22 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'WorkspaceUnarchiveSessionRequest',
     declaration: 'export interface WorkspaceUnarchiveSessionRequest {\n    readonly sessionId: SessionId;\n}',
+  },
+  {
+    name: 'WorkspaceUndoBlock',
+    declaration: 'export type WorkspaceUndoBlock = \'changed\' | \'oversized\' | \'failed\';',
+  },
+  {
+    name: 'WorkspaceUndoFile',
+    declaration: 'export interface WorkspaceUndoFile {\n    path: string;\n    display: string;\n    effect: \'restore\' | \'delete\';\n    blocked?: WorkspaceUndoBlock;\n}',
+  },
+  {
+    name: 'WorkspaceUndoResult',
+    declaration: 'export interface WorkspaceUndoResult {\n    turn: number;\n    restored: WorkspaceUndoFile[];\n    skipped: WorkspaceUndoFile[];\n}',
+  },
+  {
+    name: 'WorkspaceUndoTurn',
+    declaration: 'export interface WorkspaceUndoTurn {\n    turn: number;\n    files: WorkspaceUndoFile[];\n    others: string[];\n}',
   },
   {
     name: 'WorkspaceUnpinSessionRequest',

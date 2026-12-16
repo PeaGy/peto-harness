@@ -141,6 +141,29 @@ export function sandboxPermissionsDescription(subject: string): string {
 export type EscalationOutcome = 'allowed-once' | 'rejected' | 'cancelled' | 'unavailable'
 
 /**
+ * What the user allows when they extend one escalation to the rest of the session — structurally identical to the
+ * approval seam's `ApprovalGrantScope`.
+ */
+export type EscalationGrantScope =
+  /** One program with its leading subcommand, with any further arguments. */
+  | { readonly kind: 'command'; readonly command: string }
+  /** The same command text in the same directory. */
+  | { readonly kind: 'exact-command' }
+  /** File changes by the file tools in one directory and everything below it. */
+  | { readonly kind: 'directory'; readonly directory: string }
+
+/** A session grant the tool layer offers with an escalation. */
+export interface EscalationSessionGrant {
+  /** What the prompt tells the user they allow. */
+  readonly scope: EscalationGrantScope
+  /**
+   * Identities of the escalated action: the first names {@link scope}, the rest name wider scopes that include the
+   * action. {@link approveEscalation} adds the standing and target modes, so a grant never crosses a mode switch.
+   */
+  readonly keys: readonly [string, ...string[]]
+}
+
+/**
  * The minimal approval-request shape {@link approveEscalation} needs —
  * structurally the approval seam's `ApprovalService`, generic over the agent
  * type `A` and call-id type `C` so this package resolves escalations through
@@ -150,7 +173,7 @@ export type EscalationOutcome = 'allowed-once' | 'rejected' | 'cancelled' | 'una
 export interface EscalationApprover<A = object, C = string> {
   /**
    * Ask the human to approve one action, resolving to a closed outcome.
-   * @param req - the audit request with optional localized displayReason and presentation lifetime signal.
+   * @param req - the audit request with optional localized displayReason, session grant, and presentation lifetime signal.
    * @returns the human's decision as a closed {@link EscalationOutcome}.
    */
   request(req: {
@@ -159,6 +182,7 @@ export interface EscalationApprover<A = object, C = string> {
     callId: C
     reason: string
     displayReason?: { readonly en: string; readonly [locale: string]: string }
+    sessionGrant?: EscalationSessionGrant
     signal?: AbortSignal
   }): Promise<EscalationOutcome>
 }
@@ -206,6 +230,15 @@ export interface EscalationRequest {
    * host. The approval is asked on this host either way, before the call reaches that machine.
    */
   host?: EscalationHost
+  /** The session grant to offer; absent when only a one-shot approval makes sense. */
+  sessionGrant?: EscalationSessionGrant
+}
+
+/** Bind a grant's keys to the mode transition it was approved for. */
+function withModes(grant: EscalationSessionGrant, from: SandboxMode, to: string): EscalationSessionGrant {
+  const bind = (key: string): string => `sandbox:${from}>${to}:${key}`
+  const [first, ...wider] = grant.keys
+  return { scope: grant.scope, keys: [bind(first), ...wider.map(bind)] }
 }
 
 /**
@@ -221,7 +254,7 @@ export interface EscalationRequest {
  * @returns the granted mode, consumed by the one call that asked.
  */
 export async function approveEscalation<A, C>(request: EscalationRequest, approval: EscalationApproval<A, C>): Promise<SandboxMode> {
-  const { requestedMode: mode, effectiveMode, justification, subject, host } = request
+  const { requestedMode: mode, effectiveMode, justification, subject, host, sessionGrant } = request
   if (mode === effectiveMode || (WIDER_MODES[mode] ?? []).includes(effectiveMode)) return effectiveMode
   // Widening is an EXECUTION check against the call's effective mode —
   // deliberately not a schema constraint (the enum is the closed target
@@ -254,6 +287,7 @@ export async function approveEscalation<A, C>(request: EscalationRequest, approv
       ? `escalate sandbox to ${mode}: ${justification}`
       : `escalate sandbox to ${mode} on ${host.name} in ${host.directory}: ${justification}`,
     displayReason: escalationDisplayReason(mode, justification, host),
+    ...sessionGrant === undefined ? {} : { sessionGrant: withModes(sessionGrant, effectiveMode, mode) },
     ...approval.signal ? { signal: approval.signal } : {},
   })
   switch (outcome) {

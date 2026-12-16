@@ -15,11 +15,12 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { ToolArgsError } from '@deepseek-ai/dsh-tools'
 import type { ToolExecution } from '@deepseek-ai/dsh-tools'
-import type { SandboxExecutionPolicy, SandboxMode } from '@deepseek-ai/dsh-sandbox'
+import type { EscalationSessionGrant, SandboxExecutionPolicy, SandboxMode } from '@deepseek-ai/dsh-sandbox'
 import { ESCALATION_TARGETS, approveEscalation, escalationHintMarker, sandboxDenialMarker, sandboxPermissionsDescription, validateEscalationArgs } from '@deepseek-ai/dsh-sandbox'
 import type { SandboxPolicyService } from '@deepseek-ai/dsh-sandbox-policy'
 import { FsError } from '@deepseek-ai/dsh-fs'
 import type { CallFileSelection } from './exec-host.ts'
+import { directorySessionGrant } from './session-grant.ts'
 
 /** The two escalation arguments a mutating tool may carry (advertised only under a confining backend). */
 export interface FsEscalationArgs {
@@ -90,13 +91,17 @@ export class FsSandboxController {
    * own paths. Its approval is asked on this host before the call runs on that
    * machine, and the prompt names the exec host and the directory the call
    * runs in.
+   *
+   * A local call that names one file also offers a grant for the rest of the
+   * session over that file's directory.
    * @param toolName - the mutating tool's name, for the approval audit trail.
    * @param args - the call's escalation arguments.
    * @param exec - the tool-execution context (agent, callId, signal).
+   * @param filePath - the single file the call changes, as the model wrote it; absent for a call that may change several.
    * @returns the policy, or undefined under an unsandboxed backend.
    */
   async resolvePolicy(
-    toolName: string, args: FsEscalationArgs, exec: ToolExecution,
+    toolName: string, args: FsEscalationArgs, exec: ToolExecution, filePath?: string,
   ): Promise<SandboxExecutionPolicy | undefined> {
     // The schema omits both fields without a sandboxing filesystem; reject them before pairing checks.
     if (this.escalationModes.length === 0 && (args.sandbox_permissions !== undefined || (args.justification ?? '').trim() !== '')) {
@@ -104,7 +109,7 @@ export class FsSandboxController {
     }
     const target = exec.host
     const standingPolicy = this.policy?.resolve({ ...exec.agent ? { session: exec.agent.session } : {} })
-    const mode = await this.approvedMode(toolName, args, exec, standingPolicy)
+    const mode = await this.approvedMode(toolName, args, exec, standingPolicy, filePath)
     const policy = mode === undefined ? standingPolicy : { ...standingPolicy as SandboxExecutionPolicy, mode }
     return target === undefined ? policy : await this.selection.sandbox(exec, target, policy)
   }
@@ -116,10 +121,12 @@ export class FsSandboxController {
    * @param args - the call's escalation arguments.
    * @param exec - the tool-execution context (agent, callId, signal, host).
    * @param standingPolicy - the Session's standing policy, or undefined under an unsandboxed backend.
+   * @param filePath - the single file the call changes, if it names exactly one.
    * @returns the granted mode, or undefined when the call asks for none beyond its standing mode.
    */
   private async approvedMode(
     toolName: string, args: FsEscalationArgs, exec: ToolExecution, standingPolicy: SandboxExecutionPolicy | undefined,
+    filePath: string | undefined,
   ): Promise<SandboxMode | undefined> {
     if (args.sandbox_permissions !== undefined && args.sandbox_permissions === standingPolicy?.mode) return undefined
     const justification = args.sandbox_permissions === undefined && args.justification?.trim() === ''
@@ -128,6 +135,11 @@ export class FsSandboxController {
     validateEscalationArgs(args.sandbox_permissions, justification)
     if (args.sandbox_permissions === undefined || args.justification === undefined) return undefined
     const target = exec.host
+    let sessionGrant: EscalationSessionGrant | undefined
+    if (target === undefined && filePath !== undefined) {
+      const files = await this.selection.files(exec)
+      sessionGrant = directorySessionGrant(files.fs.processPath(await files.fs.resolve(filePath, files.resolveOptions)))
+    }
     return approveEscalation(
       {
         requestedMode: args.sandbox_permissions,
@@ -135,6 +147,7 @@ export class FsSandboxController {
         effectiveMode: (standingPolicy as SandboxExecutionPolicy).mode,
         subject: 'operation',
         ...target === undefined ? {} : { host: await this.selection.escalationHost(exec, target) },
+        ...sessionGrant === undefined ? {} : { sessionGrant },
       },
       {
         approver: this.ctx.get('approval'),

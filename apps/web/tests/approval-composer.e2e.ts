@@ -160,7 +160,7 @@ describe.each(MODE === 'record' ? ['button'] as const : ['button', 'keyboard'] a
       await page.setViewportSize(original)
     }
 
-    if (method === 'button') await panel.getByRole('button', { name: 'Allow once' }).click()
+    if (method === 'button') await panel.getByRole('button', { name: 'Allow', exact: true }).click()
     else {
       await scroll.focus()
       await page.keyboard.press('Enter')

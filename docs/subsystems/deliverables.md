@@ -110,10 +110,64 @@ type WorkspaceFileDiff =
   | { kind: 'oversized'; path: string; display: string }
 ```
 
+## `WorkspaceUndoBlock` — why undo leaves a file alone
+
+```ts type-equiv
+/**
+ * Why undo leaves a file alone: `changed` when its content is not what the undone turns left, `oversized` when a
+ * side was too large to keep, and `failed` when the write itself failed.
+ */
+type WorkspaceUndoBlock = 'changed' | 'oversized' | 'failed'
+```
+
+## `WorkspaceUndoFile` — one file undo would change
+
+```ts type-equiv
+/** One file undo would return to its earlier content. */
+interface WorkspaceUndoFile {
+  /** Path relative to the Session working directory of the turn that first changed it, or an absolute Host path outside it. */
+  path: string
+  /** Label; see {@link WorkspaceChangedFile.display}. */
+  display: string
+  /** `restore` writes the earlier content back, also for a file deleted since; `delete` removes a file the undone turns created. */
+  effect: 'restore' | 'delete'
+  /** Present when undo leaves this file alone. */
+  blocked?: WorkspaceUndoBlock
+}
+```
+
+## `WorkspaceUndoTurn` — the preview of one undo
+
+```ts type-equiv
+/** What returning to the start of one turn would do, over every file-tool edit from that turn onward. */
+interface WorkspaceUndoTurn {
+  /** The first turn undone. */
+  turn: number
+  /** Files in `display` order. */
+  files: WorkspaceUndoFile[]
+  /** Labels of files those turns changed without a file tool, such as through a shell command; undo never touches them. */
+  others: string[]
+}
+```
+
+## `WorkspaceUndoResult` — the outcome of one undo
+
+```ts type-equiv
+/** Outcome of one undo. */
+interface WorkspaceUndoResult {
+  /** The first turn undone. */
+  turn: number
+  /** Files now at their content before that turn. */
+  restored: WorkspaceUndoFile[]
+  /** Files left alone, each with its `blocked` reason. */
+  skipped: WorkspaceUndoFile[]
+}
+```
+
 ## `WorkspaceChanges` — the Host service serving summaries and comparisons
 
 ```ts type-equiv
-/** Serves the summaries and file comparisons the recorder keeps for live Sessions. */
+/** Serves the summaries and file comparisons the recorder keeps for live Sessions, and undoes file-tool edits. */
 interface WorkspaceChanges {
   /**
    * The summary announced by one `workspace/changes` event.
@@ -132,12 +186,26 @@ interface WorkspaceChanges {
    * @throws when a snapshot read fails for a live Session.
    */
   diff(sessionId: SessionId, seq: number, index: number, signal: AbortSignal): Promise<WorkspaceFileDiff | undefined>
+  /**
+   * List the turns whose file-tool edits can be undone.
+   * @param sessionId - the Session to read.
+   * @returns the turns newest first; empty when this Host recorded no undoable edit for the Session.
+   */
+  undoable(sessionId: SessionId): Promise<WorkspaceUndoTurn[]>
+  /**
+   * Return every file-tool edit from one turn onward to its content before that turn, and tell the Session's agent
+   * which files changed. The conversation itself is not rewound.
+   * @param sessionId - the Session whose edits are undone.
+   * @param turn - the first turn to undo, as listed by {@link undoable}.
+   * @returns the outcome, `busy` while a turn is open, or undefined when the turn is not listed.
+   */
+  undo(sessionId: SessionId, turn: number): Promise<WorkspaceUndoResult | 'busy' | undefined>
 }
 ```
 
 ## Durable events and the served summary
 
-`tool-present` declaration-merges `deliverables/presented: { turn; callId; files: PresentedFile[] }` into `SessionEventMap`, appended once per successful final `present` result. `workspace-changes` merges `workspace/changes: { turn }`, appended when a top-level turn stops; the summary that event announced is not in the log but is returned by `workspaceChanges.summary(sessionId, seq)` for the event's sequence until the Session is disposed, so a conversation reopened after a Host restart has no changed-files card for its earlier turns. `workspaceChanges.diff(sessionId, seq, index, signal)` compares one listed file on the same terms. A later event for the same turn replaces the earlier one, so a client keeps only the latest. The generated [persistence catalog](../persistence-catalog.md#deliverablespresented--log-only) records both declaration sites. Neither event reaches the model.
+`tool-present` declaration-merges `deliverables/presented: { turn; callId; files: PresentedFile[] }` into `SessionEventMap`, appended once per successful final `present` result. `workspace-changes` merges `workspace/changes: { turn }`, appended when a top-level turn stops; the summary that event announced is not in the log but is returned by `workspaceChanges.summary(sessionId, seq)` for the event's sequence until the Session is disposed, so a conversation reopened after a Host restart has no changed-files card for its earlier turns. `workspaceChanges.diff(sessionId, seq, index, signal)` compares one listed file on the same terms. `undoable(sessionId)` and `undo(sessionId, turn)` use the copies taken around file-tool edits to return files to their content before a turn; the undo appends no event of its own, and its notice to the agent is an ordinary sourced `user/message`. A later event for the same turn replaces the earlier one, so a client keeps only the latest. The generated [persistence catalog](../persistence-catalog.md#deliverablespresented--log-only) records both declaration sites. Neither event reaches the model.
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
@@ -151,7 +219,7 @@ Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnp
 
 ### `ctx.workspaceChanges` — `WorkspaceChanges`
 
-Serves the summaries and file comparisons the recorder keeps for live Sessions.
+Serves the summaries and file comparisons the recorder keeps for live Sessions, and undoes file-tool edits.
 
 ```ts cordis-catalog
 /**
@@ -172,6 +240,22 @@ summary(sessionId: SessionId, seq: number): WorkspaceChangesSummary | undefined
  * @throws when a snapshot read fails for a live Session.
  */
 diff(sessionId: SessionId, seq: number, index: number, signal: AbortSignal): Promise<WorkspaceFileDiff | undefined>
+
+/**
+ * List the turns whose file-tool edits can be undone.
+ * @param sessionId - the Session to read.
+ * @returns the turns newest first; empty when this Host recorded no undoable edit for the Session.
+ */
+undoable(sessionId: SessionId): Promise<WorkspaceUndoTurn[]>
+
+/**
+ * Return every file-tool edit from one turn onward to its content before that turn, and tell the Session's agent
+ * which files changed. The conversation itself is not rewound.
+ * @param sessionId - the Session whose edits are undone.
+ * @param turn - the first turn to undo, as listed by {@link undoable}.
+ * @returns the outcome, `busy` while a turn is open, or undefined when the turn is not listed.
+ */
+undo(sessionId: SessionId, turn: number): Promise<WorkspaceUndoResult | 'busy' | undefined>
 ```
 
 Types: [SessionId](core.md)

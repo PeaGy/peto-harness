@@ -6,7 +6,8 @@
  * announced by a `workspace/changes` Session event that carries only the turn
  * number; summaries and comparisons are served through the `workspaceChanges`
  * service until the Session is disposed. Outside a git repository, or without
- * git, the summary lists file-tool edits only.
+ * git, the summary lists file-tool edits only. The same captures let a client
+ * undo the file-tool edits of finished turns.
  */
 import { homedir, tmpdir } from 'node:os'
 import type { Context } from '@deepseek-ai/cordis'
@@ -17,13 +18,22 @@ import type {} from '@deepseek-ai/dsh-subprocess'
 import type {} from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-working-directory'
 import type { FsTarget } from '@deepseek-ai/dsh-fs'
+import { createUserMessage, type ContextFormed } from '@deepseek-ai/dsh-llm'
 import { GitRunner } from './git.ts'
 import { TurnRecorder } from './recorder.ts'
-import type { WorkspaceChanges } from './types.ts'
+import type { WorkspaceChanges, WorkspaceUndoFile, WorkspaceUndoResult } from './types.ts'
 
 export type {
   WorkspaceChangedFile, WorkspaceChanges, WorkspaceChangesSummary, WorkspaceDiffHunk, WorkspaceFileDiff,
+  WorkspaceUndoBlock, WorkspaceUndoFile, WorkspaceUndoResult, WorkspaceUndoTurn,
 } from './types.ts'
+
+declare module '@deepseek-ai/dsh-llm' {
+  interface MessageSourceMap {
+    /** Tells the agent that the user undid file-tool edits. */
+    'workspace-undo': { kind: 'workspace-undo' } & ContextFormed
+  }
+}
 
 /** Stable Loader identity. */
 export const name = 'workspace-changes'
@@ -61,6 +71,26 @@ export const Config: z<Config> = z.object({
 function eligible(session: Session): string | undefined {
   const { cwd, origin, delegationDepth } = session.header
   return origin === 'subagent' || (delegationDepth ?? 0) > 0 ? undefined : cwd
+}
+
+/** Paths one notice names per group; the rest are counted. */
+const NOTICE_PATHS = 20
+
+/** Model-facing account of an undo, or undefined when no file changed. */
+function undoNotice({ restored, skipped }: WorkspaceUndoResult): string | undefined {
+  if (restored.length === 0) return undefined
+  const group = (label: string, files: readonly WorkspaceUndoFile[]): string[] => {
+    if (files.length === 0) return []
+    const more = files.length > NOTICE_PATHS ? ` and ${files.length - NOTICE_PATHS} more` : ''
+    return [`${label}: ${files.slice(0, NOTICE_PATHS).map(file => file.path).join(', ')}${more}.`]
+  }
+  return [
+    'The user undid your recent file edits. The conversation still shows them, but these files changed on disk.',
+    ...group('Returned to earlier content', restored.filter(file => file.effect === 'restore')),
+    ...group('Deleted because you had created them', restored.filter(file => file.effect === 'delete')),
+    ...group('Left as they are', skipped),
+    'Read a file again before you change it, and do not repeat the undone edits unless the user asks.',
+  ].join(' ')
 }
 
 /**
@@ -118,6 +148,18 @@ export function apply(ctx: Context, config: Config): void {
   const service: WorkspaceChanges = {
     summary: (sessionId, seq) => byId.get(sessionId)?.summary(seq),
     diff: (sessionId, seq, index, signal) => byId.get(sessionId)?.diff(seq, index, signal) ?? Promise.resolve(undefined),
+    undoable: sessionId => byId.get(sessionId)?.undoable() ?? Promise.resolve([]),
+    undo: async (sessionId, turn) => {
+      const result = await byId.get(sessionId)?.undo(turn)
+      if (result === undefined || result === 'busy') return result
+      const notice = undoNotice(result)
+      if (notice !== undefined) {
+        ctx.get('agents')?.get(sessionId)?.inject(createUserMessage({
+          content: [{ type: 'text', text: notice }], source: { kind: 'workspace-undo', form: 'notice', summary: `The user undid ${result.restored.length} file edit(s).` },
+        }))
+      }
+      return result
+    },
   }
   ctx.provide('workspaceChanges', service)
   let runner: Promise<GitRunner | null> | undefined
@@ -137,7 +179,7 @@ export function apply(ctx: Context, config: Config): void {
       // The Session's directory now; `workspace-root/change` events report later moves.
       recorder = new TurnRecorder(session, ctx.get('workingDirectory')?.get(session) ?? original, {
         git: gitRunner(), tempRoot: tmpdir(), maxFiles: config.maxFiles,
-        maxFileBytes: config.maxFileBytes, diffTimeoutMs: config.diffTimeoutMs,
+        maxFileBytes: config.maxFileBytes, diffTimeoutMs: config.diffTimeoutMs, fs: ctx.fs,
         warn: (message) => { ctx.logger.warn(message) },
       })
       recorders.set(session, recorder)

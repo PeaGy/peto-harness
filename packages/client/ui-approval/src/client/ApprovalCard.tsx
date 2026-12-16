@@ -88,7 +88,7 @@ function ApprovalFlow(props: FactoryComponentPropsOf<'conversation.approval.card
               className={css.remember}
               checked={remembered}
               disabled={answered}
-              label={subject === undefined ? t('rememberChoice') : t('rememberChoiceForApp')}
+              label={remember.label ?? (subject === undefined ? t('rememberChoice') : t('rememberChoiceForApp'))}
               onChange={setRemembered}
             />
           )}

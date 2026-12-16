@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-This plugin summarizes which files each top-level turn changed, with per-file line counts, and serves each listed file's turn-start and turn-end comparison. Git snapshots of the working tree at turn start and turn end are diffed; every file a file tool edits is copied whole before its first edit and again at turn end, covering the files git does not. Without a repository or git, only file-tool edits are listed. The Session log receives one `workspace/changes` event naming the turn; summaries and comparisons stay on the Host until the Session is disposed. The Web changed-files card renders them.
+This plugin summarizes which files each top-level turn changed, with per-file line counts, and serves each listed file's turn-start and turn-end comparison. It compares git snapshots from turn start and turn end, and whole copies taken around each file-tool edit for files git does not cover. Without a repository or git, only file-tool edits are listed. The Session log receives one `workspace/changes` event naming the turn; summaries and comparisons stay on the Host until the Session is disposed. The Web changed-files card renders them. A client can also undo the file-tool edits of finished turns.
 
 ## Table of Contents
 
@@ -49,6 +49,13 @@ The recorder follows each Host move of the Session's directory: a turn that star
 
 The intent listeners capture every add, update, delete, and move target of `apply_patch` after policy admission and before provider mutation; a move captures both ends. Review compares each path against its first baseline and lists net changes, including the completed effects of a stopped patch. Calls bound to a non-local tool environment are not captured, because they change that environment's files rather than the Session directory.
 
+<a id="undo"></a>
+### Undo file-tool edits
+
+`ctx.workspaceChanges.undoable(sessionId)` lists the finished turns whose file-tool edits can be undone, newest first. Each entry previews a return to the start of that turn: the files to restore or delete over that turn and every later one, the files undo would leave alone, and `others`, the files those turns changed without a file tool. `undo(sessionId, turn)` performs it and reports the restored and the skipped files; it returns `busy` while a turn is open.
+
+Undo writes the exact captured bytes back, also for a file deleted since, and deletes a file the undone turns created. It leaves a file alone and reports `changed` when the file no longer holds what the last undone turn left or when it changed between those turns, `oversized` when a side exceeded `maxFileBytes`, and `failed` when the write failed. Each write is guarded by the version read before the comparison. Undo never touches shell changes, and it does not rewind the conversation.
+
 -----
 
 <a id="understand-the-implementation"></a>
@@ -75,11 +82,25 @@ Git runs through the `subprocess` capability with a scrubbed environment, `GIT_C
 <a id="model-experience"></a>
 ## Model Experience
 
-None, as the recorder appends a log-only `workspace/changes` event that only clients read and registers nothing model-facing.
+### Undo notice
+
+#### What the model sees
+
+Recording a turn adds nothing to a model request. After an undo that changed at least one file, the next model step receives one user message from the source `workspace-undo`. It names up to 20 paths per group and counts the rest; the `Returned to earlier content`, `Deleted because you had created them`, and `Left as they are` sentences appear only when their group has files.
+
+##### Undo notice
+
+```markdown
+The user undid your recent file edits. The conversation still shows them, but these files changed on disk. Returned to earlier content: <paths>. Deleted because you had created them: <paths>. Left as they are: <paths>. Read a file again before you change it, and do not repeat the undone edits unless the user asks.
+```
+
+#### Token effect
+
+One short retained message per undo that changed a file; none otherwise.
 
 #### KV Cache effect
 
-Nothing here enters a model request, so provider cache reuse is unaffected.
+Append-only after retained history; the reusable request prefix is unchanged.
 
 ## Known Limitations and Deferred Work
 
@@ -95,6 +116,7 @@ Nothing here enters a model request, so provider cache reuse is unaffected.
 - Every file-tool edit copies its whole file once per turn, up to `maxFileBytes`, even for paths the snapshots also cover; the copies go with the Session's temporary directory.
 - A comparison serves the listed file's complete text to the client, including ignored files, repository files above the working directory, and files outside the workspace; the summary route serves only paths, counts, and the directory the turn started in. A deployment that must keep such content on the Host composes this plugin out.
 - A comparison that degrades to whole-file replacement carries every line of both sides, up to twice `maxFileBytes`.
+- Undo covers only edits captured in this Host process while the Session lives. After a Host restart nothing can be undone, there is no redo, empty directories left by a deleted file remain, and edits by subagents are not captured.
 - Windows paths keep native separators in `path`; `display` is always slash-separated.
 
 <a id="dev-note"></a>

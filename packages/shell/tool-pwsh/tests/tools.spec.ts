@@ -788,6 +788,19 @@ describe('sandbox escalation through ctx.approval', () => {
     expect(bash.modes).toEqual(['workspace-write', 'danger-full-access'])
   })
 
+  it('runs later invocations of an allowed program without asking again', async () => {
+    const { ctx, bash } = await setupSandboxed(true)
+    const agent = await sandboxAgent()
+    const prompted = vi.fn((request: { sessionGrant?: { scope: unknown } }) => { void request; return Promise.resolve('allowed-session' as const) })
+    ctx.on('approval/request', prompted)
+    for (const command of ['pytest -q a', 'pytest -q b', 'Copy-Item a b', 'Copy-Item a b']) {
+      const result = await call(ctx, 'pwsh', { ...escalate, command }, agent)
+      expect(result.isError, text(result)).toBe(false)
+    }
+    expect(prompted.mock.calls.map(([request]) => request.sessionGrant?.scope)).toEqual([{ kind: 'command', command: 'pytest' }, { kind: 'exact-command' }])
+    expect(bash.modes).toEqual(['workspace-write', 'workspace-write', 'workspace-write', 'workspace-write'])
+  })
+
   it('omits sandbox facts the executor did not acquire from the canonical result', async () => {
     const { ctx } = await setupSandboxed()
     const result = await call(ctx, 'pwsh', {

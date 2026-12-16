@@ -20,9 +20,21 @@
 /deliverables/workspacefilediff-one-file-s-comparison:
   en: f46c513203b5c4b3
   zh: 5462c4ab3370d719
+/deliverables/workspaceundoblock-why-undo-leaves-a-file-alone:
+  en: 848e9c5793fd7db2
+  zh: 7ec78a57776850ec
+/deliverables/workspaceundofile-one-file-undo-would-change:
+  en: 51fab99bd0ed4e18
+  zh: e5cbccd2c0c8b563
+/deliverables/workspaceundoturn-the-preview-of-one-undo:
+  en: a76cd7b08fce04bc
+  zh: 51fb5618e59d45bb
+/deliverables/workspaceundoresult-the-outcome-of-one-undo:
+  en: 665e86271bd9f975
+  zh: 42a61438f81d58e5
 /deliverables/workspacechanges-the-host-service-serving-summaries-and-comparisons:
   en: d83ba5599b57425a
   zh: 23fdbccf9173221d
 /deliverables/durable-events-and-the-served-summary:
-  en: 138e4540efe09196
-  zh: 3c50c4e650b19194
+  en: 7714c405e80cb11a
+  zh: af1fe964b52797b4

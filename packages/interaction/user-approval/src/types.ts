@@ -31,6 +31,32 @@ export function ApprovalRequestId(id: string): ApprovalRequestId {
  */
 export type ApprovalOutcome = 'allowed-once' | 'rejected' | 'cancelled' | 'unavailable'
 
+/**
+ * What an answerer may return. `allowed-session` allows the request and every later request of the same session
+ * that its {@link ApprovalSessionGrant} covers; the asker still receives `allowed-once` for each of them.
+ */
+export type ApprovalAnswer = ApprovalOutcome | 'allowed-session'
+
+/** What one `allowed-session` answer covers, as the prompt states it to the user. */
+export type ApprovalGrantScope =
+  /** One program with its leading subcommand, such as `dotnet build`, with any further arguments. */
+  | { readonly kind: 'command'; readonly command: string }
+  /** The same command text in the same directory. */
+  | { readonly kind: 'exact-command' }
+  /** File changes by the file tools in one directory and everything below it. */
+  | { readonly kind: 'directory'; readonly directory: string }
+
+/** The session grant an asker offers with a request. */
+export interface ApprovalSessionGrant {
+  /** What the user allows by answering `allowed-session`. */
+  readonly scope: ApprovalGrantScope
+  /**
+   * Opaque identities compared only for equality. An `allowed-session` answer remembers the first; a request is
+   * covered when any of its keys is remembered, so a key list can name wider grants that include the request.
+   */
+  readonly keys: readonly [string, ...string[]]
+}
+
 declare module '@deepseek-ai/dsh-session/types' {
   interface SessionEventMap {
     /**
@@ -50,11 +76,15 @@ declare module '@deepseek-ai/dsh-session/types' {
     /**
      * The outcome of a prior `approval/asked` (same `id`) — log-only audit.
      * Exactly one per ask, appended when the outcome is known: a decision, a
-     * cancellation, or the fail-closed `'unavailable'`.
+     * cancellation, or the fail-closed `'unavailable'`. `sessionGrant` is
+     * present when the decision concerns a session grant: `created` when the
+     * user allowed the request for the rest of the session, `used` when an
+     * earlier grant decided it without a prompt.
      */
     'approval/decided': {
       id: ApprovalRequestId
       outcome: ApprovalOutcome
+      sessionGrant?: 'created' | 'used'
     }
   }
 }
@@ -71,6 +101,8 @@ export interface ApprovalRequestEvent {
   readonly reason?: string
   /** Localized presentation only; never persisted in approval audit events. */
   readonly displayReason?: { readonly en: string; readonly [locale: string]: string }
+  /** The session grant the user may choose; absent when only a one-shot decision is possible. */
+  readonly sessionGrant?: ApprovalSessionGrant
   /** Cancellation lifetime of the pending request. */
   readonly signal?: AbortSignal
 }
@@ -79,7 +111,9 @@ declare module '@deepseek-ai/cordis' {
   interface Events {
     /**
      * Ask composed answerers for one decision. Return an outcome to claim the
-     * request or call `next()` to delegate. Scope-filtered dispatch
+     * request or call `next()` to delegate. `allowed-session` is meaningful only
+     * for a request that offers `sessionGrant`; otherwise it counts as
+     * `allowed-once`. Scope-filtered dispatch
      * (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.
      * @param req - pending approval request.
      * @mode waterfall
@@ -87,7 +121,7 @@ declare module '@deepseek-ai/cordis' {
     'approval/request'(
       this: Scoped<Agent>,
       req: ApprovalRequestEvent,
-      next: () => Promise<ApprovalOutcome>,
-    ): Promise<ApprovalOutcome>
+      next: () => Promise<ApprovalAnswer>,
+    ): Promise<ApprovalAnswer>
   }
 }

@@ -22,6 +22,8 @@ export {
 } from './escalation.ts'
 export type {
   EscalationApproval,
+  EscalationGrantScope,
+  EscalationSessionGrant,
   EscalationApprover,
   EscalationHost,
   EscalationOutcome,

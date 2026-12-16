@@ -9,7 +9,8 @@ import {
   blobText, diffTrees, gitlinkPaths, ignoredPaths, locateGitWorkspace, snapshotTree, treeBlob, type GitRunner, type GitWorkspace,
 } from './git.ts'
 import { canonicalPath, compareDisplay, displayPathOf, durablePathOf, isInside, isTemporaryPath, temporaryRoots, toPosix } from './paths.ts'
-import type { WorkspaceChangedFile, WorkspaceChangesSummary, WorkspaceFileDiff } from './types.ts'
+import type { WorkspaceChangedFile, WorkspaceChangesSummary, WorkspaceFileDiff, WorkspaceUndoResult, WorkspaceUndoTurn } from './types.ts'
+import { UndoLedger, type UndoEntry, type UndoHost } from './undo.ts'
 
 /** Facts shared by every recorder of one plugin instance. */
 export interface RecorderEnvironment {
@@ -23,6 +24,8 @@ export interface RecorderEnvironment {
   maxFileBytes: number
   /** Milliseconds a line comparison may run before it degrades to whole-file replacement. */
   diffTimeoutMs: number
+  /** Filesystem that undo writes through. */
+  fs: UndoHost['fs']
   /** Failure reporter; a failed turn records nothing and the next turn retries. */
   warn: (message: string) => void
 }
@@ -85,11 +88,14 @@ interface TurnState {
   attemptedAfterSeq: number
   /** Sequence of the latest appended event, or -1. */
   recordedAfterSeq: number
+  /** Labels of files the latest record listed that no file tool captured. */
+  others: readonly string[]
 }
 
 function freshState(turn: number, cwd: string): TurnState {
   return {
     turn, cwd, paths: undefined, baseline: null, captures: new Map(), lastToolResultSeq: -1, attemptedAfterSeq: -1, recordedAfterSeq: -1,
+    others: [],
   }
 }
 
@@ -126,6 +132,9 @@ export class TurnRecorder {
   /** Records by the sequence of the event that announced them. */
   private readonly records = new Map<number, TurnRecord>()
   private readonly lifetime = new AbortController()
+  private readonly ledger = new UndoLedger()
+  /** Whether a turn is open, which refuses an undo. */
+  private turnOpen = false
 
   constructor(
     private readonly session: Session,
@@ -151,6 +160,7 @@ export class TurnRecorder {
     const cwd = this.cwd
     const state = freshState(turn, cwd)
     this.state = state
+    this.turnOpen = true
     void this.enqueue(async (signal) => {
       try {
         this.host ??= { home: await canonicalPath(homedir()), temporaryRoots: await temporaryRoots() }
@@ -205,13 +215,42 @@ export class TurnRecorder {
   }
 
   /**
-   * Record after `turn/end` unless a record was already attempted after the turn's last tool result.
+   * Record after `turn/end` unless a record was already attempted after the turn's last tool result, then keep the
+   * turn's file-tool edits for undo.
    * @param turn - the turn number from `turn/end`.
    */
   end(turn: number): void {
     const state = this.state
-    if (turn !== state.turn || state.attemptedAfterSeq >= state.lastToolResultSeq) return
-    void this.enqueue(signal => this.record(state, signal))
+    if (turn !== state.turn) return
+    this.turnOpen = false
+    if (state.attemptedAfterSeq < state.lastToolResultSeq) void this.enqueue(signal => this.record(state, signal))
+    void this.enqueue(() => this.keepForUndo(state))
+  }
+
+  /**
+   * List the turns whose file-tool edits can be undone, after pending work settled.
+   * @returns the turns newest first.
+   */
+  undoable(): Promise<WorkspaceUndoTurn[]> {
+    return this.exclusive(() => this.ledger.list(path => this.present(path)))
+  }
+
+  /**
+   * Undo the file-tool edits from one turn onward. A turn that opens meanwhile waits for the restore before its tools run.
+   * @param turn - the first turn to undo.
+   * @returns the outcome, `busy` while a turn is open, or undefined for a turn that is not listed.
+   */
+  undo(turn: number): Promise<WorkspaceUndoResult | 'busy' | undefined> {
+    return this.exclusive(async () => {
+      if (this.turnOpen) return 'busy'
+      return this.ledger.restore(turn, {
+        fs: this.env.fs,
+        capture: path => this.present(path),
+        // The user, not the model, asks for these writes, and each returns a file to content it already held.
+        policy: { mode: 'danger-full-access', workspaceRoot: this.cwd },
+        warn: this.env.warn,
+      }, this.lifetime.signal)
+    })
   }
 
   /** Resolves once every queued snapshot, capture, and record has settled. */
@@ -278,6 +317,39 @@ export class TurnRecorder {
     })
     this.chain = run
     return run
+  }
+
+  /** Run one task in queue order and hand its result or failure to the caller; later work does not see the failure. */
+  private exclusive<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.chain.then(() => {
+      this.lifetime.signal.throwIfAborted()
+      return task()
+    })
+    this.chain = run.then(() => {}, () => {})
+    return run
+  }
+
+  /** The present content of a path; anything but a regular or absent file counts as content that matches nothing. */
+  private async present(absolute: string): Promise<Capture> {
+    const capture = await captureFile(absolute, join(await this.scratchDir(), 'captures'), this.env.maxFileBytes)
+    return capture ?? { kind: 'oversized' }
+  }
+
+  /** Keep a finished turn's file-tool edits with the content each path had when the turn ended. */
+  private async keepForUndo(state: TurnState): Promise<void> {
+    const { paths, baseline } = state
+    if (paths === undefined) return
+    const root = baseline === null || baseline === 'failed' ? paths.cwd : baseline.workspace.root
+    const files = new Map<string, UndoEntry>()
+    for (const [absolute, before] of state.captures) {
+      if (!isInside(root, absolute) && isTemporaryPath(absolute, paths.temporaryRoots)) continue
+      const after = await this.present(absolute)
+      if (sameCapture(before, after)) continue
+      files.set(absolute, {
+        path: durablePathOf(absolute, paths.cwd), display: displayPathOf(absolute, paths.cwd, root, paths.home), before, after,
+      })
+    }
+    this.ledger.add(state.turn, files, state.others)
   }
 
   /** A failure after disposal is expected cancellation and stays silent. */
@@ -367,6 +439,8 @@ export class TurnRecorder {
       if (after === undefined || sameCapture(before, after)) continue
       listed.set(absolute, await this.compared(paths, root, absolute, before, after))
     }
+    state.others = [...listed].filter(([absolute]) => !state.captures.has(absolute))
+      .slice(0, this.env.maxFiles).map(([, entry]) => entry.file.display)
     const sorted = [...listed.values()].sort((a, b) => compareDisplay(a.file, b.file))
     // An empty list after an earlier in-turn record supersedes that record.
     if (sorted.length === 0 && state.recordedAfterSeq < 0) return

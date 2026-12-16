@@ -112,7 +112,7 @@ export function applyWriteTool(ctx: Context, sandbox: FsSandboxController, withE
       // Resolve the per-call sandbox policy (approved mode > session override
       // > backend default, plus the session cwd root) BEFORE anything executes;
       // an escalating call throws its distinct text on any non-grant.
-      const policy = await sandbox.resolvePolicy('write', args, exec)
+      const policy = await sandbox.resolvePolicy('write', args, exec, input.filePath)
       const files = await selection.files(exec)
       const target = await files.fs.resolve(input.filePath, files.resolveOptions)
       // Single-slot decision: the policy plugin produces createIfAbsent/

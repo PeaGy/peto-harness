@@ -31,7 +31,7 @@ import type { EscalationHost, SandboxExecutionPolicy, SandboxMode } from '@deeps
 import { ESCALATION_TARGETS, approveEscalation, sandboxPermissionsDescription, validateEscalationArgs } from '@deepseek-ai/dsh-sandbox'
 import { subprocessSpawnFailure } from '@deepseek-ai/dsh-subprocess'
 import type { SandboxPolicyService } from '@deepseek-ai/dsh-sandbox-policy'
-import { DSH_ENV_PREFIX } from '@deepseek-ai/dsh-shell'
+import { DSH_ENV_PREFIX, commandSessionGrant } from '@deepseek-ai/dsh-shell'
 import type { ShellExecRequest, ShellExecSpec, ShellExecution, ShellRunResult } from '@deepseek-ai/dsh-shell'
 import { processJob, processOutcome, processSources, ringDelta } from './background.ts'
 import type { ProcessJobHooks } from './background.ts'
@@ -294,18 +294,24 @@ export function apply(ctx: Context, config: Config = {}): void {
    * ingredients; {@link validateBashArgs} has already rejected the fields when
    * no sandboxing executor advertises them. The shared policy resolver is
    * required whenever the executor advertises confinement, so a split
-   * composition fails at tool-plugin load.
+   * composition fails at tool-plugin load. A call on this host also offers the
+   * user a grant for the rest of the session; a call on an execution host does not.
    */
   const approveBashEscalation = (
     mode: string,
     justification: string,
+    { command, workdir }: BashToolArgs,
     exec: ToolExecution,
     standingPolicy: SandboxExecutionPolicy | undefined,
     host?: EscalationHost,
   ): Promise<SandboxMode> => {
     const effectiveMode = (standingPolicy as SandboxExecutionPolicy).mode
+    const current = exec.agent === undefined ? undefined : ctx.workingDirectory.get(exec.agent.session)
     return approveEscalation(
-      { requestedMode: mode, justification, effectiveMode, subject: 'command', ...host === undefined ? {} : { host } },
+      {
+        requestedMode: mode, justification, effectiveMode, subject: 'command',
+        ...host === undefined ? { sessionGrant: commandSessionGrant(command, 'bash', resolveWorkdir(workdir, current)) } : { host },
+      },
       {
         approver: ctx.get('approval'),
         agent: exec.agent,
@@ -342,7 +348,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     validateBashArgs(args, standingPolicy?.mode, { escalation: escalationModes.length > 0, background: backgroundEnabled })
     const approvedMode = args.sandbox_permissions !== undefined && args.justification !== undefined
       ? await approveBashEscalation(
-        args.sandbox_permissions, args.justification, exec, standingPolicy,
+        args.sandbox_permissions, args.justification, args, exec, standingPolicy,
         await execHostBash.escalationHost(target, exec.signal),
       )
       : undefined
@@ -604,7 +610,7 @@ export function apply(ctx: Context, config: Config = {}): void {
         const standingPolicy = resolveSandboxPolicy(exec)
         validateBashArgs(args, standingPolicy?.mode, { escalation: escalationModes.length > 0, background: backgroundEnabled })
         const approvedMode = args.sandbox_permissions !== undefined && args.justification !== undefined
-          ? await approveBashEscalation(args.sandbox_permissions, args.justification, exec, standingPolicy)
+          ? await approveBashEscalation(args.sandbox_permissions, args.justification, args, exec, standingPolicy)
           : undefined
         const policy = approvedMode === undefined
           ? standingPolicy

@@ -4,7 +4,12 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {
   PropsLocale, PropsRenderFactories, PropsRuntime,
 } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type {} from '@deepseek-ai/dsh-api-remotes/client'
+import type { TypertClientEventListener } from '@deepseek-ai/dsh-typert-protocol'
 import type { ApprovalKey } from '../locales.ts'
+
+/** What an answer for the rest of the session allows, as the Host request declares it. */
+export type ApprovalGrantScope = NonNullable<Parameters<TypertClientEventListener<'approval/request'>>[0]['sessionGrant']>['scope']
 
 /* jscpd:ignore-start -- Approval and Question intentionally own independent pending-settlement lifecycles. */
 function settlePendingComposer(settle: () => void, failureMessage: string): Promise<void> {
@@ -68,12 +73,14 @@ export interface ApprovalPresentationRequest {
   readonly reason?: string
   /** Localized presentation copy; the audit reason remains unchanged. */
   readonly displayReason?: { readonly en: string; readonly [locale: string]: string }
+  /** What an answer for the rest of the session allows; absent when only a one-shot decision is possible. */
+  readonly sessionScope?: ApprovalGrantScope
   /** Cancellation projected from the Host waterfall. */
   readonly signal?: AbortSignal
 }
 
 /** Decisions this interactive Client presentation can return. */
-export type ApprovalDecision = 'allowed-once' | 'rejected'
+export type ApprovalDecision = 'allowed-once' | 'allowed-session' | 'rejected'
 
 let nextApprovalKey = 0
 
@@ -94,6 +101,8 @@ export class PendingApproval {
   readonly reason: string | undefined
   /** Localized presentation copy, when supplied by the asker. */
   readonly displayReason: ApprovalPresentationRequest['displayReason']
+  /** What an answer for the rest of the session allows, when the asker offers one. */
+  readonly sessionScope: ApprovalGrantScope | undefined
   /** Result returned by the Remote Event listener to the Host waterfall. */
   readonly result: Promise<ApprovalDecision>
 
@@ -116,6 +125,7 @@ export class PendingApproval {
     this.callId = request.callId
     this.reason = request.reason
     this.displayReason = request.displayReason
+    this.sessionScope = request.sessionScope
     const completion = Promise.withResolvers<ApprovalDecision>()
     this.result = completion.promise
     this.#resolve = completion.resolve
@@ -227,6 +237,8 @@ export interface ApprovalCardInput {
   onReject: () => Promise<void>
   /** Persistent choices paired with the remember checkbox; absent when the caller cannot save decisions. */
   remember?: {
+    /** Caller-specific checkbox copy naming what is remembered; the card supplies generic copy otherwise. */
+    label?: string
     /** Grant persistently when the remember checkbox is checked. */
     onAllow: () => Promise<void>
     /** Refuse persistently when the remember checkbox is checked. */

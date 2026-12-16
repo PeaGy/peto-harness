@@ -18,7 +18,7 @@ Every request receives a fresh `ApprovalRequestId`. The brand pairs the `approva
 type ApprovalRequestId = Branded<'ApprovalRequestId'>
 ```
 
-`ApprovalOutcome` is closed and fail-closed. `allowed-once` grants only the asked-about action; callers deny on `rejected`, `cancelled`, and `unavailable`. A missing, non-owning, throwing, or non-conforming answerer becomes `unavailable` rather than opening the gate.
+`ApprovalOutcome` is closed and fail-closed. `allowed-once` grants the asked-about action; callers deny on `rejected`, `cancelled`, and `unavailable`. A missing, non-owning, throwing, or non-conforming answerer becomes `unavailable` rather than opening the gate.
 
 ```ts type-equiv
 /**
@@ -26,6 +26,16 @@ type ApprovalRequestId = Branded<'ApprovalRequestId'>
  * request, or unavailable answerer. Callers fail closed on `unavailable`.
  */
 type ApprovalOutcome = 'allowed-once' | 'rejected' | 'cancelled' | 'unavailable'
+```
+
+A requester may also offer a session grant. `ApprovalAnswer` lets an answerer extend the decision to every later request the grant covers; the service remembers it in memory and still resolves each request with `allowed-once`.
+
+```ts type-equiv
+/**
+ * What an answerer may return. `allowed-session` allows the request and every later request of the same session
+ * that its {@link ApprovalSessionGrant} covers; the asker still receives `allowed-once` for each of them.
+ */
+type ApprovalAnswer = ApprovalOutcome | 'allowed-session'
 ```
 
 ## Per-session policy
@@ -103,8 +113,8 @@ Approval service that applies session policy before answerers and logs every ask
 
 ```ts cordis-catalog
 /**
- * Switch one live agent's policy and queue the transition for its next model
- * step. Session initialization uses {@link setApprovalPolicy} directly
+ * Switch one live agent's policy, forget its session grants, and queue the
+ * transition for its next model step. Session initialization uses {@link setApprovalPolicy} directly
  * because there is no previously visible policy to change.
  * @param agent - the live agent whose policy is changing.
  * @param policy - the new effective policy.
@@ -124,8 +134,12 @@ setPolicy(agent: Agent, policy: ApprovalPolicy): void
  * violate the pair. Session contains post-commit observer failures, so an
  * authoritative append cannot reject the request or suppress its matching
  * audit event.
- * @param req - the pending decision (agent, tool identity, reason, signal).
- * @returns the closed outcome; `'allowed-once'` is the only grant.
+ *
+ * A request that offers a session grant is allowed without reaching an
+ * answerer when an earlier `'allowed-session'` answer of the same session
+ * covers it. The audit pair is written either way.
+ * @param req - the pending decision (agent, tool identity, reason, optional session grant, signal).
+ * @returns the closed outcome; `'allowed-once'` is the only grant, also for a request a session grant covers.
  * @throws when no turn is open or either audit event fails before the session
  *   append commit point.
  */
@@ -151,17 +165,19 @@ Source: [`packages/interaction/user-approval/src/index.ts`](../../packages/inter
 
 #### `approval/request` — waterfall
 
-Ask composed answerers for one decision. Return an outcome to claim the request or call `next()` to delegate. Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.
+Ask composed answerers for one decision. Return an outcome to claim the request or call `next()` to delegate. `allowed-session` is meaningful only for a request that offers `sessionGrant`; otherwise it counts as `allowed-once`. Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.
 
 ```ts cordis-catalog
 /**
  * Ask composed answerers for one decision. Return an outcome to claim the
- * request or call `next()` to delegate. Scope-filtered dispatch
+ * request or call `next()` to delegate. `allowed-session` is meaningful only
+ * for a request that offers `sessionGrant`; otherwise it counts as
+ * `allowed-once`. Scope-filtered dispatch
  * (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.
  * @param req - pending approval request.
  * @mode waterfall
  */
-'approval/request'( this: Scoped<Agent>, req: ApprovalRequestEvent, next: () => Promise<ApprovalOutcome>, ): Promise<ApprovalOutcome>
+'approval/request'( this: Scoped<Agent>, req: ApprovalRequestEvent, next: () => Promise<ApprovalAnswer>, ): Promise<ApprovalAnswer>
 ```
 
 Types: [Agent](core.md) · [Scoped](scope.md)

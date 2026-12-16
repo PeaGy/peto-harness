@@ -7,13 +7,16 @@ import { remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
 import type {} from '@deepseek-ai/dsh-client-connection'
 import type {} from '@deepseek-ai/dsh-session-query'
 import type { SessionId, SessionSeq } from '@deepseek-ai/dsh-session'
-import { CHANGES_DIFF_PATH, CHANGES_OPEN_PATH, CHANGED_FILES_PATH, type ChangesSummary } from './changes.ts'
+import {
+  CHANGES_DIFF_PATH, CHANGES_OPEN_PATH, CHANGES_UNDO_PATH, CHANGED_FILES_PATH,
+  type ChangesSummary, type ChangesUndoList, type ChangesUndoResult,
+} from './changes.ts'
 import { isPresentedData, isPresentedFile, PRESENT_OPEN_PATH, PRESENT_HOST_PATH, type PresentedHost } from './presented.ts'
 
 /**
  * Register the deliverables routes inside Connection's authentication fence:
- * desktop metadata, change summaries and comparisons, declared-file actions,
- * and changed-file opening.
+ * desktop metadata, change summaries and comparisons, undo of file-tool edits,
+ * declared-file actions, and changed-file opening.
  * @param ctx - Session lookup, change summaries, native opener, and route lifetime.
  */
 export function registerPresentOpen(ctx: Context): void {
@@ -34,6 +37,7 @@ export function registerPresentOpen(ctx: Context): void {
   })
   const routes = [
     [PRESENT_OPEN_PATH, ['GET', 'POST'], handlePresentOpen], [CHANGES_OPEN_PATH, ['GET', 'POST'], handleChangesOpen], [CHANGES_DIFF_PATH, ['GET'], handleChangesDiff],
+    [CHANGES_UNDO_PATH, ['GET', 'POST'], handleChangesUndo],
   ] as const
   for (const [path, methods, handler] of routes) {
     ctx.connection.fetch.register({
@@ -159,6 +163,28 @@ async function handleChangesDiff(ctx: Context, request: Request): Promise<Respon
   } catch (error: unknown) {
     request.signal.throwIfAborted()
     return new Response('Change comparison unavailable.', { status: failureStatus(error) })
+  }
+}
+
+/** List the undoable turns, or undo from one of them; see {@link CHANGES_UNDO_PATH} for the answers. */
+async function handleChangesUndo(ctx: Context, request: Request): Promise<Response> {
+  const query = new URL(request.url).searchParams
+  const id = query.get('sessionId')
+  const turn = coordinate(query.get('turn'))
+  if (!id || request.method === 'POST' && turn === undefined) return new Response('Invalid undo coordinates.', { status: 400 })
+  const headers = { 'cache-control': 'no-store' }
+  try {
+    if (turn === undefined || request.method === 'GET') {
+      return Response.json({ turns: await ctx.workspaceChanges.undoable(id as SessionId) } satisfies ChangesUndoList, { headers })
+    }
+    const result = await ctx.workspaceChanges.undo(id as SessionId, turn)
+    if (result === undefined) return new Response('No file edits to undo from this turn.', { status: 404 })
+    if (result === 'busy') return new Response('The session is still working.', { status: 409 })
+    return Response.json(result satisfies ChangesUndoResult, { headers })
+  } catch (error: unknown) {
+    request.signal.throwIfAborted()
+    ctx.logger.warn(error)
+    return new Response('Undo failed.', { status: 500 })
   }
 }
 

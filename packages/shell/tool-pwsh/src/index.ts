@@ -36,7 +36,7 @@ import { ESCALATION_TARGETS, approveEscalation, sandboxPermissionsDescription, v
 import { subprocessSpawnFailure } from '@deepseek-ai/dsh-subprocess'
 import type { SandboxPolicyService } from '@deepseek-ai/dsh-sandbox-policy'
 import type { ShellExecRequest, ShellExecSpec, ShellExecution, ShellRunResult } from '@deepseek-ai/dsh-shell'
-import { parseExitStatus } from '@deepseek-ai/dsh-shell'
+import { commandSessionGrant, parseExitStatus } from '@deepseek-ai/dsh-shell'
 import { processJob, processOutcome, processSources, ringDelta } from './background.ts'
 import type { ProcessJobHooks } from './background.ts'
 import { renderPwshJobRead, renderPwshPromoted, renderPwshResult } from './render.ts'
@@ -278,17 +278,23 @@ export function apply(ctx: Context, config: Config = {}): void {
    * ingredients; {@link validatePwshArgs} has already rejected the fields when
    * no sandboxing executor advertises them. The shared policy resolver is
    * required whenever the executor advertises confinement, so a split
-   * composition fails at tool-plugin load.
+   * composition fails at tool-plugin load. The call also offers the user a
+   * grant for the rest of the session.
    */
   const approvePwshEscalation = (
     mode: string,
     justification: string,
+    { command, workdir }: PwshToolArgs,
     exec: ToolExecution,
     standingPolicy: SandboxExecutionPolicy | undefined,
   ): Promise<SandboxMode> => {
     const effectiveMode = (standingPolicy as SandboxExecutionPolicy).mode
+    const current = exec.agent === undefined ? undefined : ctx.workingDirectory.get(exec.agent.session)
     return approveEscalation(
-      { requestedMode: mode, justification, effectiveMode, subject: 'command' },
+      {
+        requestedMode: mode, justification, effectiveMode, subject: 'command',
+        sessionGrant: commandSessionGrant(command, 'pwsh', resolveWorkdir(workdir, current)),
+      },
       {
         approver: ctx.get('approval'),
         agent: exec.agent,
@@ -549,7 +555,7 @@ export function apply(ctx: Context, config: Config = {}): void {
         // Description is display metadata; workdir defaults to the caller's session.
         const standingPolicy = resolveSandboxPolicy(exec)
         const approvedMode = args.sandbox_permissions !== undefined && args.justification !== undefined
-          ? await approvePwshEscalation(args.sandbox_permissions, args.justification, exec, standingPolicy)
+          ? await approvePwshEscalation(args.sandbox_permissions, args.justification, args, exec, standingPolicy)
           : undefined
         const policy = approvedMode === undefined
           ? standingPolicy

@@ -1120,6 +1120,21 @@ describe('sandbox escalation API (write/edit)', () => {
     }])
   })
 
+  it('changes later files of an allowed directory without asking again', async () => {
+    const { ctx, fs } = await setupConfining({ approval: true })
+    const prompted = vi.fn(() => Promise.resolve('allowed-session' as const))
+    ctx.on('approval/request', prompted)
+    const agent = await escalationAgent()
+    const escalated = { content: 'x', sandbox_permissions: 'danger-full-access', justification: 'the test needs it' }
+    for (const file_path of ['/lab/api/a.txt', '/lab/api/Dto/b.txt']) {
+      expect((await call(ctx, 'write', { ...escalated, file_path }, agent)).isError).toBe(false)
+    }
+    expect(prompted).toHaveBeenCalledOnce()
+    await call(ctx, 'write', { ...escalated, file_path: '/lab/c.txt' }, agent)
+    expect(prompted).toHaveBeenCalledTimes(2)
+    expect(fs.stamped.map(policy => policy?.mode)).toEqual(['danger-full-access', 'danger-full-access', 'danger-full-access'])
+  })
+
   it('writes at the effective mode without approval when a weaker mode is requested', async () => {
     const { ctx, fs } = await setupConfining()
     const prompted = vi.fn()

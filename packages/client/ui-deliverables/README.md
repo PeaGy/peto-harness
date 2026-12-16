@@ -52,6 +52,10 @@ The selected-file title uses the shared `ui-primitives` [`PathLabel`](../ui-prim
 
 Without wrapping, the two columns synchronize vertical scrolling and horizontal offsets up to each side’s available range. Line backgrounds, including empty alignment rows, cover each column’s full scrollable width. Both columns suppress elastic edge feedback and scroll chaining on both axes; the browser retains control of native momentum within each column’s scrollable range. Both horizontal scrollbars remain at the bottom of the visible comparison; scrolling vertically preserves a long line’s horizontal offset when the other side fits without horizontal scrolling.
 
+### The undo route
+
+`GET /api/changes.undo?sessionId=…` lists the turns whose file-tool edits can be undone, and `POST` with `turn` added undoes that turn and every later one through [workspace-changes](../../deliverables/workspace-changes/README.md#undo). It answers 404 for a turn that is not listed and 409 while a turn is open. The Web client does not call the route yet.
+
 ### Inline-code links
 
 The closing prose links paths the turn produced or delivered, including those recorded after the closing reply: an inline-code token resolves by exact target, by an exact argument recorded for that target, or by a unique basename. Every matching fact must identify the same file; ambiguous arguments and basenames stay inert. No suffix or current-directory guess is used. A resolved mention keeps its code chip and takes the markdown sheet's link language, with the full path as its title.
