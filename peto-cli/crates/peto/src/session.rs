@@ -72,9 +72,18 @@ pub struct Queued {
 /// A turn the user started, and where the conversation stood before it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Turn {
+    /// The engine's number, which file undo uses too.
+    pub number: u64,
     pub before: Boundary,
     pub text: String,
     pub images: usize,
+}
+
+impl Turn {
+    /// The first written line of the message, for lists.
+    pub fn first_line(&self) -> &str {
+        self.text.lines().find(|line| !line.trim().is_empty()).unwrap_or_default().trim()
+    }
 }
 
 /// The last event before a turn, which a fork that goes back to just before it keeps.
@@ -130,6 +139,7 @@ pub struct Session {
     last_end: Boundary,
     /// A turn has started and its first message from the user has not arrived yet.
     awaiting_user: bool,
+    turn_number: u64,
 }
 
 impl Session {
@@ -207,6 +217,7 @@ impl Session {
             "turn/start" => {
                 self.running = true;
                 self.awaiting_user = true;
+                self.turn_number = data["turn"].as_u64().unwrap_or_default();
             }
             "turn/end" => {
                 self.running = false;
@@ -283,7 +294,7 @@ impl Session {
         if images > 0 || !text.trim().is_empty() {
             // Messages sent while a turn runs join it; going back goes to the start of that turn.
             if std::mem::take(&mut self.awaiting_user) && self.last_end != Boundary::Unknown {
-                self.turns.push(Turn { before: self.last_end, text: text.clone(), images });
+                self.turns.push(Turn { number: self.turn_number, before: self.last_end, text: text.clone(), images });
             }
             self.push(Content::User { text, images });
         }

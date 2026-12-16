@@ -19,6 +19,9 @@ pub enum Kind {
     Review,
     ReviewBase,
     ReviewCommit,
+    /// A turn whose files go back.
+    Undo,
+    UndoChoice,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -30,10 +33,18 @@ pub struct Choice {
     pub current: bool,
 }
 
+/// A line to read before choosing.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Note {
+    pub warning: bool,
+    pub text: String,
+}
+
 #[derive(Debug)]
 pub struct Picker {
     pub kind: Kind,
     pub title: String,
+    pub notes: Vec<Note>,
     pub query: String,
     pub choices: Vec<Choice>,
     /// Position within the filtered choices.
@@ -50,12 +61,16 @@ pub enum Pick {
 impl Picker {
     pub fn new(kind: Kind, title: &str, choices: Vec<Choice>) -> Picker {
         let selected = choices.iter().position(|choice| choice.current).unwrap_or(0);
-        Picker { kind, title: title.into(), query: String::new(), choices, selected }
+        Picker { kind, title: title.into(), notes: vec![], query: String::new(), choices, selected }
+    }
+
+    pub fn noting(self, notes: Vec<Note>) -> Picker {
+        Picker { notes, ..self }
     }
 
     /// Short lists of answers take no search words.
     pub fn searchable(&self) -> bool {
-        !matches!(self.kind, Kind::Restart | Kind::ServerAction | Kind::Review)
+        !matches!(self.kind, Kind::Restart | Kind::ServerAction | Kind::Review | Kind::UndoChoice)
     }
 
     pub fn visible(&self) -> Vec<&Choice> {

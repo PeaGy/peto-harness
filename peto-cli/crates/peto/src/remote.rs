@@ -173,6 +173,21 @@ impl Remote {
         Ok(reply.text().await.map_err(reqwest::Error::without_url)?)
     }
 
+    /// Calls a JSON route outside the Remote API. The status is part of the answer.
+    pub async fn route(&self, post: bool, path: &str) -> Result<(u16, Value)> {
+        let address = format!("{}{path}", self.base);
+        let request = if post { self.http.post(address) } else { self.http.get(address) };
+        let reply = request
+            .header("cookie", &self.cookie)
+            .timeout(Duration::from_secs(120))
+            .send()
+            .await
+            .map_err(reqwest::Error::without_url)?;
+        let status = reply.status().as_u16();
+        let body = reply.text().await.map_err(reqwest::Error::without_url)?;
+        Ok((status, serde_json::from_str(&body).unwrap_or_default()))
+    }
+
     /// Answers a forwarded approval or question.
     pub async fn answer(&self, event_id: &str, value: Value) -> Result<()> {
         self.resolve(event_id, json!({ "kind": "result", "value": value })).await

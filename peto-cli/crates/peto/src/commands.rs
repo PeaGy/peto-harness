@@ -16,6 +16,7 @@ pub enum Local {
     Usage,
     Rename,
     Rewind,
+    Undo,
     Fork,
     Side,
     Export,
@@ -54,7 +55,7 @@ pub struct Offer {
 }
 
 /// Names (the first is shown), then what it does.
-fn locals() -> [(Local, &'static [&'static str], &'static str); 30] {
+fn locals() -> [(Local, &'static [&'static str], &'static str); 31] {
     [
         (Local::New, &["/new", "/moi", "/clear"], tr("Bắt đầu hội thoại mới", "Start a new conversation")),
         (Local::Resume, &["/resume"], tr("Mở lại một phiên, cả phiên từ app", "Open a session, the app's too")),
@@ -73,6 +74,11 @@ fn locals() -> [(Local, &'static [&'static str], &'static str); 30] {
                 "Quay lại trước một tin đã gửi để sửa, cũng là Esc Esc",
                 "Go back before a message you sent, also Esc Esc",
             ),
+        ),
+        (
+            Local::Undo,
+            &["/undo", "/hoantac"],
+            tr("Lùi các tệp Peto đã sửa về trước một tin", "Put files back as they were before a message"),
         ),
         (Local::Fork, &["/fork"], tr("Tách phiên này thành một phiên mới", "Copy this session into a new one")),
         (
@@ -149,7 +155,7 @@ pub fn offers_arguments(name: &str) -> bool {
 
 /// Why a command cannot run while a turn runs. Commands without a reason work at any time.
 pub fn blocked(name: &str, running: bool) -> Option<&'static str> {
-    (running && matches!(shown(name), "/compact" | "/app" | "/logout" | "/rewind" | "/init" | "/review"))
+    (running && matches!(shown(name), "/compact" | "/app" | "/logout" | "/rewind" | "/undo" | "/init" | "/review"))
         .then(|| tr("đợi Peto làm xong, hoặc Esc Esc để dừng", "wait for Peto to finish, or stop it with Esc Esc"))
 }
 

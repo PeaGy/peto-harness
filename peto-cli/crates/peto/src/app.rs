@@ -31,6 +31,7 @@ use crate::{
 };
 
 pub mod more;
+pub mod undo;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// A second press within this time confirms leaving or stopping.
@@ -71,6 +72,17 @@ pub enum Msg {
     KeySaved(String),
     /// Skills of the session; `true` opens their list.
     Skills(Vec<commands::Command>, bool),
+    /// What the engine can undo; `rewind` is the turn `/rewind` goes back before.
+    Undoable {
+        session: String,
+        list: Vec<undo::Undoable>,
+        rewind: Option<usize>,
+    },
+    Undone {
+        session: String,
+        result: Value,
+        rewind: Option<usize>,
+    },
     Branches(Vec<String>),
     Commits(Vec<(String, String)>),
     Account(Box<api::AccountGetStateResult>),
@@ -278,6 +290,7 @@ pub struct App {
     blank: blank::Blank,
     /// The open side question.
     pub side: Option<Side>,
+    undoable: Vec<undo::Undoable>,
     pub checks: Vec<more::Check>,
     servers: more::Servers,
     providers: Vec<more::Provider>,
@@ -360,6 +373,7 @@ impl App {
             confirm_stop: None,
             blank: blank::Blank::default(),
             side: None,
+            undoable: vec![],
             checks: vec![],
             servers: more::Servers::default(),
             providers: vec![],
@@ -618,6 +632,8 @@ impl App {
                     self.open_skills();
                 }
             }
+            Msg::Undoable { session, list, rewind } => self.undoable(&session, list, rewind),
+            Msg::Undone { session, result, rewind } => self.undone(&session, &result, rewind),
             Msg::Branches(branches) => self.open_branches(branches),
             Msg::Commits(commits) => self.open_commits(commits),
             Msg::SideFollow(generation, item) => self.side_followed(generation, item),
@@ -1224,6 +1240,7 @@ impl App {
                 self.tell("session/rename", json!({ "request": request }));
             }
             Local::Rewind => self.open_rewind_picker(),
+            Local::Undo => self.load_undo(None),
             Local::Fork => self.fork(),
             Local::Side => self.ask_aside(rest),
             Local::Export => self.export(),
@@ -1443,7 +1460,13 @@ impl App {
                 self.select_model(provider, model, Some(choice.id));
             }
             Kind::Permissions => self.run_engine_command(format!("/permission {}", choice.id)),
-            Kind::Rewind => self.rewind(&choice.id),
+            Kind::Rewind => {
+                if let Ok(index) = choice.id.parse() {
+                    self.load_undo(Some(index));
+                }
+            }
+            Kind::Undo => self.undo_chosen(&choice.id),
+            Kind::UndoChoice => self.undo_decided(&choice.id),
             Kind::Jobs => self.job_chosen(&choice),
             Kind::Servers => self.server_chosen(&choice.id),
             Kind::ServerAction => self.server_action(&choice.id),
@@ -1558,7 +1581,7 @@ impl App {
             .enumerate()
             .rev()
             .map(|(index, turn)| {
-                let first = turn.text.lines().find(|line| !line.trim().is_empty()).unwrap_or_default().trim();
+                let first = turn.first_line();
                 let mut detail = format!("{} {}", tr("tin", "message"), index + 1);
                 if turn.images > 0 {
                     detail.push_str(&format!(" · {} {}", turn.images, tr("ảnh", "image(s)")));
@@ -1581,10 +1604,10 @@ impl App {
     }
 
     /// Opens a copy of the session that ends before the chosen turn, with its message back in the prompt.
-    fn rewind(&mut self, id: &str) {
-        let Some(turn) = id.parse::<usize>().ok().and_then(|index| self.session.turns.get(index)).cloned() else {
-            return;
-        };
+    /// `lead` is said first, such as what happened to the files.
+    fn go_back(&mut self, index: usize, lead: &str) {
+        let Some(turn) = self.session.turns.get(index).filter(|_| !self.session.running).cloned() else { return };
+        let lead = if lead.is_empty() { String::new() } else { format!("{lead} ") };
         let images = if turn.images > 0 {
             tr(" Ảnh của tin đó không được giữ lại, đính lại nếu cần.", " Its images are not kept; attach them again.")
         } else {
@@ -1597,13 +1620,15 @@ impl App {
                 self.create_session();
                 self.composer.set(&turn.text);
                 self.note(format!(
-                    "{} {kept}{images}",
+                    "{lead}{} {kept}{images}",
                     tr("Đã quay về đầu, trong một phiên mới.", "Back at the start, in a new session.")
                 ));
             }
             Boundary::At(seq) => {
-                let note =
-                    format!("{} {kept}{images}", tr("Đã quay về trước tin đó.", "Went back before that message."));
+                let note = format!(
+                    "{lead}{} {kept}{images}",
+                    tr("Đã quay về trước tin đó.", "Went back before that message.")
+                );
                 self.fork_at(Some(seq), note, Some(turn.text));
             }
             Boundary::Unknown => {}
@@ -2410,8 +2435,13 @@ mod tests {
         app.stop();
         assert!(app.overlay.is_none(), "không có tin thì Esc không mở gì");
         app.session.turns = vec![
-            crate::session::Turn { before: Boundary::Start, text: "Đầu tiên".into(), images: 0 },
-            crate::session::Turn { before: Boundary::At(9.0), text: "\nThứ hai\nchi tiết".into(), images: 1 },
+            crate::session::Turn { number: 1, before: Boundary::Start, text: "Đầu tiên".into(), images: 0 },
+            crate::session::Turn {
+                number: 2,
+                before: Boundary::At(9.0),
+                text: "\nThứ hai\nchi tiết".into(),
+                images: 1,
+            },
         ];
         app.stop();
         assert!(app.overlay.is_none());

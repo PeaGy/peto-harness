@@ -21,6 +21,17 @@ pub struct Approval {
     call: String,
     tool: String,
     reason: String,
+    /// What allowing for the rest of the session covers; absent when the engine offers no such choice.
+    pub grant: Option<String>,
+}
+
+/// What one approval button does.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Act {
+    Once,
+    Session,
+    Refuse,
+    FullAccess,
 }
 
 /// The words of an approval request.
@@ -64,23 +75,18 @@ pub enum Decision {
     Dismiss,
 }
 
-pub const APPROVAL_CHOICES: usize = 3;
-
-pub fn approval_labels() -> [(&'static str, char); APPROVAL_CHOICES] {
-    [
-        (tr("Cho phép lần này", "Allow once"), 'y'),
-        (tr("Từ chối", "Refuse"), 'n'),
-        (tr("Toàn quyền trong phiên này", "Full access for this session"), 'f'),
-    ]
-}
-
 impl Request {
     /// Reads a forwarded `approval/request` or `user-questions/request`; anything else is not for this client.
     pub fn parse(event: &str, event_id: &str, request: &Value) -> Option<Request> {
         let kind = match event {
             "approval/request" => {
                 let field = |key: &str| request[key].as_str().unwrap_or_default().to_string();
-                Kind::Approval(Approval { call: field("callId"), tool: field("toolName"), reason: field("reason") })
+                Kind::Approval(Approval {
+                    call: field("callId"),
+                    tool: field("toolName"),
+                    reason: field("reason"),
+                    grant: grant(&request["sessionGrant"]["scope"]),
+                })
             }
             "user-questions/request" => {
                 let items: Vec<Question> =
@@ -105,7 +111,10 @@ impl Request {
 
     pub fn key(&mut self, key: KeyEvent) -> Decision {
         match &mut self.kind {
-            Kind::Approval(_) => self.approval_key(key),
+            Kind::Approval(approval) => {
+                let choices = approval.choices();
+                self.approval_key(key, &choices)
+            }
             Kind::Questions { items, index, .. } => {
                 let question = &mut items[*index];
                 let count = question.options.len();
@@ -135,17 +144,21 @@ impl Request {
         }
     }
 
-    fn approval_key(&mut self, key: KeyEvent) -> Decision {
+    fn approval_key(&mut self, key: KeyEvent, choices: &[(&str, char, Act)]) -> Decision {
+        let count = choices.len();
         match key.code {
             KeyCode::Left | KeyCode::Up | KeyCode::BackTab => {
-                self.selected = (self.selected + APPROVAL_CHOICES - 1) % APPROVAL_CHOICES;
+                self.selected = (self.selected + count - 1) % count;
             }
-            KeyCode::Right | KeyCode::Down | KeyCode::Tab => self.selected = (self.selected + 1) % APPROVAL_CHOICES,
+            KeyCode::Right | KeyCode::Down | KeyCode::Tab => self.selected = (self.selected + 1) % count,
             KeyCode::Enter => return self.press(self.selected),
-            KeyCode::Esc => return self.press(1),
+            KeyCode::Esc => {
+                let refuse = choices.iter().position(|(.., act)| *act == Act::Refuse);
+                return self.press(refuse.unwrap_or_default());
+            }
             KeyCode::Char(letter) if key.modifiers.is_empty() => {
                 let shortcut = letter.to_ascii_lowercase();
-                if let Some(index) = approval_labels().iter().position(|(_, letter)| *letter == shortcut) {
+                if let Some(index) = choices.iter().position(|(_, letter, _)| *letter == shortcut) {
                     return self.press(index);
                 }
             }
@@ -165,10 +178,11 @@ impl Request {
     pub fn press(&mut self, index: usize) -> Decision {
         self.selected = index;
         match &mut self.kind {
-            Kind::Approval(_) => match index {
-                0 => Decision::Answer(json!("allowed-once")),
-                1 => Decision::Answer(json!("rejected")),
-                _ => Decision::FullAccess,
+            Kind::Approval(approval) => match approval.choices().get(index).map(|(.., act)| *act) {
+                Some(Act::Once) => Decision::Answer(json!("allowed-once")),
+                Some(Act::Session) => Decision::Answer(json!("allowed-session")),
+                Some(Act::FullAccess) => Decision::FullAccess,
+                Some(Act::Refuse) | None => Decision::Answer(json!("rejected")),
             },
             Kind::Questions { items, index: current, .. } if items[*current].multiple => {
                 items[*current].checked[index] ^= true;
@@ -211,6 +225,17 @@ impl Request {
 }
 
 impl Approval {
+    /// The buttons, with the letter that presses each.
+    pub fn choices(&self) -> Vec<(&'static str, char, Act)> {
+        let mut choices = vec![(tr("Cho phép lần này", "Allow once"), 'y', Act::Once)];
+        if self.grant.is_some() {
+            choices.push((tr("Cho phép cả phiên", "Allow this session"), 's', Act::Session));
+        }
+        choices.push((tr("Từ chối", "Refuse"), 'n', Act::Refuse));
+        choices.push((tr("Toàn quyền trong phiên này", "Full access for this session"), 'f', Act::FullAccess));
+        choices
+    }
+
     /// What the user is asked to allow. Read again for every frame: the request can arrive before the conversation's own
     /// stream brings the call it is about.
     pub fn wording(&self, session: &Session) -> Wording {
@@ -235,6 +260,31 @@ impl Approval {
         };
         Wording { title: title.into(), command, reason }
     }
+}
+
+/// What the session choice allows, in words. A scope this build does not know is not offered.
+fn grant(scope: &Value) -> Option<String> {
+    let named = |key: &str| scope[key].as_str().filter(|text| !text.is_empty());
+    let lead = tr("“Cho phép cả phiên” áp dụng cho", "“Allow this session” covers");
+    let text = match scope["kind"].as_str()? {
+        "command" => format!(
+            "{} {}, {}",
+            tr("mọi lệnh", "every"),
+            named("command")?,
+            tr("tham số nào cũng được", "with any arguments")
+        ),
+        "exact-command" => tr("đúng lệnh này, không đổi chữ nào", "exactly this command, word for word").into(),
+        "directory" => {
+            format!(
+                "{} {} {}",
+                tr("sửa tệp trong", "file changes in"),
+                named("directory")?,
+                tr("và thư mục con", "and below")
+            )
+        }
+        _ => return None,
+    };
+    Some(format!("{lead} {text}."))
 }
 
 /// The secret-file guard explains itself in English: `tool "read" would access ".env", which may contain secrets`.
@@ -374,6 +424,31 @@ mod tests {
         assert_eq!(answer(KeyCode::Char('n')), Decision::Answer(json!("rejected")));
         assert_eq!(answer(KeyCode::Esc), Decision::Answer(json!("rejected")));
         assert_eq!(answer(KeyCode::Char('f')), Decision::FullAccess);
+    }
+
+    #[test]
+    fn a_session_grant_adds_a_choice_that_names_its_scope() {
+        let parse = |scope: Value| {
+            let grant = json!({ "scope": scope, "keys": ["k"] });
+            let request = json!({ "toolName": "pwsh", "callId": "c", "reason": "", "sessionGrant": grant });
+            Request::parse("approval/request", "e1", &request).unwrap()
+        };
+        let text = |request: &Request| {
+            let Kind::Approval(approval) = &request.kind else { panic!() };
+            approval.grant.clone()
+        };
+        let mut request = parse(json!({ "kind": "command", "command": "python -m pytest" }));
+        assert!(text(&request).unwrap().contains("mọi lệnh python -m pytest"));
+        assert_eq!(press(&mut request, KeyCode::Char('s')), Decision::Answer(json!("allowed-session")));
+        assert_eq!(press(&mut request, KeyCode::Char('n')), Decision::Answer(json!("rejected")));
+        assert_eq!(press(&mut request, KeyCode::Esc), Decision::Answer(json!("rejected")));
+        assert_eq!(press(&mut request, KeyCode::Char('f')), Decision::FullAccess);
+        let directory = parse(json!({ "kind": "directory", "directory": "C:\\Windows\\Temp" }));
+        assert!(text(&directory).unwrap().contains("C:\\Windows\\Temp"));
+        // Nothing to say about it, so nothing to allow.
+        let mut unknown = parse(json!({ "kind": "moon" }));
+        assert_eq!(text(&unknown), None);
+        assert_eq!(press(&mut unknown, KeyCode::Char('s')), Decision::Waiting);
     }
 
     #[test]

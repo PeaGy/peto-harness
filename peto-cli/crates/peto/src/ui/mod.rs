@@ -23,7 +23,7 @@ use crate::{
     commands,
     lang::{grouped, tr},
     picker::Picker,
-    request::{Kind, Request, Wording, approval_labels},
+    request::{Kind, Request, Wording},
     session::ToolState,
 };
 use layout::{clean, clip, panel_row, panel_width, width_of, wrap, wrap_plain};
@@ -285,7 +285,13 @@ fn request_rows(app: &App, request: &Request, width: usize, room: usize) -> Rows
             let Wording { title, command, reason } = approval.wording(&app.session);
             rows.push((row(vec![plain("△ ", theme.warning), bold(title, theme.text)]), None));
             rows.push((row(vec![]), None));
-            let reason = wrap_plain(&clean(&reason), theme.muted, inner);
+            let mut reason = wrap_plain(&clean(&reason), theme.muted, inner);
+            let choices = approval.choices();
+            if let Some(grant) = &approval.grant {
+                // The button is short, so what it covers is written out in full above it.
+                reason.push(vec![]);
+                reason.extend(wrap_plain(&clean(grant), theme.text, inner));
+            }
             let mut command = wrap_plain(&clean(&command), theme.text, inner);
             let space = room.saturating_sub(reason.len() + 7).max(1);
             if command.len() > space {
@@ -297,7 +303,7 @@ fn request_rows(app: &App, request: &Request, width: usize, room: usize) -> Rows
             rows.extend(command.into_iter().chain(reason).map(|spans| (row(spans), None)));
             rows.push((row(vec![]), None));
             let mut buttons = vec![];
-            for (index, (text, _)) in approval_labels().into_iter().enumerate() {
+            for (index, (text, ..)) in choices.iter().enumerate() {
                 if index > 0 {
                     buttons.push(Span::raw(" "));
                 }
@@ -316,7 +322,8 @@ fn request_rows(app: &App, request: &Request, width: usize, room: usize) -> Rows
                     rows.push((row(vec![button]), Some(Target::Request(index))));
                 }
             } else {
-                let hint = format!("   y · n · f   {}", tr("←→ chọn", "←→ choose"));
+                let keys: Vec<String> = choices.iter().map(|(_, key, _)| key.to_string()).collect();
+                let hint = format!("   {}   {}", keys.join(" · "), tr("←→ chọn", "←→ choose"));
                 if width_of(&buttons) + hint.width() <= inner {
                     buttons.push(plain(hint, theme.faint));
                 }
@@ -389,11 +396,12 @@ fn request_rows(app: &App, request: &Request, width: usize, room: usize) -> Rows
 
 /// Finds the approval buttons' cells in a drawn row.
 fn button_hits(app: &mut App, line: &Line, row: Rect) {
-    let labels = approval_labels();
+    let Some(Kind::Approval(approval)) = app.request.as_ref().map(|request| &request.kind) else { return };
+    let labels = approval.choices();
     let mut x = row.x;
     for span in &line.spans {
         let width = span.content.width() as u16;
-        if let Some(index) = labels.iter().position(|(text, _)| span.content.trim() == *text) {
+        if let Some(index) = labels.iter().position(|(text, ..)| span.content.trim() == *text) {
             app.screen.hits.push((Rect { x, width, ..row }, Target::Request(index)));
         }
         x += width;
@@ -589,6 +597,22 @@ fn picker_rows(app: &App, picker: &Picker, width: usize, height: usize) -> Rows 
         rows.push((Line::default(), None));
     }
     let choices = picker.visible();
+    if !picker.notes.is_empty() {
+        let mut notes: Vec<Vec<Span<'static>>> = vec![];
+        for note in &picker.notes {
+            let color = if note.warning { theme.warning } else { theme.text };
+            notes.extend(wrap_plain(&clean(&note.text), color, width));
+        }
+        // The choices must stay on screen in a low window.
+        let room = height.saturating_sub(choices.len() + 8).max(1);
+        if notes.len() > room {
+            let left = notes.len() - room + 1;
+            notes.truncate(room - 1);
+            notes.push(vec![plain(format!("… {left} {}", tr("dòng nữa", "more lines")), theme.warning)]);
+        }
+        rows.extend(notes.into_iter().map(|spans| (Line::from(spans), None)));
+        rows.push((Line::default(), None));
+    }
     if choices.is_empty() {
         rows.push((Line::from(plain(tr("Không thấy gì khớp.", "Nothing matches."), theme.muted)), None));
         return rows;
