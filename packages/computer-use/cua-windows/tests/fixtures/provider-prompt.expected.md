@@ -46,7 +46,7 @@ Read getAccessibilityTree explicitly before using element ids. Selection and scr
 
 ## Screenshots
 Use an explicit window for screenshots.
-- getScreenshot() -> Image — capture the selected window as a stored image with readonly attachmentId, path, width, and height. Pass selected screenshots to inspect(...values) to display them; read the window ID from window.windowId.
+- getScreenshot() -> Image — capture the selected window as a stored image with readonly attachmentId, path, width, and height. Pass selected screenshots to inspect(...values) to display them; read the window ID from window.windowId. A window behind other windows may stop drawing, so its screenshot can repeat an old picture; apps built on a browser engine commonly do this. An unchanged screenshot of such a window does not show that an action failed. Compare the window title from app.getWindows() or read a fresh accessibility tree before you repeat the action or try another route; repeating an action that worked performs it twice.
 
 ## Simulated mouse
 Use an explicit window for pointer input. Before coordinate input, including relative coordinates, obtain a successful getAccessibilityTree observation covering that window or take its screenshot. Absolute pixel coordinates require a returned screenshot.
@@ -82,6 +82,12 @@ Before dispatch, Windows checks for a quiet interval. If input is recent, it che
 
 Application launch uses the activate() policy because Windows may bring the application to the foreground.
 USER_ACTIVE means the helper exhausted the wait budget and the action was not dispatched. Continue with background work if possible, or wait for the user before retrying.
+
+Find the right window without asking for every application. listApps() shows no window titles, and each getApp() on a new application interrupts the user with a permission question. Select only an application that the request names or that clearly owns the window. If none clearly does, ask the user which application it is.
+
+Keep the app and window objects in top-level variables and use them in later programs. Another getApp() or getWindow() returns an object without the earlier tree or screenshot, so its element and coordinate input fails until you read again.
+
+Stop when the result is known. Once the title or the tree shows the new state, report it; do not raise the window only to refresh its picture. If a control keeps its state in a fresh tree after two different input methods, tell the user what you tried and what the window still shows. If you need the foreground and get FOREGROUND_DENIED, or a covered window shows no usable content, ask the user to bring that window to the front and stop there. In these cases do not look for another way in through processes, source code, files or the shell unless the user asks.
 
 After you read or act on a window, a notice identifies the first subsequent interaction by another agent or external input during its watch interval. Check the window before using an earlier observation.
 

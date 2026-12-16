@@ -110,7 +110,7 @@ describe('WelcomeNotice', () => {
   it('uses the exact owner copy in both GUI locales', () => {
     expect(WELCOME_NOTICE_COPY.en).toEqual({
       title: 'Preview Notice',
-      body: 'Peto Agent is still in preview, and many parts will keep changing. It is built on DeepSeek Harness 0.2, whose product features and plugin APIs are also still evolving quickly. The desktop app is set up for everyday use; advanced developer features can be enabled in Settings.\n\nFeedback and suggestions are welcome.',
+      body: 'Peto Agent is still in preview, and many parts will keep changing. It is built on DeepSeek Harness, whose product features and plugin APIs are also still evolving quickly. The desktop app is set up for everyday use; advanced developer features can be enabled in Settings.\n\nFeedback and suggestions are welcome.',
       continueLabel: 'Continue',
     })
     expect(en.welcomeBody).toBe(WELCOME_NOTICE_COPY.en.body)

@@ -341,13 +341,17 @@ function panelProps(
     allowOnce: 'Allow once',
     rememberChoice: 'Remember my choice',
     rememberChoiceForApp: 'Remember my choice for this app',
+    rememberCommand: 'Allow {command} for the session',
+    rememberExactCommand: 'Allow this command for the session',
+    rememberDirectory: 'Allow changes in {directory} for the session',
   }
   return {
     matched: pending,
     renderFactorySlot: (_name: string, input: ApprovalCardInput) => <ApprovalCard {...{ ...input, renderSlot,
       t: (key: string) => messages[key] ?? key, useDocumentPortal: () => Portal } as FactoryComponentPropsOf<'conversation.approval.card'>} />,
     resolveReason: (reason: NonNullable<PendingApproval['displayReason']>) => reason.en,
-    t: (key: string) => messages[key] ?? key,
+    t: (key: string, params: Record<string, string> = {}) =>
+      (messages[key] ?? key).replace(/\{(\w+)\}/g, (_match, name: string) => params[name] ?? ''),
   } as ApprovalComposerProps
 }
 
@@ -388,6 +392,31 @@ describe('ApprovalPanel', () => {
     expect(document.querySelector('[data-approval-key]')?.getAttribute('aria-busy')).toBe('true')
 
     await expect(pending.result).resolves.toBe('allowed-once')
+  })
+
+  it.each([
+    [{ kind: 'command', command: 'dotnet build' }, 'Allow dotnet build for the session'],
+    [{ kind: 'exact-command' }, 'Allow this command for the session'],
+    [{ kind: 'directory', directory: 'C:\\lab' }, 'Allow changes in C:\\lab for the session'],
+  ] as const)('extends an allowed request to the session only when the %o checkbox is checked', async (sessionScope, label) => {
+    const once = new PendingApproval(id('s1'), { toolName: 'bash', sessionScope })
+    render(<ApprovalPanel {...panelProps(once)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Allow' }))
+    await expect(once.result).resolves.toBe('allowed-once')
+    cleanup()
+
+    const session = new PendingApproval(id('s1'), { toolName: 'bash', sessionScope })
+    render(<ApprovalPanel {...panelProps(session)} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: label }))
+    fireEvent.click(screen.getByRole('button', { name: 'Allow' }))
+    await expect(session.result).resolves.toBe('allowed-session')
+    cleanup()
+
+    const refused = new PendingApproval(id('s1'), { toolName: 'bash', sessionScope })
+    render(<ApprovalPanel {...panelProps(refused)} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: label }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }))
+    await expect(refused.result).resolves.toBe('rejected')
   })
 
   it('keeps the audit reason intact and follows the UI language for presentation copy', () => {

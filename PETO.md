@@ -49,6 +49,9 @@ A build given to anyone must not keep talking to DeepSeek. Each item below is on
 - **Computer Use.** Built in and off by default since the DSH 0.3.0-rc.2 merge (`packages/bundle/web-app/cua.patch.yml`,
   switch in Plugins). It contacts no server. A Windows installer build compiles its helpers and needs
   the .NET 10 SDK, the Visual C++ tools and PowerShell 7 (`pwsh`).
+  `packages/computer-use/cua-windows/src/guidance.ts` adds Peto's working rules after live runs on 2026-12-15: a
+  covered window may return an old picture, ask which application owns a window instead of requesting every one, keep
+  the window objects, stop after two input methods, and ask the user to raise a window that Windows refuses to raise.
 - **DeepSeek account and Platform pages.** `packages/account/deepseek-account`,
   `packages/llm/llm-deepseek-account` and the embedded Platform views use `platform.deepseek.com` and `api.deepseek.com`.
   Replaced by Peto sign-in (next section); with it the Platform pages never open.
@@ -235,6 +238,23 @@ feed from Peto Web instead of signing builds.
     turns the resulting WebP into JPEG for Grok.
   - `tsconfig.base.json` (regenerated aliases), `tsconfig.host.json` (two references) and `pnpm-lock.yaml` (two
     workspace importers, no new external packages).
+- Allow for the rest of the session (2026-12-15, for the app and the `peto` CLI). Upstream only had one-shot approvals; the
+  owner's sessions held 202 sandbox prompts, about 70 of them for files in two project folders outside the workspace and
+  22 for one repeated copy command.
+  - `packages/interaction/user-approval`: a request may carry `sessionGrant` (`scope` for the prompt, opaque `keys`), and
+    an answerer may return `allowed-session`. Callers still get `allowed-once`. Grants stay in memory, per session, and a
+    policy change clears them; `approval/decided` records `sessionGrant: created | used`.
+  - `packages/sandbox/sandbox/src/escalation.ts` binds the keys to the mode step. `packages/shell/shell/src/session-grant.ts`
+    decides what a command may offer: any arguments for a fixed list of build and test programs (`pytest`, `dotnet build`,
+    `npm run <script>`…), otherwise the exact command. It rejects whatever it does not recognise, so keep new programs to
+    ones that are safe with any arguments. `packages/fs/tool-fs/src/session-grant.ts` offers the folder of the edited file,
+    never the home folder or a drive root. `plugin_manager`, PTC programs, `apply_patch` and exec-host calls ask every time.
+  - `packages/client/ui-approval`: the existing remember checkbox, with copy naming the scope in eight languages.
+- Undo file edits (2026-12-15): `packages/deliverables/workspace-changes` already copied files around every file-tool edit;
+  `src/undo.ts` and two service methods return finished turns to those copies, and `ui-deliverables` serves them at
+  `/api/changes.undo` (GET lists, POST undoes). The `peto` CLI calls it for `/undo`; the app has no button yet. A file the
+  user changed since is left alone, shell changes are never touched, and nothing can be undone after the engine restarts.
+  Both features share the persistence record `2026-12-15-approval-session-grant-and-undo-notice`.
 - Agent identity (2026-11-05; before it the agent answered "I'm lead … running in DeepSeek Harness"):
   - `packages/bundle/web-app/cordis.patch.yml`: the `system-prompt` row sets `includeHarnessIdentity: false` (drops
     the fixed "You are an AI agent powered by DeepSeek Harness." opener) and the Peto `personaPrefix`; the
@@ -391,7 +411,7 @@ feed from Peto Web instead of signing builds.
     (install warning), `ui-sidebar-documentpreview` (Office preview notice), `packages/computer-use/cua` (approval
     notice). The onboarding credit step and the account page are Peto's now ("Account card" below).
   - `packages/client/ui-settings-models`: the first-run "Preview Notice" was DeepSeek's own letter; it is rewritten as
-    Peto's notice ("Peto Agent is still in preview … built on DeepSeek Harness 0.2 …") in all eight languages.
+    Peto's notice ("Peto Agent is still in preview … built on DeepSeek Harness …") in all eight languages.
   - Local builds: `brand.localBuild` in `packages/client/locale` is "Peto Local Build" (sidebar and window title of
     `dev:desktop`); `apps/web/index.html`, `apps/web/vite.config.ts` and `apps/web/public/manifest.webmanifest` follow.
     The official build profile's title (`scripts/client-build-environment.ts`) is "Peto Agent"; its sidebar shows the

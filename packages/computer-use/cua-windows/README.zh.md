@@ -149,6 +149,7 @@ Recheck any listed window before relying on an earlier observation.
 - 清理完整动作内的临时输入时，helper 不检查每个按键或鼠标按钮的释放结果。操作失败后如有按键或按钮仍处于按下状态，请先手动释放。
 - 重新构建前请先关闭使用同一输出目录的 Host，避免文件被占用。
 - Windows 握手要求 `maxClickHoldMs` 为正整数。设为 0 会使连接以 `INVALID_CONFIG` 失败，连普通点击和状态查询也不可用。
+- 被遮挡的窗口可能停止绘制，因此 `getScreenshot()` 可能返回其最后一帧；基于 Chromium 的应用会出现这种情况。模型指引要求在重复操作前先核对窗口标题或重新读取辅助功能树。
 - 不支持应用级辅助功能；读取树前必须明确选择窗口。
 - 如果启动后 `getWindows()` 仍为空，请让用户打开所需窗口。
 - UI Automation 逐个兄弟节点枚举子项。元素消失后，Windows 可能拒绝越过它继续枚举，因此它之后的兄弟节点会被 `[Child list incomplete.]` 取代，直到重新读取。

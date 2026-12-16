@@ -67,7 +67,7 @@ kind: "package-reference"
 
 ### 沙箱执行与升权
 
-当已挂载的执行器约束命令（例如 `dsh-bash-sandbox`）时，被阻止的文件操作会报告为 `[sandbox: file access denied under <mode> mode]`——这是策略拒绝，不是命令失败。模型随后可以在同一轮次中用 `sandbox_permissions`（满足需要的最窄更宽模式）与一句 `justification` 重试完全相同的命令一次；该重试引发的审批提示就是用户同意的方式。只有发生真实拒绝后才请求更宽权限；被拒绝的升权对该命令即为最终结果。请求当前模式或更弱的模式是空操作：命令无需审批即以当前模式执行，因为沙箱永远不会收窄一次调用。未提供 `sandbox_permissions` 时，`justification` 可以省略、为空字符串或仅含空白；未指定模式却提供非空理由会被拒绝。重复当前生效模式时也可省略理由或提供空白理由。请求不同模式时必须提供非空理由；升权仍需审批。
+当已挂载的执行器约束命令（例如 `dsh-bash-sandbox`）时，被阻止的文件操作会报告为 `[sandbox: file access denied under <mode> mode]`——这是策略拒绝，不是命令失败。模型随后可以在同一轮次中用 `sandbox_permissions`（满足需要的最窄更宽模式）与一句 `justification` 重试完全相同的命令一次；该重试引发的审批提示就是用户同意的方式。提示还会提供在本会话剩余时间内有效的授权：对可识别的构建或测试程序（例如 `pytest` 或 `dotnet build`）不限参数，其他命令则只限完全相同的命令文本。两者都只适用于相同的工作目录和相同的模式变化（[规则](../shell/README.zh.md#session-grants-for-commands)）。只有发生真实拒绝后才请求更宽权限；被拒绝的升权对该命令即为最终结果。请求当前模式或更弱的模式是空操作：命令无需审批即以当前模式执行，因为沙箱永远不会收窄一次调用。未提供 `sandbox_permissions` 时，`justification` 可以省略、为空字符串或仅含空白；未指定模式却提供非空理由会被拒绝。重复当前生效模式时也可省略理由或提供空白理由。请求不同模式时必须提供非空理由；升权仍需审批。
 
 <a id="running-on-a-remote-execution-host"></a>
 ### 在远程执行主机上运行

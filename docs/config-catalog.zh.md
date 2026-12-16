@@ -2969,6 +2969,8 @@ export interface Config {
   modelsRetryMs?: number
   /** Deadline for one web search through Peto Web. */
   searchTimeoutMs?: number
+  /** Encoded-byte cap of one request image; a larger image is recompressed, then shrunk, before it is sent. */
+  requestImageMaxBytes?: number
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-llm-peto-account -->

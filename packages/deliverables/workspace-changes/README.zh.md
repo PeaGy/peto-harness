@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-本插件汇总每个顶层轮次改动了哪些文件、每个文件的行数，并提供每个所列文件在轮次开始与结束时的内容对比。比较轮次开始和结束时的 git 工作树快照；文件工具编辑的每个文件在首次编辑之前和轮次结束时各复制一份整文件，以此覆盖 git 覆盖不到的文件。没有仓库或没有 git 时，只列文件工具的编辑。Session 日志只收到一条写明轮号的 `workspace/changes` 事件；摘要和对比留在 Host 上，直到 Session 释放。Web 的改动文件卡片渲染它们。
+本插件汇总每个顶层轮次改动了哪些文件、每个文件的行数，并提供每个所列文件在轮次开始与结束时的内容对比。它比较轮次开始和结束时的 git 快照，并用文件工具每次编辑前后取得的整文件副本覆盖 git 覆盖不到的文件。没有仓库或没有 git 时，只列文件工具的编辑。Session 日志只收到一条写明轮号的 `workspace/changes` 事件；摘要和对比留在 Host 上，直到 Session 释放。Web 的改动文件卡片渲染它们。客户端还可以撤销已结束轮次的文件工具编辑。
 
 ## 目录
 
@@ -49,6 +49,13 @@ kind: "package-reference"
 
 intent 监听器在策略准入后、提供方修改前捕获 `apply_patch` 的每个新增、更新、删除和移动目标；移动捕获两端。Review 将每个路径与首次基线比较并列出净变化，包括中止补丁已经完成的效果。绑定到非本地工具环境的调用不会被捕获，因为它们修改的是该环境中的文件，而不是 Session 目录。
 
+<a id="undo"></a>
+### 撤销文件工具的编辑
+
+`ctx.workspaceChanges.undoable(sessionId)` 按从新到旧列出可以撤销文件工具编辑的已结束轮次。每一项预览回到该轮开始时的效果：该轮及之后所有轮次中要恢复或删除的文件、撤销会保持不动的文件，以及 `others`，即这些轮次未经文件工具改动的文件。`undo(sessionId, turn)` 执行撤销，并报告已恢复和已跳过的文件；有轮次正在进行时返回 `busy`。
+
+撤销会写回捕获的原始字节（包括之后被删除的文件），并删除被撤销轮次创建的文件。如果文件已不是最后一个被撤销轮次留下的内容，或在这些轮次之间发生过变化，则保持不动并报告 `changed`；某一侧超过 `maxFileBytes` 时报告 `oversized`；写入失败时报告 `failed`。每次写入都以比较之前读取的版本作为防护。撤销从不触碰 shell 造成的改动，也不会回退对话。
+
 -----
 
 <a id="understand-the-implementation"></a>
@@ -75,11 +82,25 @@ git 通过 `subprocess` 能力运行，使用净化后的环境、`GIT_CONFIG_CO
 <a id="model-experience"></a>
 ## 模型体验
 
-无，因为记录器只追加一条仅写日志、只有客户端读取的 `workspace/changes` 事件，不注册任何面向模型的内容。
+### 撤销通知
+
+#### 模型看到的内容
+
+记录轮次不会向模型请求添加任何内容。撤销至少改变一个文件后，下一个模型步骤会收到一条来源为 `workspace-undo` 的用户消息。它每组最多列出 20 个路径，其余只计数；`Returned to earlier content`、`Deleted because you had created them` 与 `Left as they are` 三句只在对应分组有文件时出现。
+
+##### 撤销通知
+
+```markdown
+The user undid your recent file edits. The conversation still shows them, but these files changed on disk. Returned to earlier content: <paths>. Deleted because you had created them: <paths>. Left as they are: <paths>. Read a file again before you change it, and do not repeat the undone edits unless the user asks.
+```
+
+#### Token 影响
+
+每次改变了文件的撤销保留一条短消息；其他情况没有。
 
 #### KV Cache 影响
 
-这里的内容不会进入模型请求，因此不影响提供方缓存复用。
+在保留历史之后仅追加；可复用的请求前缀保持不变。
 
 ## 已知限制与延期工作
 
@@ -95,6 +116,7 @@ git 通过 `subprocess` 能力运行，使用净化后的环境、`GIT_CONFIG_CO
 - 每次文件工具编辑都会把整个文件复制一次，每轮每个路径一次，上限 `maxFileBytes`，即使快照也覆盖该路径；副本随 Session 的临时目录一起删除。
 - 对比会把所列文件的完整文本送到客户端，包括被忽略的文件、工作目录之上的仓库文件和工作区外的文件；摘要路由只送路径、行数和该轮开始时所在的目录。必须把这类内容留在 Host 上的部署应把本插件组合出去。
 - 退化为整文件替换的对比携带两侧的全部行，最多两倍 `maxFileBytes`。
+- 撤销只覆盖 Session 存活期间在本 Host 进程中捕获的编辑。Host 重启后无法撤销任何内容；没有重做；删除文件后留下的空目录会保留；子智能体的编辑不会被捕获。
 - Windows 路径在 `path` 中保留原生分隔符；`display` 始终用斜杠分隔。
 
 <a id="dev-note"></a>

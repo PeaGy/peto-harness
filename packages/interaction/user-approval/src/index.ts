@@ -1,6 +1,6 @@
 /**
  * Service Definition for the approval capability seam, covering requests, cancellation, audit, and per-session policy. Missing
- * answerers fail closed; grants apply only to the requested action.
+ * answerers fail closed; a grant applies to the requested action, or to the session grant the request offered.
  * @module @deepseek-ai/dsh-user-approval
  */
 
@@ -48,13 +48,19 @@ declare module '@deepseek-ai/dsh-session/types' {
 
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { ApprovalRequestId } from './types.ts'
-import type { ApprovalOutcome, ApprovalRequestEvent } from './types.ts'
+import type { ApprovalAnswer, ApprovalOutcome, ApprovalRequestEvent, ApprovalSessionGrant } from './types.ts'
 
 export { ApprovalRequestId } from './types.ts'
-export type { ApprovalOutcome } from './types.ts'
+export type { ApprovalAnswer, ApprovalGrantScope, ApprovalOutcome, ApprovalSessionGrant } from './types.ts'
 
-/** Every {@link ApprovalOutcome}, for runtime normalization of answerer returns. */
-const OUTCOMES: readonly ApprovalOutcome[] = ['allowed-once', 'rejected', 'cancelled', 'unavailable']
+/** Every {@link ApprovalAnswer}, for runtime normalization of answerer returns. */
+const ANSWERS: readonly ApprovalAnswer[] = ['allowed-once', 'allowed-session', 'rejected', 'cancelled', 'unavailable']
+
+/** One settled question: the outcome the asker receives and its relation to a session grant. */
+interface Decision {
+  readonly outcome: ApprovalOutcome
+  readonly sessionGrant?: 'created' | 'used'
+}
 
 /**
  * A session's approval policy — what happens to an {@link ApprovalService}
@@ -173,6 +179,8 @@ export class ApprovalService extends Service {
   })
 
   private approvalProjectionHandle!: ProjectionHandle<ApprovalState>
+  /** Remembered grant keys of live sessions. Process-local: a reopened session asks again. */
+  private readonly sessionGrants = new WeakMap<Session, Set<string>>()
 
   constructor(ctx: Context, public config: Config) {
     super(ctx, 'approval')
@@ -203,8 +211,8 @@ export class ApprovalService extends Service {
   }
 
   /**
-   * Switch one live agent's policy and queue the transition for its next model
-   * step. Session initialization uses {@link setApprovalPolicy} directly
+   * Switch one live agent's policy, forget its session grants, and queue the
+   * transition for its next model step. Session initialization uses {@link setApprovalPolicy} directly
    * because there is no previously visible policy to change.
    * @param agent - the live agent whose policy is changing.
    * @param policy - the new effective policy.
@@ -213,6 +221,7 @@ export class ApprovalService extends Service {
     const previous = this.effectivePolicy(agent.session)
     if (previous === policy) return
     setApprovalPolicy(agent.session, policy)
+    this.sessionGrants.delete(agent.session)
     agent.inject(createUserMessage({
       content: [{
         type: 'text',
@@ -235,8 +244,12 @@ export class ApprovalService extends Service {
    * violate the pair. Session contains post-commit observer failures, so an
    * authoritative append cannot reject the request or suppress its matching
    * audit event.
-   * @param req - the pending decision (agent, tool identity, reason, signal).
-   * @returns the closed outcome; `'allowed-once'` is the only grant.
+   *
+   * A request that offers a session grant is allowed without reaching an
+   * answerer when an earlier `'allowed-session'` answer of the same session
+   * covers it. The audit pair is written either way.
+   * @param req - the pending decision (agent, tool identity, reason, optional session grant, signal).
+   * @returns the closed outcome; `'allowed-once'` is the only grant, also for a request a session grant covers.
    * @throws when no turn is open or either audit event fails before the session
    *   append commit point.
    */
@@ -256,9 +269,25 @@ export class ApprovalService extends Service {
       ...req.callId !== undefined ? { callId: req.callId } : {},
       ...req.reason !== undefined ? { reason: req.reason } : {},
     })
-    const outcome = await this.decide(req, session)
-    session.append('approval/decided', { id, outcome })
+    const { outcome, sessionGrant } = await this.decide(req, session)
+    session.append('approval/decided', { id, outcome, ...sessionGrant === undefined ? {} : { sessionGrant } })
     return outcome
+  }
+
+  /** Whether an earlier answer of this session covers the offered grant. */
+  private covers(session: Session, grant: ApprovalSessionGrant): boolean {
+    const granted = this.sessionGrants.get(session)
+    return granted !== undefined && grant.keys.some(key => granted.has(key))
+  }
+
+  /** Turn one answer into the asker's outcome, remembering a session grant the request offered. */
+  private settle(answer: ApprovalAnswer, session: Session, grant: ApprovalSessionGrant | undefined): Decision {
+    if (answer !== 'allowed-session') return { outcome: answer }
+    if (grant === undefined) return { outcome: 'allowed-once' }
+    const granted = this.sessionGrants.get(session) ?? new Set<string>()
+    granted.add(grant.keys[0])
+    this.sessionGrants.set(session, granted)
+    return { outcome: 'allowed-once', sessionGrant: 'created' }
   }
 
   /**
@@ -289,48 +318,53 @@ export class ApprovalService extends Service {
    * Dispatch the waterfall, contained and raced against the request signal.
    * @param req - the borrowed public request.
    * @param session - the request agent's session used for policy lookup.
-   * @returns the normalized closed outcome.
+   * @returns the normalized closed outcome and its relation to a session grant.
    */
-  private async decide(req: ApprovalRequest, session: Session): Promise<ApprovalOutcome> {
+  private async decide(req: ApprovalRequest, session: Session): Promise<Decision> {
     const signal = req.signal
-    if (signal?.aborted) return 'cancelled'
+    if (signal?.aborted) return { outcome: 'cancelled' }
     // The 'never' policy is decided HERE, before any dispatch: a listener
     // registered with `prepend: true` after this service mounts would sit
     // ahead of any gate LISTENER, so a listener-shaped gate cannot keep the
     // documented promise that 'never' rejects deterministically regardless
     // of registration order — only the service's own request path can.
-    if (this.effectivePolicy(session) === 'never') return 'rejected'
+    if (this.effectivePolicy(session) === 'never') return { outcome: 'rejected' }
+    if (req.sessionGrant !== undefined && this.covers(session, req.sessionGrant)) {
+      return { outcome: 'allowed-once', sessionGrant: 'used' }
+    }
     // Enter the promise chain BEFORE dispatching: a listener that throws
     // SYNCHRONOUSLY (before its first await) must land in the same rejection
     // path as an async one — `Promise.resolve(call())` would let it escape
     // the containment into the caller.
-    const answer: Promise<ApprovalOutcome> = Promise.resolve().then(
+    const answer: Promise<ApprovalAnswer> = Promise.resolve().then(
       () => this.ctx.waterfall(
         scopeTarget(req.agent, req.agent), 'approval/request', req,
-        () => Promise.resolve<ApprovalOutcome>('unavailable'),
+        () => Promise.resolve<ApprovalAnswer>('unavailable'),
       ),
     ).then(
       // Normalize a rogue (non-vocabulary) answerer return to the fail-closed
       // outcome instead of leaking it into callers' closed-union switches.
-      outcome => OUTCOMES.includes(outcome) ? outcome : 'unavailable',
+      value => ANSWERS.includes(value) ? value : 'unavailable',
       // A throwing answerer must fail the QUESTION closed, not the caller's
       // tool call open — the seam contains its callbacks.
       () => 'unavailable',
     )
-    if (signal === undefined) return answer
-    return await new Promise<ApprovalOutcome>((resolve) => {
+    if (signal === undefined) return this.settle(await answer, session, req.sessionGrant)
+    // Settling after the race keeps a late `allowed-session` from granting anything once the request was withdrawn.
+    const winner = await new Promise<ApprovalAnswer>((resolve) => {
       const onAbort = () => {
         signal.removeEventListener('abort', onAbort)
         resolve('cancelled')
       }
       signal.addEventListener('abort', onAbort, { once: true })
-      void answer.then((outcome) => {
+      void answer.then((value) => {
         signal.removeEventListener('abort', onAbort)
         // After an abort won the race this resolve is a settled-promise no-op:
         // the late answer is discarded by construction.
-        resolve(outcome)
+        resolve(value)
       })
     })
+    return this.settle(winner, session, req.sessionGrant)
   }
 }
 

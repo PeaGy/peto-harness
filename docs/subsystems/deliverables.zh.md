@@ -110,10 +110,64 @@ type WorkspaceFileDiff =
   | { kind: 'oversized'; path: string; display: string }
 ```
 
+## `WorkspaceUndoBlock`：撤销为何保留某个文件不动
+
+```ts type-equiv
+/**
+ * Why undo leaves a file alone: `changed` when its content is not what the undone turns left, `oversized` when a
+ * side was too large to keep, and `failed` when the write itself failed.
+ */
+type WorkspaceUndoBlock = 'changed' | 'oversized' | 'failed'
+```
+
+## `WorkspaceUndoFile`：撤销会改变的一个文件
+
+```ts type-equiv
+/** One file undo would return to its earlier content. */
+interface WorkspaceUndoFile {
+  /** Path relative to the Session working directory of the turn that first changed it, or an absolute Host path outside it. */
+  path: string
+  /** Label; see {@link WorkspaceChangedFile.display}. */
+  display: string
+  /** `restore` writes the earlier content back, also for a file deleted since; `delete` removes a file the undone turns created. */
+  effect: 'restore' | 'delete'
+  /** Present when undo leaves this file alone. */
+  blocked?: WorkspaceUndoBlock
+}
+```
+
+## `WorkspaceUndoTurn`：一次撤销的预览
+
+```ts type-equiv
+/** What returning to the start of one turn would do, over every file-tool edit from that turn onward. */
+interface WorkspaceUndoTurn {
+  /** The first turn undone. */
+  turn: number
+  /** Files in `display` order. */
+  files: WorkspaceUndoFile[]
+  /** Labels of files those turns changed without a file tool, such as through a shell command; undo never touches them. */
+  others: string[]
+}
+```
+
+## `WorkspaceUndoResult`：一次撤销的结果
+
+```ts type-equiv
+/** Outcome of one undo. */
+interface WorkspaceUndoResult {
+  /** The first turn undone. */
+  turn: number
+  /** Files now at their content before that turn. */
+  restored: WorkspaceUndoFile[]
+  /** Files left alone, each with its `blocked` reason. */
+  skipped: WorkspaceUndoFile[]
+}
+```
+
 ## `WorkspaceChanges`：提供摘要与对比的 Host 服务
 
 ```ts type-equiv
-/** Serves the summaries and file comparisons the recorder keeps for live Sessions. */
+/** Serves the summaries and file comparisons the recorder keeps for live Sessions, and undoes file-tool edits. */
 interface WorkspaceChanges {
   /**
    * The summary announced by one `workspace/changes` event.
@@ -132,12 +186,26 @@ interface WorkspaceChanges {
    * @throws when a snapshot read fails for a live Session.
    */
   diff(sessionId: SessionId, seq: number, index: number, signal: AbortSignal): Promise<WorkspaceFileDiff | undefined>
+  /**
+   * List the turns whose file-tool edits can be undone.
+   * @param sessionId - the Session to read.
+   * @returns the turns newest first; empty when this Host recorded no undoable edit for the Session.
+   */
+  undoable(sessionId: SessionId): Promise<WorkspaceUndoTurn[]>
+  /**
+   * Return every file-tool edit from one turn onward to its content before that turn, and tell the Session's agent
+   * which files changed. The conversation itself is not rewound.
+   * @param sessionId - the Session whose edits are undone.
+   * @param turn - the first turn to undo, as listed by {@link undoable}.
+   * @returns the outcome, `busy` while a turn is open, or undefined when the turn is not listed.
+   */
+  undo(sessionId: SessionId, turn: number): Promise<WorkspaceUndoResult | 'busy' | undefined>
 }
 ```
 
 ## 持久事件与提供的摘要
 
-`tool-present` 通过声明合并把 `deliverables/presented: { turn; callId; files: PresentedFile[] }` 加入 `SessionEventMap`，每次 `present` 的最终结果成功时追加一条。`workspace-changes` 合并 `workspace/changes: { turn }`，在顶层轮停止时追加；该事件宣告的摘要不在日志里，而是由 `workspaceChanges.summary(sessionId, seq)` 按事件序号返回，直到 Session 释放，因此 Host 重启后重新打开的对话，先前轮次没有改动文件卡片。`workspaceChanges.diff(sessionId, seq, index, signal)` 按同样的条件对比一个所列文件。同一轮后来的事件替代先前的，客户端只保留最新一条。生成的[持久化目录](../persistence-catalog.zh.md#deliverablespresented--log-only)记录了两处声明位置。两个事件都不会进入模型请求。
+`tool-present` 通过声明合并把 `deliverables/presented: { turn; callId; files: PresentedFile[] }` 加入 `SessionEventMap`，每次 `present` 的最终结果成功时追加一条。`workspace-changes` 合并 `workspace/changes: { turn }`，在顶层轮停止时追加；该事件宣告的摘要不在日志里，而是由 `workspaceChanges.summary(sessionId, seq)` 按事件序号返回，直到 Session 释放，因此 Host 重启后重新打开的对话，先前轮次没有改动文件卡片。`workspaceChanges.diff(sessionId, seq, index, signal)` 按同样的条件对比一个所列文件。`undoable(sessionId)` 与 `undo(sessionId, turn)` 使用文件工具编辑前后取得的副本，把文件恢复到某一轮之前的内容；撤销自身不追加事件，它给智能体的通知是一条普通的带来源 `user/message`。同一轮后来的事件替代先前的，客户端只保留最新一条。生成的[持久化目录](../persistence-catalog.zh.md#deliverablespresented--log-only)记录了两处声明位置。两个事件都不会进入模型请求。
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
@@ -151,7 +219,7 @@ Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnp
 
 ### `ctx.workspaceChanges` — `WorkspaceChanges`
 
-Serves the summaries and file comparisons the recorder keeps for live Sessions.
+Serves the summaries and file comparisons the recorder keeps for live Sessions, and undoes file-tool edits.
 
 ```ts cordis-catalog
 /**
@@ -172,6 +240,22 @@ summary(sessionId: SessionId, seq: number): WorkspaceChangesSummary | undefined
  * @throws when a snapshot read fails for a live Session.
  */
 diff(sessionId: SessionId, seq: number, index: number, signal: AbortSignal): Promise<WorkspaceFileDiff | undefined>
+
+/**
+ * List the turns whose file-tool edits can be undone.
+ * @param sessionId - the Session to read.
+ * @returns the turns newest first; empty when this Host recorded no undoable edit for the Session.
+ */
+undoable(sessionId: SessionId): Promise<WorkspaceUndoTurn[]>
+
+/**
+ * Return every file-tool edit from one turn onward to its content before that turn, and tell the Session's agent
+ * which files changed. The conversation itself is not rewound.
+ * @param sessionId - the Session whose edits are undone.
+ * @param turn - the first turn to undo, as listed by {@link undoable}.
+ * @returns the outcome, `busy` while a turn is open, or undefined when the turn is not listed.
+ */
+undo(sessionId: SessionId, turn: number): Promise<WorkspaceUndoResult | 'busy' | undefined>
 ```
 
 Types: [SessionId](core.zh.md)

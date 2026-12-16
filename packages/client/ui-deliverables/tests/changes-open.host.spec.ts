@@ -13,8 +13,8 @@ import type { WorkspaceChangedFile, WorkspaceChangesSummary, WorkspaceFileDiff }
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as deliverables from '../src/index.ts'
 import {
-  changedFileUrl, changesDiffUrl, changesSummaryUrl, CHANGES_DIFF_PATH, CHANGES_OPEN_PATH, CHANGED_FILES_PATH, isChangedFile, isChangesDiff,
-  isChangesEvent, isChangesSummary,
+  changedFileUrl, changesDiffUrl, changesSummaryUrl, CHANGES_DIFF_PATH, CHANGES_OPEN_PATH, CHANGES_UNDO_PATH, CHANGED_FILES_PATH,
+  isChangedFile, isChangesDiff, isChangesEvent, isChangesSummary,
 } from '../src/changes.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
@@ -232,4 +232,31 @@ it('rejects an unsupported changed-file action before invoking the desktop', asy
   const { open, opener } = await fixture()
   expect((await open('?sessionId=owner&seq=9&index=0&action=remove')).status).toBe(400)
   expect(opener).not.toHaveBeenCalled()
+})
+
+describe('undo route', () => {
+  it('lists undoable turns and answers an undo with its outcome, 404, or 409', async () => {
+    const { browserPeer, handler, ctx } = await fixture()
+    const turns = [{ turn: 2, files: [{ path: 'a.ts', display: 'a.ts', effect: 'restore' as const }], others: [] }]
+    const undo = vi.fn((_sessionId: SessionId, turn: number) => turn === 13
+      ? Promise.reject(new Error('/private/host/path'))
+      : Promise.resolve(turn === 2 ? { turn, restored: turns[0]!.files, skipped: [] } : turn === 3 ? 'busy' as const : undefined))
+    Object.assign(ctx.workspaceChanges, { undoable: () => Promise.resolve(turns), undo })
+    const send = (method: string, query: string) =>
+      handler.fetch(new Request(`http://localhost${CHANGES_UNDO_PATH}${query}`, { method }), browserPeer)
+
+    const listed = await send('GET', '?sessionId=owner')
+    expect(await listed.json()).toEqual({ turns })
+    expect((await send('GET', '?sessionId=owner&turn=2')).status).toBe(200)
+    expect(undo).not.toHaveBeenCalled()
+    const undone = await send('POST', '?sessionId=owner&turn=2')
+    expect(await undone.json()).toEqual({ turn: 2, restored: turns[0]!.files, skipped: [] })
+    expect((await send('POST', '?sessionId=owner&turn=3')).status).toBe(409)
+    expect((await send('POST', '?sessionId=owner&turn=4')).status).toBe(404)
+    expect((await send('POST', '?sessionId=owner')).status).toBe(400)
+    expect((await send('GET', '')).status).toBe(400)
+    const failed = await send('POST', '?sessionId=owner&turn=13')
+    expect(failed.status).toBe(500)
+    expect(await failed.text()).not.toContain('/private/host/path')
+  })
 })

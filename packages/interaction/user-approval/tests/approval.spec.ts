@@ -529,3 +529,78 @@ describe('approval policy (the approval/policy fold)', () => {
     expect(await contextFor()).toBeUndefined()
   })
 })
+
+describe('session grants', () => {
+  const grant = (...keys: [string, ...string[]]) => ({ scope: { kind: 'command' as const, command: 'pytest' }, keys })
+
+  it('asks once, then allows covered requests of the same session without a prompt and audits each', async () => {
+    const ctx = await mounted()
+    const { agent, appended } = await fakeAgent(ctx)
+    const prompted = vi.fn(() => Promise.resolve('allowed-session' as const))
+    ctx.on('approval/request', prompted)
+
+    await expect(ctx.approval.request(requestOf(agent, { sessionGrant: grant('wide') }))).resolves.toBe('allowed-once')
+    await expect(ctx.approval.request(requestOf(agent, { sessionGrant: grant('narrow', 'wide') }))).resolves.toBe('allowed-once')
+
+    expect(prompted).toHaveBeenCalledOnce()
+    expect(appended.map(event => event.type)).toEqual(['approval/asked', 'approval/decided', 'approval/asked', 'approval/decided'])
+    expect(appended[1]?.data).toMatchObject({ outcome: 'allowed-once', sessionGrant: 'created' })
+    expect(appended[3]?.data).toMatchObject({ outcome: 'allowed-once', sessionGrant: 'used' })
+  })
+
+  it('asks again for another key, another session, and a request without a grant', async () => {
+    const ctx = await mounted()
+    const { agent } = await fakeAgent(ctx)
+    const { agent: other } = await fakeAgent(ctx, undefined, 'approval-other-agent')
+    const prompted = vi.fn(() => Promise.resolve('allowed-session' as const))
+    ctx.on('approval/request', prompted)
+    await ctx.approval.request(requestOf(agent, { sessionGrant: grant('narrow', 'wide') }))
+
+    await ctx.approval.request(requestOf(agent, { sessionGrant: grant('wide') }))
+    await ctx.approval.request(requestOf(other, { sessionGrant: grant('narrow') }))
+    await ctx.approval.request(requestOf(agent))
+
+    expect(prompted).toHaveBeenCalledTimes(4)
+  })
+
+  it('treats a session answer to a one-shot request as allowed once', async () => {
+    const ctx = await mounted()
+    const { agent, appended } = await fakeAgent(ctx)
+    ctx.on('approval/request', () => Promise.resolve('allowed-session' as const))
+    await expect(ctx.approval.request(requestOf(agent))).resolves.toBe('allowed-once')
+    expect(appended[1]?.data).not.toHaveProperty('sessionGrant')
+  })
+
+  it('rejects under the never policy and forgets grants when the policy changes', async () => {
+    const ctx = await mounted()
+    const { agent: { session } } = await fakeAgent(ctx)
+    const agent = { session, inject: vi.fn() } as never as Agent
+    const prompted = vi.fn(() => Promise.resolve('allowed-session' as const))
+    ctx.on('approval/request', prompted)
+    await ctx.approval.request(requestOf(agent, { sessionGrant: grant('key') }))
+
+    ctx.approval.setPolicy(agent, 'never')
+    await expect(ctx.approval.request(requestOf(agent, { sessionGrant: grant('key') }))).resolves.toBe('rejected')
+    ctx.approval.setPolicy(agent, 'ask')
+    await ctx.approval.request(requestOf(agent, { sessionGrant: grant('key') }))
+    expect(prompted).toHaveBeenCalledTimes(2)
+  })
+
+  it('discards a session answer that arrives after the request was withdrawn', async () => {
+    const ctx = await mounted()
+    const { agent } = await fakeAgent(ctx)
+    const answer = Promise.withResolvers<'allowed-session'>()
+    const prompted = vi.fn(() => answer.promise)
+    ctx.on('approval/request', prompted)
+    const controller = new AbortController()
+    const withdrawn = ctx.approval.request(requestOf(agent, { sessionGrant: grant('key'), signal: controller.signal }))
+    await vi.waitFor(() => { expect(prompted).toHaveBeenCalledOnce() })
+    controller.abort()
+    await expect(withdrawn).resolves.toBe('cancelled')
+    answer.resolve('allowed-session')
+    await answer.promise
+
+    await ctx.approval.request(requestOf(agent, { sessionGrant: grant('key') }))
+    expect(prompted).toHaveBeenCalledTimes(2)
+  })
+})

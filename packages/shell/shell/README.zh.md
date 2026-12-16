@@ -66,6 +66,11 @@ seam 本身不是执行器：每个组合只挂载一个提供方，工具即可
 
 工具结果以机器可读的退出标记结尾——`[exit code: N]` 或 `[killed by signal: X]`——模型因此总能知道命令如何结束。seam 拥有该标记格式，以及把渲染结果拆回输出正文与结构化退出状态的 `parseExitStatus` 辅助函数，使 `bash` 与 `pwsh` 两个工具永远不会在此漂移。
 
+<a id="session-grants-for-commands"></a>
+### 命令的会话授权
+
+`commandSessionGrant(command, dialect, directory)` 返回 shell 工具在某条命令请求离开沙箱时提供的授权。只有当程序属于固定的构建与测试程序列表，且整行都能识别时，才会提供不限参数的程序授权：可选的切换目录、PowerShell 字面量赋值、该程序，以及 `Select-Object -Last 20` 或 `tail` 等输出过滤器。换行、反引号、命令替换、文件重定向、第二个程序或未知程序都会把授权限制为完全相同的命令文本。参数不会被检查，因此获得授权的 `pytest` 可以运行任意测试文件。
+
 -----
 
 <a id="understand-the-implementation"></a>
@@ -89,6 +94,7 @@ seam 本身不是执行器：每个组合只挂载一个提供方，工具即可
 |---|---|
 | [`src/index.ts`](src/index.ts) | 插件入口：抽象 `ShellExecutor` 服务与共享设置命名空间 |
 | [`src/types.ts`](src/types.ts) | 请求/spec 词汇、`ShellExecution`、`ShellRunResult` 与沙箱事实 |
+| [`src/session-grant.ts`](src/session-grant.ts) | `commandSessionGrant`：会话授权所用的封闭程序列表与命令读取器 |
 | [`src/render.ts`](src/render.ts) | `parseExitStatus`：shell 工具共享的退出状态标记约定 |
 
 ### 设置命名空间

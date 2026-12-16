@@ -1,6 +1,6 @@
 /** Validate workspace-change records that cross the Host routes and address their summary, comparison, and native-open actions. */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { WorkspaceChangedFile, WorkspaceChangesSummary, WorkspaceDiffHunk, WorkspaceFileDiff } from '@deepseek-ai/dsh-workspace-changes/types'
+import type { WorkspaceChangedFile, WorkspaceChangesSummary, WorkspaceDiffHunk, WorkspaceFileDiff, WorkspaceUndoResult, WorkspaceUndoTurn } from '@deepseek-ai/dsh-workspace-changes/types'
 
 /** Authenticated GET route serving one announced change summary while its Session lives. */
 export const CHANGED_FILES_PATH = '/api/changes.summary'
@@ -10,6 +10,13 @@ export const CHANGES_DIFF_PATH = '/api/changes.diff'
 
 /** Authenticated POST route for opening a changed file on the Host desktop. */
 export const CHANGES_OPEN_PATH = '/api/changes.open'
+
+/**
+ * Authenticated route for undoing file-tool edits of a live Session. GET with `sessionId` lists what can be undone as
+ * {@link ChangesUndoList}; POST with `sessionId` and `turn` undoes that turn and every later one, answering with
+ * {@link ChangesUndoResult}, 404 for a turn that is not listed, or 409 while a turn is open.
+ */
+export const CHANGES_UNDO_PATH = '/api/changes.undo'
 
 /**
  * Browser-relative form of {@link CHANGED_FILES_PATH}; see
@@ -34,6 +41,12 @@ export type ChangesSummary = Pick<WorkspaceChangesSummary, 'turn' | 'cwd' | 'fil
 
 /** The comparison the route serves, as the Host computed it. */
 export type ChangesDiff = WorkspaceFileDiff
+
+/** The undoable turns the route lists, newest first. */
+export interface ChangesUndoList { turns: WorkspaceUndoTurn[] }
+
+/** The outcome the route answers an undo with. */
+export type ChangesUndoResult = WorkspaceUndoResult
 
 /** Coordinates of one turn's review: the viewed Session, the announcing event, and the turn it summarized. */
 export interface ChangesReviewCoordinates {

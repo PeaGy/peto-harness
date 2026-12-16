@@ -9,14 +9,17 @@
   en: d328861923e51a10
   zh: 7725513f609601a0
 /deepseek-ai-dsh-workspace-changes/summary:
-  en: 61639e7f0185b4d9
-  zh: 7c559b2863f073f9
+  en: 56193800fbe6bf83
+  zh: e96e83482835a820
 /deepseek-ai-dsh-workspace-changes/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
 /deepseek-ai-dsh-workspace-changes/use-this-package:
-  en: 86af67571e3550e7
-  zh: ab6519860789d148
+  en: 7c73e864bae4d54b
+  zh: 626a4edcf5cbf024
+/deepseek-ai-dsh-workspace-changes/use-this-package/undo-file-tool-edits:
+  en: 603e5e9b1a8cc4e2
+  zh: 5615d2331f1cc146
 /deepseek-ai-dsh-workspace-changes/understand-the-implementation:
   en: 9bfc66bea548bda2
   zh: 7023c42cdb44569b
@@ -24,14 +27,26 @@
   en: 240df7d8b2e80059
   zh: 214cebb4d18ca4d8
 /deepseek-ai-dsh-workspace-changes/model-experience:
-  en: aa413c0bfaa815a8
-  zh: eea730976cf916e6
-/deepseek-ai-dsh-workspace-changes/model-experience/kv-cache-effect:
-  en: e7ba08477bf22c4e
-  zh: f365439c69beb722
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-workspace-changes/model-experience/undo-notice:
+  en: 235189a022be4927
+  zh: 4dd4688590e6a0a5
+/deepseek-ai-dsh-workspace-changes/model-experience/undo-notice/what-the-model-sees:
+  en: a7c6aff328ab6ae6
+  zh: c6b24a96e3c4d89f
+/deepseek-ai-dsh-workspace-changes/model-experience/undo-notice/what-the-model-sees/undo-notice:
+  en: 077eff0a12352d34
+  zh: 79db1206210cdba5
+/deepseek-ai-dsh-workspace-changes/model-experience/undo-notice/token-effect:
+  en: ce3f74c3b028c737
+  zh: 8f73a27482fcd3a6
+/deepseek-ai-dsh-workspace-changes/model-experience/undo-notice/kv-cache-effect:
+  en: acd4e228a1f36213
+  zh: e5054703571fdc70
 /deepseek-ai-dsh-workspace-changes/known-limitations-and-deferred-work:
-  en: c85c049e6cffa43a
-  zh: c2ed10788326ad57
+  en: b8184e444b1f5b20
+  zh: 233ea6661606845b
 /deepseek-ai-dsh-workspace-changes/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 3bb0c20c93f16f98

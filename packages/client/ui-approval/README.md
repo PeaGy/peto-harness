@@ -37,7 +37,7 @@ None; approval request and response rendering does not alter a model request.
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- The shared `conversation.approval.card` Factory presents reject and allow actions with an optional **Remember my choice** checkbox for paired persistent allow/reject callbacks, caller-owned scope, and subject metadata. Tool approvals retain their two outcomes. Application consent can reuse the card without adopting tool-approval policy. Subject metadata enables left-aligned content and wrapping actions, and remember controls enable wrapping actions; callers that omit both retain inherited alignment and a single action row. Icons and labels identify the subject visually; the caller owns identity verification and saved decisions.
+- The shared `conversation.approval.card` Factory presents reject and allow actions with an optional **Remember my choice** checkbox for paired persistent allow/reject callbacks, caller-owned scope, and subject metadata. A tool approval that offers a session grant shows the checkbox with copy naming the program, the exact command, or the directory; checking it and choosing **Allow** answers for the rest of the session, while **Reject** always refuses this request only. Other tool approvals retain their two outcomes. Application consent can reuse the card without adopting tool-approval policy. Subject metadata enables left-aligned content and wrapping actions, and remember controls enable wrapping actions; callers that omit both retain inherited alignment and a single action row. Icons and labels identify the subject visually; the caller owns identity verification and saved decisions.
 
 
 <a id="dev-note"></a>

@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for 2026-12-15-approval-session-grant-and-undo-notice.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/persistence-changes/2026-12-15-approval-session-grant-and-undo-notice.md
+/:
+  en: 3d5a424ae7d7e46b
+  zh: c22a8e4a62d8cc1a
+/2026-12-15-approval-session-grant-and-undo-notice:
+  en: 10059277a8f6ef69
+  zh: 3fb1efff4a1ae430
+/2026-12-15-approval-session-grant-and-undo-notice/summary:
+  en: 3e02596dc014c71b
+  zh: 7d3c8c8e1df488ca
+/2026-12-15-approval-session-grant-and-undo-notice/table-of-contents:
+  en: 6cf314a069ceb451
+  zh: 9adff678e9ecab3b
+/2026-12-15-approval-session-grant-and-undo-notice/declaration:
+  en: 6907136f28e48c90
+  zh: 02f8298485f3d8e7
+/2026-12-15-approval-session-grant-and-undo-notice/compatibility:
+  en: a2c43dadd6c759c0
+  zh: c6ec839d6d6bf212
+/2026-12-15-approval-session-grant-and-undo-notice/verification:
+  en: cf7b12244e28d2f6
+  zh: c18cd5e98ebef787
+/2026-12-15-approval-session-grant-and-undo-notice/dev-note:
+  en: b75c8458928b72b9
+  zh: 003ba4e17b4b5269

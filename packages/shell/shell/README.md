@@ -66,6 +66,11 @@ The seam is not an executor: mount exactly one provider per composition, and the
 
 Tool results end with a machine-readable exit marker — `[exit code: N]` or `[killed by signal: X]` — so the model can always tell how a command ended. The seam owns that marker format and the `parseExitStatus` helper that splits a rendered result back into its output body and structured exit status, keeping the `bash` and `pwsh` tools from drifting on it.
 
+<a id="session-grants-for-commands"></a>
+### Session grants for commands
+
+`commandSessionGrant(command, dialect, directory)` returns the grant a shell tool offers when one command asks to leave the sandbox. It offers a program with any arguments only when the program is on a fixed list of build and test programs and the whole line is recognized: an optional directory change, PowerShell assignments of literal values, the program, and output filters such as `Select-Object -Last 20` or `tail`. A line break, backtick, substitution, file redirection, second program, or unknown program limits the offer to the exact command text. Arguments are not inspected, so a granted `pytest` may run any test file.
+
 -----
 
 <a id="understand-the-implementation"></a>
@@ -89,6 +94,7 @@ The package is one role of a standard capability seam: the Service Definition th
 |---|---|
 | [`src/index.ts`](src/index.ts) | Plugin entry: abstract `ShellExecutor` service and the shared settings namespace |
 | [`src/types.ts`](src/types.ts) | Request/spec vocabulary, `ShellExecution`, `ShellRunResult`, and sandbox facts |
+| [`src/session-grant.ts`](src/session-grant.ts) | `commandSessionGrant`: the closed program list and the command reader behind session grants |
 | [`src/render.ts`](src/render.ts) | `parseExitStatus`: the exit-status marker contract the shell tools share |
 
 ### Settings namespace
