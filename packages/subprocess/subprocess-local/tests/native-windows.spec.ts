@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -26,8 +26,8 @@ function spec(argv: string[], graceMs = 100, env?: NodeJS.ProcessEnv): Subproces
   }
 }
 
-async function waitForPid(path: string): Promise<number> {
-  const deadline = Date.now() + 5_000
+async function waitForPid(path: string, timeoutMs = 5_000): Promise<number> {
+  const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     let pid = Number.NaN
     try {
@@ -80,6 +80,19 @@ function directSpawnFailure(argv: readonly string[], cwd = scratch): Promise<Spa
 }
 
 const windowsNative = process.platform === 'win32' && probeWindowsJob()
+
+/** The Microsoft Store app execution alias; stat follows it into a directory this user cannot read. */
+const storePwsh = join(process.env.LOCALAPPDATA ?? '', 'Microsoft', 'WindowsApps', 'pwsh.exe')
+const hasStorePwsh = windowsNative && lstatSync(storePwsh, { throwIfNoEntry: false }) !== undefined
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
 
 describe.skipIf(!windowsNative)('Windows Job native containment', () => {
   it('keeps ordinary descendants free of visible console windows', async () => {
@@ -208,6 +221,53 @@ describe.skipIf(!windowsNative)('Windows Job native containment', () => {
       handle.terminate()
       await Promise.allSettled([handle.done, handle.waitForExit()])
       rmSync(targetCwd, { recursive: true, force: true })
+    }
+  })
+
+  it.skipIf(!hasStorePwsh)('terminates the children of a Microsoft Store PowerShell', { timeout: 30_000 }, async () => {
+    const pidFile = join(scratch, `store-child-${Date.now()}.pid`)
+    const child = join(scratch, `store-child-${Date.now()}.cjs`)
+    // The grandchild covers a server started by a package-manager script.
+    writeFileSync(child, `
+      const { spawn } = require('node:child_process')
+      const grandchild = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
+      require('node:fs').writeFileSync(${JSON.stringify(`${pidFile}.grandchild`)}, String(grandchild.pid))
+      require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid))
+      setInterval(() => {}, 1000)
+    `)
+    const request = spec([
+      storePwsh, '-NoLogo', '-NoProfile', '-NonInteractive', '-Command', `& '${process.execPath}' '${child}'; exit 0`,
+    ])
+    const handle = bindManagedProcess(request, launchWindowsJob(request, targetEnvironment(request)))
+    const pids: number[] = []
+    try {
+      pids.push(await waitForPid(pidFile, 20_000), await waitForPid(`${pidFile}.grandchild`))
+      expect(pids.map(alive)).toEqual([true, true])
+      handle.terminate()
+      await expect(handle.waitForExit()).resolves.toBe(true)
+      expect(pids.map(alive)).toEqual([false, false])
+    } finally {
+      handle.terminate()
+      await Promise.allSettled([handle.done, handle.waitForExit()])
+      for (const pid of pids) if (alive(pid)) process.kill(pid)
+    }
+  })
+
+  it('leaves a child that explicitly broke away from the Job running', { timeout: 30_000 }, async () => {
+    const pidFile = join(scratch, `breakaway-${Date.now()}.pid`)
+    const fixture = fileURLToPath(new URL('./fixtures/breakaway-parent.ts', import.meta.url))
+    const request = spec([process.execPath, fixture, pidFile])
+    const handle = bindManagedProcess(request, launchWindowsJob(request, targetEnvironment(request)))
+    let service: number | undefined
+    try {
+      service = await waitForPid(pidFile, 20_000)
+      handle.terminate()
+      await expect(handle.waitForExit()).resolves.toBe(true)
+      expect(alive(service)).toBe(true)
+    } finally {
+      handle.terminate()
+      await Promise.allSettled([handle.done, handle.waitForExit()])
+      if (service !== undefined && alive(service)) process.kill(service)
     }
   })
 

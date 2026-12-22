@@ -336,10 +336,18 @@ function windowsProcessState(bindings: Win32Bindings, pid: number): WindowsProce
   }
 }
 
+/**
+ * Enumerate the live Windows process table.
+ * @returns every process with its recorded parent pid, which can name an exited or reused pid.
+ */
+export function windowsProcessTable(): ProcessEntry[] {
+  return snapshotWindowsProcesses(win32Bindings())
+}
+
 /** The koffi-backed default internals; bindings resolve lazily on first use. */
 function defaultWindowsProcessInternals(): WindowsProcessInspectorInternals {
   return {
-    snapshot: () => snapshotWindowsProcesses(win32Bindings()),
+    snapshot: windowsProcessTable,
     processState: pid => windowsProcessState(win32Bindings(), pid),
     taskkill: taskkillTree,
   }

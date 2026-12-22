@@ -222,6 +222,40 @@ describe('windows-acl write grants (LocalSandboxProvider)', () => {
     }
   })
 
+  it.each([
+    { cleanup: 'succeeds', disposeFailure: undefined },
+    { cleanup: 'fails', disposeFailure: new Error('path not found') },
+  ])('replaces a temp directory that was removed from outside when releasing its grant $cleanup', async ({ disposeFailure }) => {
+    try {
+      const { ctx, sandbox, fiber } = await setup()
+      const ws = workspaceRoot()
+      scratch.push(ws)
+      const policy: SandboxPolicy = { mode: 'workspace-write', workspaceRoot: ws, sessionId: brandString<SessionId>('cleaned') }
+      const first = await sandbox.confine(['true'], policy)
+      const firstTemp = flag(first.argv, '--temp') ?? ''
+      const firstGrant = mockState.grants.find(grant => grant.writeSid === `TEMP:${firstTemp}`)
+      rmSync(firstTemp, { recursive: true })
+
+      const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => undefined)
+      mockState.disposeFailure = disposeFailure
+      const second = await sandbox.confine(['true'], policy)
+      mockState.disposeFailure = undefined
+      const secondTemp = flag(second.argv, '--temp') ?? ''
+      expect(secondTemp).not.toBe(firstTemp)
+      expect(existsSync(secondTemp)).toBe(true)
+      expect(flag(second.argv, '--temp-write-sid')).toBe(`TEMP:${secondTemp}`)
+      expect(firstGrant?.disposed).toBe(disposeFailure === undefined)
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(mockState.grants).toHaveLength(3) // the workspace grant is kept
+
+      expect(flag((await sandbox.confine(['true'], policy)).argv, '--temp')).toBe(secondTemp)
+      await fiber.dispose()
+      expect(existsSync(secondTemp)).toBe(false)
+    } finally {
+      cleanup()
+    }
+  })
+
   it('forks and workspace changes receive distinct temp capabilities while each workspace grant is reused', async () => {
     try {
       const { sandbox, fiber } = await setup()

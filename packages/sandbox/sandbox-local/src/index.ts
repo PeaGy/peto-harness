@@ -22,7 +22,7 @@
  */
 
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -438,6 +438,8 @@ export class LocalSandboxProvider extends SandboxProvider {
    * another session on the same workspace cannot use the shared workspace
    * SID to enter it. A fresh provider always chooses a new path; crash
    * residue therefore cannot collide with or authorize a resumed session.
+   * A pair whose temp directory was removed from outside, for example by a
+   * temporary-file cleaner, gets a new directory and SID on its next command.
    * Fail-closed: a half-materialized temp grant is revoked and its directory
    * removed before the error propagates. A temp root inside the workspace
    * throws `SandboxPreparationError` `SANDBOX_INVALID_TEMP_ROOT` before any ACL
@@ -487,7 +489,11 @@ export class LocalSandboxProvider extends SandboxProvider {
     }
     const key = JSON.stringify([String(sessionId), workspaceRoot])
     const existing = this.tempCapabilities.get(key)
-    if (existing !== undefined) return existing
+    if (existing !== undefined) {
+      if (statSync(existing.dir, { throwIfNoEntry: false })?.isDirectory() === true) return existing
+      this.tempCapabilities.delete(key)
+      this.releaseLostTempGrant(existing)
+    }
     let tempDir: string
     try {
       tempDir = mkdtempSync(join(tmpdir(), 'dsh-'))
@@ -518,6 +524,20 @@ export class LocalSandboxProvider extends SandboxProvider {
     const capability = { dir: tempDir, writeSid: tempSid, grant }
     this.tempCapabilities.set(key, capability)
     return capability
+  }
+
+  /**
+   * Release the grant of a temp directory that no longer exists. Revoking its
+   * ACE can fail because the path is gone; the SIDs are freed either way, and
+   * the failure must not block the replacement directory.
+   */
+  private releaseLostTempGrant({ dir, grant }: AclTempCapability): void {
+    this.ctx.logger.warn(`sandbox-local: windows-acl private temp directory was removed; creating a new one: ${dir}`)
+    try {
+      grant.dispose()
+    } catch (error) {
+      this.ctx.logger.debug(error)
+    }
   }
 
   /**
