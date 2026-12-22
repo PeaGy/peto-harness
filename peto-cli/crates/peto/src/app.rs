@@ -243,6 +243,9 @@ pub struct App {
     pub request: Option<Request>,
     /// Forwarded requests of this session behind the open one.
     waiting: Vec<Request>,
+    /// Every forwarded request without an answer, of any session. The engine sends each one to a window once, often
+    /// before that window opens the session, so it is kept until then.
+    unanswered: Vec<Value>,
     pub overlay: Option<Overlay>,
     pub menu: Option<Menu>,
     pub notice: Option<(String, Instant)>,
@@ -335,6 +338,7 @@ impl App {
             composer: Composer::new(theme.info),
             request: None,
             waiting: vec![],
+            unanswered: vec![],
             overlay: None,
             menu: None,
             notice: None,
@@ -492,6 +496,8 @@ impl App {
             self.request = None;
             self.waiting.clear();
             self.turn_started = None;
+            let waiting: Vec<Value> = self.unanswered.iter().filter(|event| event["agentId"] == *id).cloned().collect();
+            waiting.iter().for_each(|event| self.show_request(event));
         }
         if let Some(attachment) = &self.attachment {
             attachment.show(&id);
@@ -596,6 +602,7 @@ impl App {
                 self.turn_started = None;
                 self.request = None;
                 self.waiting.clear();
+                self.unanswered.clear();
                 self.note(tr("Mất kết nối với engine, đang nối lại…", "Lost the engine, reconnecting…"));
                 self.connect();
             }
@@ -790,20 +797,16 @@ impl App {
         let name = event["event"].as_str().unwrap_or_default();
         let event_id = event["eventId"].as_str().unwrap_or_default();
         match event["type"].as_str() {
-            Some("waterfall") if event["agentId"] == self.session.id.as_str() => {
-                let Some(request) = Request::parse(name, event_id, &event["request"]) else { return };
-                self.bell = !self.focused;
-                self.scroll = 0;
-                match &self.request {
-                    None => {
-                        self.request = Some(request);
-                        self.asked = Some(Instant::now());
-                    }
-                    Some(_) => self.waiting.push(request),
+            Some("waterfall") => {
+                self.unanswered.push(event.clone());
+                if event["agentId"] == self.session.id.as_str() {
+                    self.bell = !self.focused;
+                    self.show_request(event);
                 }
             }
             // Another window answered, or the turn stopped.
             Some("cancel") => {
+                self.unanswered.retain(|event| event["eventId"] != event_id);
                 self.waiting.retain(|request| request.event_id != event_id);
                 if self.request.as_ref().is_some_and(|request| request.event_id == event_id) {
                     self.next_request();
@@ -814,6 +817,18 @@ impl App {
             }
             _ => {}
         }
+    }
+
+    /// Asks a request of the open session, after the ones already asked.
+    fn show_request(&mut self, event: &Value) {
+        let field = |key: &str| event[key].as_str().unwrap_or_default();
+        let Some(request) = Request::parse(field("event"), field("eventId"), &event["request"]) else { return };
+        self.scroll = 0;
+        if self.request.is_some() {
+            return self.waiting.push(request);
+        }
+        self.request = Some(request);
+        self.asked = Some(Instant::now());
     }
 
     fn next_request(&mut self) {
@@ -1075,6 +1090,7 @@ impl App {
             }
         };
         let (Some(remote), Some(request)) = (self.remote.clone(), self.request.take()) else { return };
+        self.unanswered.retain(|event| event["eventId"] != request.event_id.as_str());
         self.next_request();
         let messages = self.messages.clone();
         tokio::spawn(async move {
@@ -1408,7 +1424,13 @@ impl App {
                 let format = if row.updated.date_naive() == today { "%H:%M" } else { "%d/%m %H:%M" };
                 let when = row.updated.format(format).to_string();
                 let folder = row.cwd.rsplit(['/', '\\']).next().unwrap_or_default();
-                let state = if row.running { tr("đang chạy · ", "running · ") } else { "" };
+                let state = match row.running {
+                    _ if self.unanswered.iter().any(|event| event["agentId"] == *row.id) => {
+                        tr("chờ bạn trả lời · ", "waiting for you · ")
+                    }
+                    true => tr("đang chạy · ", "running · "),
+                    false => "",
+                };
                 Choice {
                     id: row.id.clone(),
                     label: if row.title.is_empty() {
@@ -2403,6 +2425,29 @@ mod tests {
         assert!(app.overlay.is_none());
         app.chosen(Kind::Restart, now);
         assert!(!app.quit && app.relaunch.is_none());
+    }
+
+    #[test]
+    fn a_question_waits_until_its_session_is_opened() {
+        let (sender, _messages) = tokio::sync::mpsc::unbounded_channel();
+        let mut app = App::new("C:/du-an".into(), Start::default(), &crate::ui::theme::DARK, None, sender);
+        let ask = |id: &str| {
+            let request = json!({ "callId": "c", "toolName": "write", "reason": "" });
+            json!({ "type": "waterfall", "event": "approval/request", "eventId": id, "agentId": "phien-1",
+                    "request": request })
+        };
+        let shown = |app: &App| app.request.as_ref().map(|request| request.event_id.clone());
+        app.handle(Msg::Forwarded(ask("a")));
+        app.handle(Msg::Forwarded(ask("b")));
+        assert_eq!(shown(&app), None);
+        app.open_session("phien-1".into(), "C:/du-an".into());
+        assert_eq!((shown(&app), app.waiting.len()), (Some("a".into()), 1));
+        // Another session does not show them; coming back does, without the one answered in another window.
+        app.open_session("phien-2".into(), "C:/du-an".into());
+        assert_eq!((shown(&app), app.waiting.len()), (None, 0));
+        app.handle(Msg::Forwarded(json!({ "type": "cancel", "eventId": "a" })));
+        app.open_session("phien-1".into(), "C:/du-an".into());
+        assert_eq!((shown(&app), app.waiting.len()), (Some("b".into()), 0));
     }
 
     #[test]

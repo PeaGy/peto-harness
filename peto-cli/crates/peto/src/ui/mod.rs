@@ -189,13 +189,11 @@ fn activity(app: &App) -> String {
         if !live.text.trim().is_empty() && live.tool.is_none() {
             return tr("Đang trả lời", "Answering").into();
         }
-        if live.tool.is_some() {
-            return tr("Đang chuẩn bị thao tác", "Preparing an action").into();
+        if let Some(draft) = &live.tool {
+            return drafting(draft, &app.session.cwd);
         }
-        // Reasoning summaries start with a bold title; it says more than "thinking".
-        let title = live.thinking.rsplit("**").nth(1).map(|title| clean(title).replace('\n', " "));
-        if let Some(title) = title.filter(|title| !title.trim().is_empty()) {
-            return format!("{}: {}", tr("Đang nghĩ", "Thinking"), clip(title.trim(), 60));
+        if let Some(title) = thought_title(&live.thinking) {
+            return format!("{}: {}", tr("Đang nghĩ", "Thinking"), clip(clean(title).trim(), 60));
         }
     }
     let running = app.session.entries.iter().rev().find_map(|entry| match &entry.content {
@@ -210,6 +208,33 @@ fn activity(app: &App) -> String {
         }
         None => tr("Đang nghĩ", "Thinking").into(),
     }
+}
+
+/// The action Peto is writing. A long file takes minutes, so its name and length show that it moves.
+fn drafting(draft: &crate::session::Draft, cwd: &str) -> String {
+    match draft.name.as_str() {
+        "write" | "edit" | "apply_patch" => {
+            let args = serde_json::json!({ "file_path": draft.file().unwrap_or_default() });
+            let (_, file) = transcript::describe(&draft.name, &args, cwd);
+            let file = if file.is_empty() { tr("tệp", "a file").into() } else { clip(&clean(&file), 50) };
+            let mut text = format!("{} {file}", tr("Đang soạn", "Writing"));
+            if draft.lines() > 1 {
+                text += &format!(" · {} {}", draft.lines(), tr("dòng", "lines"));
+            }
+            text
+        }
+        "pwsh" | "bash" => tr("Đang soạn lệnh", "Writing a command").into(),
+        _ => tr("Đang chuẩn bị thao tác", "Preparing an action").into(),
+    }
+}
+
+/// Reasoning summaries have bold titles, each on its own line; the last one says more than "thinking". Bold words
+/// inside a sentence are not titles.
+fn thought_title(thinking: &str) -> Option<&str> {
+    thinking.lines().rev().find_map(|line| {
+        let title = line.trim().strip_prefix("**")?.strip_suffix("**")?.trim();
+        (title.chars().count() > 3 && !title.contains("**")).then_some(title)
+    })
 }
 
 /// Six blocks with a bright part that moves back and forth.
@@ -631,7 +656,9 @@ fn picker_rows(app: &App, picker: &Picker, width: usize, height: usize) -> Rows 
         let chosen = index == picker.selected;
         let mark = if choice.current { "● " } else { "  " };
         let detail = clip(&choice.detail, width / 2);
-        let name = clip(&clean(&choice.label), width.saturating_sub(detail.width() + 4));
+        // A command can have several lines; the list gives it one.
+        let label = clean(&choice.label).split_whitespace().collect::<Vec<_>>().join(" ");
+        let name = clip(&label, width.saturating_sub(detail.width() + 4));
         let gap = " ".repeat(width.saturating_sub(name.width() + detail.width() + 2));
         let (text, muted) = if chosen { (theme.on_primary, theme.on_primary) } else { (theme.text, theme.muted) };
         let name = if chosen { bold(name, text) } else { plain(name, text) };
@@ -911,4 +938,16 @@ fn sign_in_rows(app: &App, width: usize) -> Rows {
     rows.push((Line::default(), None));
     rows.extend(text(tr("Enter để mở trình duyệt và đăng nhập", "Enter opens the browser to sign in"), theme.primary));
     rows
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_line_of_its_own_is_a_title() {
+        assert_eq!(thought_title("**Reading the loader**\n\nIt keeps **Foo** and **A**."), Some("Reading the loader"));
+        assert_eq!(thought_title("A heading such as **Foo** gives foo"), None);
+        assert_eq!(thought_title("**Half a tit"), None);
+    }
 }

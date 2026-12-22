@@ -54,7 +54,40 @@ pub struct Live {
     pub text: String,
     pub thinking: String,
     /// A tool call is being written, so text has ended.
-    pub tool: Option<String>,
+    pub tool: Option<Draft>,
+}
+
+/// A tool call as far as it is written.
+#[derive(Default)]
+pub struct Draft {
+    id: String,
+    pub name: String,
+    /// The start of a JSON object, cut off anywhere.
+    args: String,
+}
+
+impl Draft {
+    /// The file the call names, once its whole path is written.
+    pub fn file(&self) -> Option<String> {
+        let (_, rest) = self.args.split_once("\"file_path\"")?;
+        let mut values = serde_json::Deserializer::from_str(rest.trim_start().strip_prefix(':')?).into_iter::<String>();
+        values.next()?.ok()
+    }
+
+    /// Lines of file content written so far.
+    pub fn lines(&self) -> usize {
+        let content = ["\"content\"", "\"new_string\"", "\"input\""];
+        let start = content.iter().find_map(|key| self.args.find(key).map(|at| at + key.len()));
+        let Some(rest) = start.map(|start| &self.args[start..]) else { return 0 };
+        // `\\n` in a string is a backslash and an n, not a line break.
+        let mut escaped = false;
+        let mut breaks = 0;
+        for letter in rest.chars() {
+            breaks += usize::from(escaped && letter == 'n');
+            escaped = !escaped && letter == '\\';
+        }
+        breaks + 1
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -418,9 +451,7 @@ impl Live {
             }
             Some("reasoning-delta") => self.thinking.push_str(text),
             Some("tool-call-delta") => {
-                if let Some(name) = chunk["name"].as_str() {
-                    self.tool = Some(name.into());
-                }
+                self.draft(chunk, chunk["argumentsDelta"].as_str().unwrap_or_default());
             }
             _ => {}
         }
@@ -432,10 +463,26 @@ impl Live {
         match record["type"].as_str() {
             Some("text-chunks") => self.text.push_str(&joined()),
             Some("reasoning-chunks") => self.thinking.push_str(&joined()),
-            Some("tool-call-chunks") => self.tool = record["name"].as_str().map(str::to_string),
+            Some("tool-call-chunks") => {
+                let args: String = record["args"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+                self.draft(record, &args);
+            }
             Some("chunk") => self.chunk(&record["chunk"]),
             _ => {}
         }
+    }
+
+    fn draft(&mut self, part: &Value, args: &str) {
+        let id = part["id"].as_str().unwrap_or_default();
+        // Some providers leave the id out of later parts.
+        if !id.is_empty() && self.tool.as_ref().is_none_or(|draft| draft.id != id) {
+            self.tool = Some(Draft { id: id.into(), ..Draft::default() });
+        }
+        let draft = self.tool.get_or_insert_default();
+        if let Some(name) = part["name"].as_str() {
+            draft.name = name.into();
+        }
+        draft.args.push_str(args);
     }
 }
 
@@ -469,6 +516,25 @@ mod tests {
 
     fn user(text: &str) -> Value {
         json!({ "message": { "source": { "kind": "user" }, "content": [{ "type": "text", "text": text }] } })
+    }
+
+    #[test]
+    fn follows_a_file_while_it_is_written() {
+        let mut live = Live::default();
+        let mut part = |text: &str| {
+            live.chunk(&json!({ "type": "tool-call-delta", "id": "c1", "name": "write", "argumentsDelta": text }));
+            let draft = live.tool.as_ref().unwrap();
+            (draft.file(), draft.lines())
+        };
+        assert_eq!(part(""), (None, 0));
+        assert_eq!(part(r#"{"file_path": "src/a"#), (None, 0));
+        assert_eq!(part(r#"b.js", "content": "one\ntwo\"#), (Some("src/ab.js".into()), 2));
+        assert_eq!(part(r#"nthree \\n same line"#), (Some("src/ab.js".into()), 3));
+        // Another call starts over, and a part without an id belongs to the last one.
+        live.chunk(&json!({ "type": "tool-call-delta", "id": "c2", "name": "pwsh", "argumentsDelta": "{" }));
+        live.chunk(&json!({ "type": "tool-call-delta", "id": "", "argumentsDelta": "}" }));
+        let draft = live.tool.unwrap();
+        assert_eq!((draft.name.as_str(), draft.args.as_str()), ("pwsh", "{}"));
     }
 
     #[test]

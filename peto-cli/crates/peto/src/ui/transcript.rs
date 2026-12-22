@@ -132,6 +132,50 @@ fn indented(mut spans: Vec<Span<'static>>) -> Line<'static> {
     Line::from(spans)
 }
 
+/// One file of a patch, which names its files inside its text.
+struct Patched<'a> {
+    /// `Add`, `Update` or `Delete`, as the patch writes it.
+    change: &'a str,
+    path: &'a str,
+    /// The new path of a renamed file.
+    moved: Option<&'a str>,
+    lines: Vec<&'a str>,
+}
+
+impl Patched<'_> {
+    fn verb(&self) -> &'static str {
+        match self.change {
+            "Add" => tr("Viết", "Write"),
+            "Delete" => tr("Xóa", "Delete"),
+            _ => tr("Sửa", "Edit"),
+        }
+    }
+
+    fn name(&self, folder: &str) -> String {
+        let path = below(self.path, folder);
+        self.moved.map_or(path.clone(), |new| format!("{path} → {}", below(new, folder)))
+    }
+}
+
+/// The files of an `apply_patch` call, in order.
+fn patched(args: &Value) -> Vec<Patched<'_>> {
+    let mut files: Vec<Patched> = vec![];
+    for line in args["input"].as_str().unwrap_or_default().lines() {
+        let Some(mark) = line.strip_prefix("*** ") else {
+            if let Some(file) = files.last_mut() {
+                file.lines.push(line);
+            }
+            continue;
+        };
+        if let Some((change, path)) = mark.split_once(" File: ") {
+            files.push(Patched { change, path: path.trim(), moved: None, lines: vec![] });
+        } else if let (Some(file), Some(path)) = (files.last_mut(), mark.strip_prefix("Move to: ")) {
+            file.moved = Some(path.trim());
+        }
+    }
+    files
+}
+
 /// A path below `folder` without that folder. Models name files by their whole path.
 fn below(path: &str, folder: &str) -> String {
     let plain = |text: &str| text.replace('/', "\\").to_lowercase();
@@ -161,7 +205,18 @@ pub fn describe(name: &str, args: &Value, cwd: &str) -> (String, String) {
             (verb("Đọc", "Read"), target)
         }
         "read_image" => (verb("Xem ảnh", "View image"), file("file_path")),
-        "edit" | "apply_patch" => (verb("Sửa", "Edit"), file("file_path")),
+        "edit" => (verb("Sửa", "Edit"), file("file_path")),
+        "apply_patch" => {
+            let files = patched(args);
+            let same = files.iter().all(|file| file.change == files[0].change);
+            // A permission question must not hide a deletion among edits.
+            let name = |file: &Patched| match same {
+                true => file.name(cwd),
+                false => format!("{} ({})", file.name(cwd), file.verb().to_lowercase()),
+            };
+            let lead = files.first().filter(|_| same).map_or(tr("Sửa", "Edit"), Patched::verb);
+            (lead.into(), files.iter().map(name).collect::<Vec<_>>().join(", "))
+        }
         "write" => (verb("Viết", "Write"), file("file_path")),
         "grep" => {
             let place = file("path");
@@ -251,8 +306,31 @@ impl Block<'_> {
                 diff.into_iter().for_each(|spans| self.row(spans));
                 self.more(cut);
             }
-            "write" | "apply_patch" => {
-                let body = self.tool.args["content"].as_str().unwrap_or(argument("patch")).to_string();
+            "apply_patch" => {
+                for file in patched(&self.tool.args) {
+                    let size = match file.change {
+                        "Add" => format!("  {} {}", file.lines.len(), tr("dòng", "lines")),
+                        _ => String::new(),
+                    };
+                    self.heading(file.verb(), &file.name(self.cwd), size);
+                    if file.change == "Add" && !self.expanded {
+                        continue;
+                    }
+                    let changed = file.lines.iter().filter(|line| !line.starts_with("@@"));
+                    let mut diff: Vec<_> = changed
+                        .map(|line| {
+                            let sign = line.chars().next().filter(|sign| matches!(sign, '+' | '-')).unwrap_or(' ');
+                            diff_row(sign, line.strip_prefix(['+', '-', ' ']).unwrap_or(line), theme, self.width)
+                        })
+                        .collect();
+                    let cut = self.cut(diff.len(), SHORT_BLOCK * 2);
+                    diff.truncate(diff.len() - cut);
+                    diff.into_iter().for_each(|spans| self.row(spans));
+                    self.more(cut);
+                }
+            }
+            "write" => {
+                let body = argument("content").to_string();
                 self.heading(&verb, &target, format!("  {} {}", body.lines().count(), tr("dòng", "lines")));
                 if self.expanded {
                     body.lines().for_each(|line| self.row(diff_row('+', line, theme, self.width)));
@@ -456,5 +534,24 @@ mod tests {
                       [sandbox: escalation available — retry]\n[exit code: 1]";
         let rows = shown("pwsh", json!({ "command": "x" }), output);
         assert_eq!(rows, ["$ x", "lỗi", "Bị chặn: ngoài phạm vi dự án.", "Mã thoát 1"]);
+    }
+
+    #[test]
+    fn a_patch_names_every_file_it_changes() {
+        let patch = "*** Begin Patch\n*** Add File: C:\\Dự Án\\mới.txt\n+một\n+hai\n*** Update File: a.py\n*** Move to: b.py\n@@\n x = 1\n-y = 2\n\
+                     +y = 3\n*** Delete File: D:\\cũ.txt\n*** End Patch";
+        let args = json!({ "input": patch });
+        let rows = shown("apply_patch", args.clone(), "Success.");
+        assert_eq!(rows[0], "← Viết mới.txt  2 dòng");
+        assert_eq!(rows[1], "← Sửa a.py → b.py");
+        assert!(rows[3].starts_with("- y = 2") && rows[4].starts_with("+ y = 3"), "{rows:?}");
+        assert_eq!(rows[5], "← Xóa D:\\cũ.txt");
+        // The permission question uses the same words.
+        assert_eq!(
+            describe("apply_patch", &args, "").1,
+            "C:\\Dự Án\\mới.txt (viết), a.py → b.py (sửa), D:\\cũ.txt (xóa)"
+        );
+        let gone = json!({ "input": "*** Begin Patch\n*** Delete File: b\n*** End Patch" });
+        assert_eq!(describe("apply_patch", &gone, ""), ("Xóa".into(), "b".into()));
     }
 }

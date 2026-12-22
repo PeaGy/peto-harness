@@ -491,8 +491,8 @@ impl App {
         let folder = if self.session.cwd.is_empty() { self.cwd.clone() } else { self.session.cwd.clone() };
         match remember_in(Path::new(&folder), text) {
             Ok(()) => self.note(tr(
-                "Đã ghi vào AGENTS.md; Peto đọc từ lượt sau.",
-                "Written to AGENTS.md; Peto reads it next turn.",
+                "Đã ghi vào AGENTS.md. Gõ /new để chắc chắn Peto đọc bản mới.",
+                "Written to AGENTS.md. Type /new to be sure Peto reads it.",
             )),
             Err(error) => self.note(format!("{} {error}", tr("Không ghi được AGENTS.md:", "Cannot write AGENTS.md:"))),
         }

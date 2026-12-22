@@ -27,8 +27,10 @@ const KEY_GAP: Duration = Duration::from_millis(5);
 /// Once a run looks pasted, the rest may still be on its way from the terminal, with long gaps on a busy computer.
 const PASTE_GAP: Duration = Duration::from_millis(120);
 
-/// The terminal answers within a few milliseconds, or not at all.
-const ANSWER_LIMIT: Duration = Duration::from_millis(250);
+/// The terminal answers within a few milliseconds; on a busy computer it can take much longer.
+const ANSWER_LIMIT: Duration = Duration::from_millis(1000);
+/// An answer that has begun is waited for this long: its rest would otherwise land in the message box.
+const ANSWER_REST: Duration = Duration::from_millis(3000);
 
 /// Asks the terminal for its background colour. Returns it with whatever was typed meanwhile.
 ///
@@ -39,10 +41,11 @@ pub fn ask_background() -> (Option<[u8; 3]>, Vec<Event>) {
     if out.write_all(b"\x1b]11;?\x1b\\\x1b[c").and_then(|()| out.flush()).is_err() {
         return (None, vec![]);
     }
-    let deadline = Instant::now() + ANSWER_LIMIT;
+    let asked = Instant::now();
     let (mut events, mut text) = (vec![], String::new());
     while !answered(&text) {
-        let left = deadline.saturating_duration_since(Instant::now());
+        let limit = if begun(&text) { ANSWER_REST } else { ANSWER_LIMIT };
+        let left = limit.saturating_sub(asked.elapsed());
         if left.is_zero() || !event::poll(left).unwrap_or(false) {
             break;
         }
@@ -57,6 +60,11 @@ pub fn ask_background() -> (Option<[u8; 3]>, Vec<Event>) {
     }
     let (color, kept) = split_answers(&text);
     (color, events.into_iter().zip(kept).filter(|(_, kept)| *kept).map(|(event, _)| event).collect())
+}
+
+/// Whether part of an answer has arrived. A lone Esc is more likely the user's.
+fn begun(text: &str) -> bool {
+    text.contains("[?") || text.contains("]11")
 }
 
 /// Whether the attributes answer, `ESC [ ? … c`, is complete.
@@ -259,6 +267,8 @@ mod tests {
         assert_eq!(typed("xin c[?61c"), (None, "xin c".into()));
         assert!(!answered("xin chào"));
         assert!(answered("[?61;4c"));
+        // Only an answer that has begun is worth a longer wait; Esc alone is the user's.
+        assert!(begun("]11;rgb:1e") && begun("[?6") && !begun("\u{1b}"));
     }
 
     #[test]

@@ -296,6 +296,11 @@ fn explain(reason: &str) -> String {
                 "có thể chứa khóa hoặc mật khẩu. Cho phép thì nội dung được gửi tới model.",
                 "may hold keys or passwords. If allowed, its content goes to the model.",
             );
+            // A search filter such as `*` also selects hidden files.
+            if file.contains('*') || file.contains('?') {
+                let hidden = tr("lấy cả tệp ẩn như .env, nên", "also selects hidden files such as .env, so it");
+                return format!("{file} {hidden} {text}");
+            }
             format!("{file} {text}")
         }
         None => reason.into(),
@@ -388,6 +393,12 @@ mod tests {
         assert_eq!(shown("c1").command, "$ type .env");
         assert!(shown("c1").reason.starts_with(".env có thể chứa khóa"));
         assert!(shown("unknown").command.contains("không đọc được nội dung"));
+    }
+
+    #[test]
+    fn a_wildcard_says_that_it_selects_hidden_files() {
+        assert!(explain("tool \"grep\" would access \"*\", which may contain secrets").starts_with("* lấy cả tệp ẩn"));
+        assert!(explain("tool \"read\" would access \".env\", which may contain secrets").starts_with(".env có thể"));
     }
 
     #[test]
