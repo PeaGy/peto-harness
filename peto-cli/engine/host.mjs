@@ -3,10 +3,11 @@
  * argv: <path of @deepseek-ai/dsh/package.json>. Prints one `PETO_ENGINE {json}` line when ready. Each stdin line is a JSON
  * array of the session ids that windows have open; end of stdin stops the engine.
  */
+import { writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const anchor = process.argv[2]
 const require = createRequire(anchor)
@@ -33,11 +34,15 @@ const directory = resolveProfileDir('desktop')
 initProfile(directory, PROFILE_TEMPLATES.web.bundles)
 const profile = loadProfileDirectory('peto', directory, anchor)
 reportSkippedBundles('peto', profile)
+// Computer Use is on by default in the app. Its questions expire after 30 seconds and only the app shows the countdown, so
+// the terminal leaves it out. The overlay covers this process only: the app's own switch keeps its value.
+const overlay = join(dirname(fileURLToPath(import.meta.url)), 'engine-patch.yml')
+writeFileSync(overlay, '- id: ui-cua\n  disabled: true\n- id: cua-runtime\n  disabled: true\n')
 const running = await runProfile({
   environment: loadLayeredEnv('peto'),
   profile: 'desktop',
   resolvedProfile: { profile, installAnchor: anchor },
-  patchFiles: [],
+  patchFiles: [overlay],
   args: ['--no-open', '--host', '127.0.0.1', '--port', '0'],
 })
 
