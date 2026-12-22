@@ -46,8 +46,8 @@ A build given to anyone must not keep talking to DeepSeek. Each item below is on
   can recommend an update channel or enable experimental plugins.
 - **DeepSeek chat import.** Off (DSH 0.3.0-rc.1 merge): the General settings row offers the signed-in account as its
   source, which is a Peto account here.
-- **Computer Use.** Built in and off by default since the DSH 0.3.0-rc.2 merge (`packages/bundle/web-app/cua.patch.yml`,
-  switch in Plugins). It contacts no server. A Windows installer build compiles its helpers and needs
+- **Computer Use.** Built in since the DSH 0.3.0-rc.2 merge and on by default since 0.3.0-rc.3, as upstream (the owner's
+  choice, 2026-12-16; `packages/bundle/web-app/cua.patch.yml`, switch in Plugins). It contacts no server. A Windows installer build compiles its helpers and needs
   the .NET 10 SDK, the Visual C++ tools and PowerShell 7 (`pwsh`).
   `packages/computer-use/cua-windows/src/guidance.ts` adds Peto's working rules after live runs on 2026-12-15: a
   covered window may return an old picture, ask which application owns a window instead of requesting every one, keep
@@ -255,6 +255,16 @@ feed from Peto Web instead of signing builds.
   `/api/changes.undo` (GET lists, POST undoes). The `peto` CLI calls it for `/undo`; the app has no button yet. A file the
   user changed since is left alone, shell changes are never touched, and nothing can be undone after the engine restarts.
   Both features share the persistence record `2026-12-15-approval-session-grant-and-undo-notice`.
+- Stopping commands under the Microsoft Store `pwsh` (2026-12-22; found with the `peto` CLI, upstream has the same bug).
+  Windows starts a packaged program outside its creator's Job and its children leave every Job, so a stopped server kept
+  its port. New `packages/subprocess/subprocess-local/src/windows-escaped.ts`, used by `spawn-runner.ts`, ends those
+  processes with the Job. It must keep sparing an unpackaged process that broke away explicitly: the shared Computer Use
+  service does that. The process-creation policy that would keep the children in the Job was measured and rejected,
+  because every program the agent starts would then carry PowerShell's package identity. Remaining gap: an engine that is
+  killed or crashes leaves those programs running, because Node ends the runner with it; a normal quit does not. `vitest.config.ts` gains one
+  Windows-only coverage line.
+- Lost sandbox temp directory (2026-12-22, same source): `packages/sandbox/sandbox-local/src/index.ts` gives a session a new
+  private temp directory when something deleted the old one; before, every later command failed until a restart.
 - Agent identity (2026-11-05; before it the agent answered "I'm lead … running in DeepSeek Harness"):
   - `packages/bundle/web-app/cordis.patch.yml`: the `system-prompt` row sets `includeHarnessIdentity: false` (drops
     the fixed "You are an AI agent powered by DeepSeek Harness." opener) and the Peto `personaPrefix`; the

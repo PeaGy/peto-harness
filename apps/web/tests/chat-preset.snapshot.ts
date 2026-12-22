@@ -9,6 +9,7 @@ import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-agent-preset-registry'
 import type {} from '@deepseek-ai/dsh-system-prompt'
+import { defineContentToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import {
   assertFixtureInventory,
   captureStableAria,
@@ -41,12 +42,18 @@ describe('chat agent preset', () => {
       order: 999,
       text: 'THIS TEXT MUST NOT REACH THE MODEL.',
     })
+    const hostTool = defineContentToolFixture({
+      name: 'host_probe', description: 'Host tool', parameters: {},
+      execute: async () => [],
+    })
+    scaffold.ctx.tools.register(hostTool)
     agentHandle = await scaffold.ctx.agents.create({
       sessionId: brandString<SessionId>('chat-preset-smoke'),
       meta: { cwd: scaffold.workspaceCwd, agentPreset: 'chat' },
       agentOptions: { provider: 'deepseek-official', model: 'deepseek-v4-flash' },
       setup: agentCtx => scaffold.ctx.agentPresets.mount(agentCtx, 'chat').then(() => undefined),
     })
+    agentHandle.agent.ctx.tools.register({ ...hostTool, name: 'agent_probe', description: 'Agent tool' })
     agentHandle.agent.followup(createUserMessage({
       content: [{ type: 'text', text: PROMPT }],
       source: { kind: 'user' },
@@ -69,7 +76,7 @@ describe('chat agent preset', () => {
     if (failures.length > 1) throw new AggregateError(failures, 'chat preset smoke teardown failed')
   })
 
-  it('sends the Peto chat prompt, the web tools, and one reminder behind the user input', () => {
+  it('sends the Peto chat prompt and only the web tools even when the Host and the Agent register additional tools', () => {
     const session = agentHandle.agent.session
     const requestHeader = session.requestHeader()
     if (requestHeader === undefined) throw new Error('the chat agent issued no model request')
@@ -81,8 +88,8 @@ describe('chat agent preset', () => {
     expect(system?.content).toEqual([{ type: 'text', text: expect.stringMatching(/^You are Peto, an AI assistant powered by the .+ model\. /u) as string }])
     // Peto's search provider is ready only with a signed-in Peto account, so this signed-out run offers no web_search.
     expect(requestHeader.tools?.map(tool => tool.name)).toEqual(['web_fetch'])
-    expect(injected.map(message => message.kind)).toEqual(['runtime-context', 'latest-reminder'])
-    expect(injected[1]?.text).toMatch(/^<system-reminder>\n\d{4}-\d{2}-\d{2},[^,\n]+,,Web,[^,\n]+\n<\/system-reminder>$/u)
+    expect(injected.map(message => message.kind)).toEqual(['latest-reminder'])
+    expect(injected[0]?.text).toMatch(/^<system-reminder>\n\d{4}-\d{2}-\d{2},[^,\n]+,,Web,[^,\n]+\n<\/system-reminder>$/u)
     expect(scaffold.ctx.agentPresets.serviceFor(agentHandle.agent, 'compaction')).toBeDefined()
     expect(scaffold.ctx.commands.find(agentHandle.agent, 'compact')).toBeDefined()
     expect(scaffold.ctx.commands.find(agentHandle.agent, 'goal')).toBeUndefined()

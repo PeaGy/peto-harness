@@ -8,7 +8,6 @@ import {
   loadWin32ProcessBindings,
   pollProcessExit,
   spawnCurrentTokenJobProcess,
-  terminateJob,
   Win32Error,
 } from '@deepseek-ai/dsh-win32-process'
 import type {
@@ -36,6 +35,7 @@ import {
   SUBPROCESS_RUNNER_ENV,
   WINDOWS_RUNNER_SELECTION,
 } from './runner-launch.ts'
+import { terminateWindowsJobAndEscapes } from './windows-escaped.ts'
 
 type RunnerHost = Pick<NodeJS.Process, 'env' | 'exitCode' | 'connected' | 'cwd' | 'chdir' | 'on' | 'off' | 'once' | 'disconnect'> & {
   send?: NodeJS.Process['send']
@@ -50,7 +50,7 @@ export interface SpawnRunnerInternals {
   resolveWindowsExecutable: typeof resolveWindowsExecutable
   pollProcessExit: typeof pollProcessExit
   isJobEmpty: typeof isJobEmpty
-  terminateJob: typeof terminateJob
+  terminateJob: typeof terminateWindowsJobAndEscapes
   closeHandleChecked: typeof closeHandleChecked
 }
 
@@ -63,7 +63,7 @@ const defaultInternals: SpawnRunnerInternals = {
   resolveWindowsExecutable,
   pollProcessExit,
   isJobEmpty,
-  terminateJob,
+  terminateJob: terminateWindowsJobAndEscapes,
   closeHandleChecked,
 }
 
