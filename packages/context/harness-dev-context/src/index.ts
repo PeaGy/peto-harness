@@ -4,12 +4,13 @@
  * path- and URL-free prompt sections and states the current implementation
  * checkout and Web GUI URL as runtime context, so a process started from
  * another checkout, port, or installation leaves the system prompt unchanged.
+ * A packaged installation has no checkout the model can open, so it states
+ * neither the checkout nor the instructions for developing the Web GUI in one.
  * A Session whose admitted prompt holds the paragraphs that embedded those
  * values keeps them verbatim, so resuming it never rewrites its logged prompt.
  * @module @deepseek-ai/dsh-harness-dev-context
  */
 
-import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
 import { z as zod } from 'zod'
 import type {} from '@deepseek-ai/dsh-agent'
@@ -20,6 +21,7 @@ import type {} from '@deepseek-ai/dsh-session-projection'
 import type { AssembleContext } from '@deepseek-ai/dsh-system-prompt'
 import type {} from '@deepseek-ai/dsh-tool-exec-host'
 import type {} from '@deepseek-ai/dsh-working-directory'
+import { checkoutRoot } from './checkout-root.ts'
 
 /** Stable Cordis plugin name. */
 export const name = 'harness-dev-context'
@@ -27,8 +29,8 @@ export const name = 'harness-dev-context'
 /** Prompt registries, the projection registry, and the Web GUI whose URL the model learns. */
 export const inject = ['systemPrompt', 'sessionProjections', 'webApp']
 
-/** This installation's root, four directories above this package's source or built entry. */
-const SOURCE_ROOT = fileURLToPath(new URL('../../../..', import.meta.url))
+/** The checkout serving this process, or undefined in a packaged installation. */
+const SOURCE_ROOT = checkoutRoot(import.meta.url)
 
 /** Prompt-section and runtime-context name for the implementation checkout. */
 const HARNESS_SOURCE = 'harness:source'
@@ -53,6 +55,13 @@ const WEB_SURFACE_GUIDANCE = 'When the user refers to "this page", "this GUI", o
   + 'Do not start a replacement server unless the user asks; if one is needed, use a managed background job and verify its exact URL.'
 
 const WEB_SURFACE_PROMPT = `You are interacting with the user through the Peto Agent Web GUI whose URL the runtime context names. ${WEB_SURFACE_GUIDANCE}`
+
+/** Orientation in a packaged installation, which the desktop app and the terminal client both use. */
+const PACKAGED_SURFACE_PROMPT = 'You are interacting with the user through Peto Agent, either its desktop app or its terminal client. '
+  + 'The runtime context names the URL of the desktop app\'s GUI. '
+  + 'When the user refers to "this page", "this GUI", or "this app" without naming another target, they mean Peto Agent. '
+  + 'You receive no implicit DOM, route, or screenshot context from it. '
+  + 'This is an installed build, so the installation holds no source code that you can read.'
 
 /**
  * Fixed text around the value in each paragraph that embedded it, frozen as
@@ -134,7 +143,7 @@ const ADMITS_NOTHING: LegacyPrompt = { source: null, web: null }
  * projection that keeps a Session's admitted paragraphs. An Agent whose only
  * machine is a selected execution host, because `ctx.toolExecHosts` reports
  * that the model cannot switch hosts, receives neither value: both name this
- * machine.
+ * machine. A packaged installation gets no checkout section or value.
  * @param ctx - plugin context with every {@link inject} service.
  * @returns after the projection reader and prompt registrations are ready.
  */
@@ -160,7 +169,7 @@ export async function apply(ctx: Context): Promise<void> {
     name: HARNESS_SOURCE,
     order: ctx.systemPrompt.getSectionOrder('HARNESS_SOURCE'),
     interpolate: false,
-    text: context => admitted(context).source ?? HARNESS_SOURCE_PROMPT,
+    text: context => admitted(context).source ?? (SOURCE_ROOT === undefined ? '' : HARNESS_SOURCE_PROMPT),
     retirement: 'The harness-development instructions no longer apply.',
   })
   ctx.systemPrompt.context({
@@ -168,7 +177,7 @@ export async function apply(ctx: Context): Promise<void> {
     order: ctx.systemPrompt.getContextOrder('HARNESS_SOURCE'),
     interpolate: false,
     text: (context) => {
-      if (!onThisMachine(context)) return ''
+      if (SOURCE_ROOT === undefined || !onThisMachine(context)) return ''
       return `Current Peto Agent implementation checkout: ${JSON.stringify(SOURCE_ROOT)}.`
     },
   })
@@ -176,7 +185,7 @@ export async function apply(ctx: Context): Promise<void> {
     name: WEB_SURFACE,
     order: ctx.systemPrompt.getSectionOrder('WEB_SURFACE'),
     interpolate: false,
-    text: context => admitted(context).web ?? WEB_SURFACE_PROMPT,
+    text: context => admitted(context).web ?? (SOURCE_ROOT === undefined ? PACKAGED_SURFACE_PROMPT : WEB_SURFACE_PROMPT),
     retirement: 'The Web-client development instructions no longer apply.',
   })
   ctx.systemPrompt.context({

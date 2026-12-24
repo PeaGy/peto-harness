@@ -31,6 +31,8 @@ kind: "package-reference"
 
 两个系统提示词段落说明 checkout 与工作目录不同、「this page」指此 GUI，并给出 GUI 的更新约定。两行运行时上下文给出当前值：本包上方四层目录处的安装根，以及 `webApp.getAdvertisedUrl()` 给出的 Web GUI 公告 URL，与 `DSH_WEB_URL` 和启动 URL 相同。运行时上下文遵循共享的快照规则：值不变不追加内容，值变化时在本步输入之前追加一份快照，而不是改写更早的消息。
 
+打包安装的文件位于 `.asar` 归档内，shell 命令与搜索工具无法打开。此时模型不会得到 checkout 段落和 checkout 行，GUI 的更新约定也由一个较短的段落代替。
+
 ### 早期版本的会话
 
 早期版本把两个值都嵌在系统提示词里。会话最新的非空系统提示词仍含那两段原文时，两个段落会原样重复它们（包括旧值），因此升级以及之后更换端口或 checkout 都不会改变该会话提示词的任何字节；运行时上下文行仍给出当前值。只是看起来像早期段落的文本会得到当前说明。
@@ -54,6 +56,7 @@ kind: "package-reference"
 | 文件 | 职责 |
 |---|---|
 | [`src/index.ts`](src/index.ts) | 插件入口：段落、运行时上下文、早期格式投影 |
+| [`src/checkout-root.ts`](src/checkout-root.ts) | 查找 checkout 根目录，或报告当前为打包安装 |
 
 ### 主流程
 
@@ -81,7 +84,7 @@ kind: "package-reference"
 
 #### 模型看到什么
 
-两个系统提示词段落，位于可复用指令之后的第一方顺序 10000 与 10100；两行运行时上下文，位于上下文顺序 200 与 210。在早期版本下提交过提示词的会话看到的是自己的早期段落，而不是下面两段。若 `ctx.toolExecHosts` 报告模型无法切换宿主，选中的执行宿主就是 Agent 唯一的机器，此时该 Agent 不会收到这两行运行时上下文，因为两行描述的都是本机。
+两个系统提示词段落，位于可复用指令之后的第一方顺序 10000 与 10100；两行运行时上下文，位于上下文顺序 200 与 210。在早期版本下提交过提示词的会话看到的是自己的早期段落，而不是下面两段。若 `ctx.toolExecHosts` 报告模型无法切换宿主，选中的执行宿主就是 Agent 唯一的机器，此时该 Agent 不会收到这两行运行时上下文，因为两行描述的都是本机。打包安装只得到自己的一个段落和 Web GUI URL 行。
 
 ##### 系统提示词段落
 
@@ -89,6 +92,12 @@ kind: "package-reference"
 The runtime context names the Peto Agent implementation checkout. The checkout location and current working directory are separate values and may differ; never infer the working directory from the checkout path. Use pwd to determine the current working directory. Use this checkout only to inspect or extend DSH itself.
 
 You are interacting with the user through the Peto Agent Web GUI whose URL the runtime context names. When the user refers to "this page", "this GUI", or "this app" without naming another target, they mean this GUI. The browser provides no implicit DOM, route, or screenshot context. The client-plugin HMR receiver is active, but client-plugin changes reload without a refresh only while `pnpm run dev:web` is also running from this same checkout to rebuild their bundles; verify that watcher before promising automatic updates. Every other change — the apps/web shell and plain packages — requires rebuilding the affected Web artifacts and verifying this existing URL after a page refresh. Starting another server does not update this GUI. The apps/web Vite entry builds the shell but is not a standalone application because only dsh web injects window.__DSH_BOOT__. Do not start a replacement server unless the user asks; if one is needed, use a managed background job and verify its exact URL.
+```
+
+##### 打包安装中的系统提示词段落
+
+```markdown
+You are interacting with the user through Peto Agent, either its desktop app or its terminal client. The runtime context names the URL of the desktop app's GUI. When the user refers to "this page", "this GUI", or "this app" without naming another target, they mean Peto Agent. You receive no implicit DOM, route, or screenshot context from it. This is an installed build, so the installation holds no source code that you can read.
 ```
 
 ##### 运行时上下文行
@@ -105,7 +114,7 @@ Current Peto Agent Web GUI URL: "<advertised URL>".
 
 #### KV Cache 影响
 
-系统提示词在不同 checkout、端口与安装位置下完全相同，因此在别处启动的进程不会破坏已缓存的前缀；值变化时在其后追加一份运行时上下文快照。
+系统提示词在不同 checkout 与端口之间完全相同，在不同打包安装之间也完全相同，因此在别处启动的进程不会破坏已缓存的前缀；值变化时在其后追加一份运行时上下文快照。
 
 ## 已知限制与延期工作
 
@@ -117,6 +126,7 @@ Current Peto Agent Web GUI URL: "<advertised URL>".
 - **早期值保留**——早期格式会话在整个生命周期内都在系统提示词里保留旧 checkout 路径与 URL；只有之后的运行时上下文行是当前值。
 - **混用版本**——不含本包的版本会改写以本包启动的会话的第一条 system 消息，因此共用同一 `DSH_HOME` 的每个 checkout 都需要先包含本包，才能交替运行。
 - **另一台机器上的段落**——选中的执行宿主是 Agent 唯一的机器时，两个系统提示词段落仍指向运行时上下文已不再给出的 checkout 与 Web GUI URL；若移除这两段，每次选择宿主都会改写会话的系统提示词。
+- **打包安装中的较早会话**——提示词中含当前 checkout 段落的会话由打包安装恢复时会失去该段落，在不支持 in-history 提示词更新的路由上会改写一次第一条 system 消息。
 - **可选值**——两行运行时上下文是可选的，因此设置 `includeRuntimeContext: false` 但未设置 `complete: true` 的自定义 persona 会保留指向其请求从不携带之值的段落。随附的 `minimal` persona 两者都设置。
 - **没有段落的会话**——在 `surfaceContext: false` 隐藏两段时创建的会话，日志中两段都没有，因此恢复后的第一个请求会加入新段落，并在不支持 in-history 提示词更新的路由上改写第一条 system 消息。
 - **只认一版早期措辞**——投影按本包之前紧邻的版本渲染的段落识别；保存更早措辞的会话会得到当前说明。

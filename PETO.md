@@ -291,6 +291,10 @@ feed from Peto Web instead of signing builds.
     checkout:", "Current … Web GUI URL:", with "Peto Agent" for "DeepSeek Harness"). On a merge that conflicts there,
     take upstream's file and replace those phrases again (done for rc.3; the replacement reproduced every earlier Peto
     session exactly).
+  - A packaged app no longer tells the model that its source is at `…\app.asar\dsh\` (2026-12-24; found in `peto` 1.0.0,
+    where the model searched that path and the user saw the error). `src/checkout-root.ts` in the same package detects
+    the archive; the packaged text also drops the `dev:web` instructions and names both the app and the terminal client.
+    A source checkout keeps the text above.
   - Not changed: the headless, SDK (without a preset) and ACP bundles keep upstream's persona and opener (they serve the `dsh` CLI and
     SDK, not the app).
   - Chat mode (DSH 0.3.0-rc.1 merge). Upstream's new `chat` preset says the assistant is DeepSeek, made by DeepSeek;

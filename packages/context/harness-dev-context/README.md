@@ -31,6 +31,8 @@ The shipped Web bundle mounts this plugin as its `harness-dev-context` row. Disa
 
 Two system-prompt sections explain that the checkout differs from the working directory and that "this page" means this GUI, together with the GUI update contract. Two runtime-context lines state the current values: the installation root four directories above this package, and the Web GUI's advertised URL from `webApp.getAdvertisedUrl()`, the same value as `DSH_WEB_URL` and the startup URL. Runtime context follows the shared snapshot rules: an unchanged value adds nothing, and a changed one appends a snapshot before the step's input instead of rewriting earlier messages.
 
+A packaged installation keeps its files inside an `.asar` archive, which shell commands and search tools cannot open. There the model gets no checkout paragraph and no checkout line, and one shorter paragraph replaces the GUI update contract.
+
 ### Sessions from earlier releases
 
 Earlier releases embedded both values in the system prompt. When a Session's latest nonempty system prompt still contains those exact paragraphs, the sections repeat them verbatim, old values included, so upgrading and later port or checkout changes leave that Session's prompt byte-identical; the runtime-context lines still give the current values. Text that only resembles an earlier paragraph receives the current guidance.
@@ -54,6 +56,7 @@ A host-only session projection, `harnessDevLegacyPrompt`, folds every committed 
 | File | Role |
 |---|---|
 | [`src/index.ts`](src/index.ts) | Plugin entry: sections, runtime contexts, earlier-format projection |
+| [`src/checkout-root.ts`](src/checkout-root.ts) | Finds the checkout root, or reports a packaged installation |
 
 ### Main flow
 
@@ -81,7 +84,7 @@ Read these pages when the package-level contract is not enough. They cover the s
 
 #### What the model sees
 
-Two system-prompt paragraphs at first-party orders 10000 and 10100, after reusable instructions, and two runtime-context lines at context orders 200 and 210. A Session admitted under an earlier release sees its own earlier paragraphs instead of the two below. An Agent whose only machine is a selected execution host, because `ctx.toolExecHosts` reports that the model cannot switch hosts, receives neither runtime-context line, since both name this machine.
+Two system-prompt paragraphs at first-party orders 10000 and 10100, after reusable instructions, and two runtime-context lines at context orders 200 and 210. A Session admitted under an earlier release sees its own earlier paragraphs instead of the two below. An Agent whose only machine is a selected execution host, because `ctx.toolExecHosts` reports that the model cannot switch hosts, receives neither runtime-context line, since both name this machine. A packaged installation gets its own single paragraph and only the Web GUI URL line.
 
 ##### System-prompt paragraphs
 
@@ -89,6 +92,12 @@ Two system-prompt paragraphs at first-party orders 10000 and 10100, after reusab
 The runtime context names the Peto Agent implementation checkout. The checkout location and current working directory are separate values and may differ; never infer the working directory from the checkout path. Use pwd to determine the current working directory. Use this checkout only to inspect or extend DSH itself.
 
 You are interacting with the user through the Peto Agent Web GUI whose URL the runtime context names. When the user refers to "this page", "this GUI", or "this app" without naming another target, they mean this GUI. The browser provides no implicit DOM, route, or screenshot context. The client-plugin HMR receiver is active, but client-plugin changes reload without a refresh only while `pnpm run dev:web` is also running from this same checkout to rebuild their bundles; verify that watcher before promising automatic updates. Every other change — the apps/web shell and plain packages — requires rebuilding the affected Web artifacts and verifying this existing URL after a page refresh. Starting another server does not update this GUI. The apps/web Vite entry builds the shell but is not a standalone application because only dsh web injects window.__DSH_BOOT__. Do not start a replacement server unless the user asks; if one is needed, use a managed background job and verify its exact URL.
+```
+
+##### System-prompt paragraph in a packaged installation
+
+```markdown
+You are interacting with the user through Peto Agent, either its desktop app or its terminal client. The runtime context names the URL of the desktop app's GUI. When the user refers to "this page", "this GUI", or "this app" without naming another target, they mean Peto Agent. You receive no implicit DOM, route, or screenshot context from it. This is an installed build, so the installation holds no source code that you can read.
 ```
 
 ##### Runtime-context lines
@@ -105,7 +114,7 @@ Two prompt paragraphs per Session and two lines in each runtime-context snapshot
 
 #### KV Cache effect
 
-The system prompt is identical across checkouts, ports, and installations, so a process started elsewhere leaves the cached prefix intact; a changed value appends one runtime-context snapshot after it.
+The system prompt is identical across checkouts and ports, and across packaged installations, so a process started elsewhere leaves the cached prefix intact; a changed value appends one runtime-context snapshot after it.
 
 ## Known Limitations and Deferred Work
 
@@ -117,6 +126,7 @@ These limits describe what the stability guarantee covers. They are current pack
 - **Earlier values stay** — an earlier-format Session keeps its old checkout path and URL in the system prompt for its whole lifetime; only the later runtime-context lines are current.
 - **Mixed releases** — a release without this package rewrites the first system message of a Session started with it, so every checkout that serves a shared `DSH_HOME` needs this package before they alternate.
 - **Paragraphs on another machine** — while a selected execution host is the Agent's only machine, the two system-prompt paragraphs still refer to the checkout and Web GUI URL that the runtime context no longer names; removing them would rewrite the Session's system prompt on every host selection.
+- **Older Sessions in a packaged installation** — a Session whose prompt holds the current checkout paragraph loses it when a packaged installation resumes it, which rewrites the first system message once on routes without in-history prompt updates.
 - **Optional values** — the two runtime-context lines are optional, so a custom persona that sets `includeRuntimeContext: false` without `complete: true` keeps the sections that point at values its requests never carry. The shipped `minimal` persona sets both.
 - **Sessions without the sections** — a Session created while `surfaceContext: false` hid both paragraphs has neither in its log, so the first resumed request adds the new sections and rewrites the first system message on routes without in-history prompt updates.
 - **One earlier wording** — the projection recognizes the paragraphs as the release immediately before this package rendered them; a Session holding an older wording gets the current guidance.
