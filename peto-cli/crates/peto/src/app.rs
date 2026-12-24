@@ -249,6 +249,8 @@ pub struct App {
     pub overlay: Option<Overlay>,
     pub menu: Option<Menu>,
     pub notice: Option<(String, Instant)>,
+    /// Said on the first screen.
+    pub remark: Option<String>,
     /// The version an update would bring.
     pub newer: Option<String>,
     /// What a running update is doing.
@@ -321,6 +323,8 @@ pub struct Side {
 pub struct Start {
     pub resume: Option<String>,
     pub pick_session: bool,
+    /// Something to say on the first screen.
+    pub remark: Option<String>,
 }
 
 impl App {
@@ -342,6 +346,7 @@ impl App {
             overlay: None,
             menu: None,
             notice: None,
+            remark: start.remark,
             newer: None,
             installing: None,
             installed: None,
@@ -443,6 +448,12 @@ impl App {
                 "Engine không chạy trong môi trường Python của cửa sổ này. Tắt bằng `engine stop` rồi mở lại để dùng nó.",
                 "The engine runs outside this window's Python environment. Run `engine stop` and reopen to use it.",
             ));
+        }
+        // An open session covers the first screen.
+        if self.resume.is_some()
+            && let Some(remark) = self.remark.take()
+        {
+            self.note(remark);
         }
         self.remote = Some(connection.remote);
         self.attachment = Some(connection.attachment);

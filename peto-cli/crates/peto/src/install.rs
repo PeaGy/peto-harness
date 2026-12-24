@@ -4,8 +4,12 @@
 //! new engine beside the old one first and then swaps the program, so a window never runs with the wrong engine and an
 //! update that stops halfway changes nothing. Programs and engines still in use are removed by a later start.
 //!
+//! `peto` was the Python CLI before 1.0.0, and this program was tried out as `peto-moi`. Taking the name over keeps the
+//! Python CLI as `peto-cu`, with its conversations; `peto-moi` only opens `peto` from then on.
+//!
 //! ```text
-//! %LOCALAPPDATA%\PetoAgent\bin\peto-moi.exe
+//! %LOCALAPPDATA%\PetoAgent\bin\peto.exe
+//!                       \sessions\   conversations of the Python CLI
 //! %LOCALAPPDATA%\PetoAgent\next\engine\<id>\   engine.json and the engine
 //!                              \engine\<id>.lock   open while a supervisor runs that engine
 //!                              \downloads\   unfinished downloads, continued by the next try
@@ -30,8 +34,14 @@ use crate::{app::VERSION, engine::data_directory, lang::tr};
 
 /// The engine this program was built with; absent in development builds, which name one with `PETO_ENGINE`.
 pub const ENGINE_ID: Option<&str> = option_env!("PETO_ENGINE_ID");
-/// Name of the installed command until it replaces the Python CLI's `peto`.
-pub const COMMAND: &str = "peto-moi";
+/// The installed command.
+const PROGRAM: &str = "peto.exe";
+/// The command while 1.0.0 was tried out.
+const TRIAL: &str = "peto-moi.exe";
+/// The Python CLI after this program took its name.
+const PYTHON: &str = "peto-cu.exe";
+/// The Python CLI's launcher has about 100 kB, this program more than 10 MB.
+const LARGEST_LAUNCHER: u64 = 1_000_000;
 
 const DEFAULT_SERVER: &str = "https://peto.peagy.com";
 const RELEASE_PATH: &str = "/api/agent/cli/release";
@@ -155,7 +165,44 @@ pub fn has_engine() -> bool {
 /// Where the installed program lives.
 pub fn program_path() -> Result<PathBuf> {
     let data = data_directory()?;
-    Ok(data.parent().unwrap_or(&data).join("bin").join(format!("{COMMAND}.exe")))
+    Ok(data.parent().unwrap_or(&data).join("bin").join(PROGRAM))
+}
+
+fn is_python(program: &Path) -> bool {
+    fs::metadata(program).is_ok_and(|data| data.len() < LARGEST_LAUNCHER)
+}
+
+/// Whether the Python CLI is still here under its new name.
+pub fn keeps_python() -> bool {
+    program_path().is_ok_and(|program| program.with_file_name(PYTHON).is_file())
+}
+
+/// Whether this id names a conversation of the Python CLI. Its `/update` opens the new `peto` with one.
+pub fn is_python_conversation(id: &str) -> bool {
+    let plain = !id.is_empty() && id.chars().all(|c| c.is_ascii_hexdigit());
+    plain && data_directory().is_ok_and(|data| data.with_file_name("sessions").join(id).exists())
+}
+
+/// Whether this program runs as the trial command, where the trial's own `/update` puts it. It takes the name `peto`
+/// then, and the caller opens that instead: two programs would start two engines.
+pub fn runs_as_trial() -> Result<bool> {
+    let (own, target) = (env::current_exe()?, program_path()?);
+    if !same_file(&own, &target.with_file_name(TRIAL)) {
+        return Ok(false);
+    }
+    if !target.is_file() || is_python(&target) {
+        replace(&copied(&own)?, &target)?;
+    }
+    Ok(true)
+}
+
+/// A copy that `replace` can move into place.
+fn copied(program: &Path) -> Result<PathBuf> {
+    let folder = data_directory()?.join("downloads");
+    fs::create_dir_all(&folder)?;
+    let copy = folder.join(format!("{}.exe", uuid::Uuid::new_v4()));
+    fs::copy(program, &copy)?;
+    Ok(copy)
 }
 
 /// What an installation did.
@@ -200,6 +247,11 @@ pub async fn install(source: &Source, progress: impl Fn(Progress) + Send + Sync 
             fetch(source, &release.peto, move |done, total| report(Progress::Download { engine: false, done, total }))
                 .await?;
         replace(&program, &target)?;
+        // A trial left beside it would keep its own version and start a second engine.
+        let trial = target.with_file_name(TRIAL);
+        if trial.is_file() {
+            replace(&copied(&target)?, &trial)?;
+        }
     }
     Ok(Outcome::Installed(release.version))
 }
@@ -324,10 +376,15 @@ fn unpack(archive: &Path, folder: &Path, id: &str) -> Result<()> {
     Ok(())
 }
 
-/// Puts the new program in place. Windows lets a running program be renamed, not overwritten.
+/// Puts the new program in place. Windows lets a running program be renamed, not overwritten. The Python CLI only makes room.
 fn replace(program: &Path, target: &Path) -> Result<()> {
     fs::create_dir_all(target.parent().context("no folder")?)?;
-    let aside = data_directory()?.join("old").join(format!("{}.exe", uuid::Uuid::new_v4()));
+    let python = target.with_file_name(PYTHON);
+    let aside = if is_python(target) && !python.exists() {
+        python
+    } else {
+        data_directory()?.join("old").join(format!("{}.exe", uuid::Uuid::new_v4()))
+    };
     let existed = target.exists();
     if existed {
         fs::create_dir_all(aside.parent().context("no folder")?)?;
@@ -488,6 +545,20 @@ mod tests {
         assert!(unpack(&good, &root.join("e-4"), "e-4").is_err(), "a cut archive");
         assert!(!root.join("e-2").exists() && !root.join("e-3").exists() && !root.join("e-4").exists());
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn the_python_cli_keeps_working_under_another_name() {
+        let bin = env::temp_dir().join(format!("peto-bin-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&bin).unwrap();
+        let (target, python, new) = (bin.join(PROGRAM), bin.join(PYTHON), bin.join("new.exe"));
+        fs::write(&target, b"python").unwrap();
+        fs::write(&new, vec![1; LARGEST_LAUNCHER as usize]).unwrap();
+        replace(&new, &target).unwrap();
+        assert_eq!(fs::read(&python).unwrap(), b"python");
+        // So the next update does not put this program there.
+        assert!(!is_python(&target));
+        fs::remove_dir_all(&bin).unwrap();
     }
 
     #[test]

@@ -98,6 +98,7 @@ fn conversation(app: &mut App, frame: &mut Frame, area: Rect) {
         let names = transcript::Names {
             version: VERSION,
             newer: app.newer.as_deref(),
+            remark: app.remark.as_deref(),
             folder: &folder,
             account: &app.account_name,
         };

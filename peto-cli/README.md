@@ -1,6 +1,6 @@
 # peto — Peto Agent in the terminal
 
-A Rust terminal client of the engine in this repository. The engine owns the agent loop, tools, permissions, skills, MCP, compaction and sessions; `peto` owns only its window, the background engine process and, later, install and update. It replaces the Python CLI in `Peto-Web/agent-cli` once it reaches parity. Plan and decisions: `PETO_CLI_PLAN.md` in Peto-Web (not tracked).
+A Rust terminal client of the engine in this repository. The engine owns the agent loop, tools, permissions, skills, MCP, compaction and sessions; `peto` owns only its window, the background engine process installing and updating. From 1.0.0 it is the command `peto`; the Python CLI in `Peto-Web/agent-cli` stays installable as `peto-cu`. Plan and decisions: `PETO_CLI_PLAN.md` in Peto-Web (not tracked).
 
 This folder is a Cargo workspace outside the pnpm workspace. No upstream file depends on it.
 
@@ -57,8 +57,15 @@ A development build needs an engine: `node scripts/pack-engine.mjs <win-unpacked
 
 1. Set the version in `crates/peto/Cargo.toml`. Versions compare as semantic versions and `peto` never goes back to an older one.
 2. `node scripts/build-release.mjs <win-unpacked>` writes `dist/<version>/`: the program, the engine archive (about 125 MB) and `peto-cli.json`. Use a desktop build of the same commit as this folder; `peto-cli.json` records the desktop build's commit.
-3. Try it: `dist\<version>\peto-<version>-win-x64.exe setup --from dist\<version>` installs `peto-moi` from that folder.
-4. Upload the three files to a GitHub Release tagged `cli-v<version>` in this repository. Peto Web reads `peto-cli.json` (`backend/features/agent/cli_release.py`), serves `/install-moi.ps1`, and answers `peto update` and `/update` within ten minutes. Turn the release back into a draft to withdraw it.
+3. Try it: `dist\<version>\peto-<version>-win-x64.exe setup --from dist\<version>` installs `peto` from that folder. Set `LOCALAPPDATA` to a scratch folder first to keep your own `peto`.
+4. Upload the three files to a GitHub Release tagged `cli-v<version>` in this repository, marked as a pre-release so that the app's release stays the latest one. Everybody gets it, `-dev` versions included. Peto Web reads `peto-cli.json` (`backend/features/agent/cli_release.py`), serves `/install.ps1`, and answers `peto update` and `/update` within ten minutes. Turn the release back into a draft to withdraw it.
+
+### The names of the command
+
+`install.rs` handles both changes of name, whichever way 1.0.0 arrives:
+
+- **The Python CLI is `peto.exe`:** it becomes `peto-cu.exe` beside it and keeps its environment and conversations. Its own `/update` runs `/install.ps1` and then opens `peto --resume <its conversation>`, so `peto` recognises such an id and says how to open it. `peto login`, `status`, `connect` and the like answer with their new place.
+- **The trial is `peto-moi.exe`:** its `/update` writes the new program over itself. Run under that name, the program installs itself as `peto.exe` if needed and opens that, because two program paths start two engines.
 
 The engine archive leaves out the app's window, bundled Python, LibreOffice and speech recognition, so document conversion and dictation are unavailable in the terminal. An update downloads the engine only when its id changed. Files are checked against SHA-256 values from Peto Web; nothing is signed, as with the desktop app.
 

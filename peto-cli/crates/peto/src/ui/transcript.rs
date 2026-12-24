@@ -444,6 +444,7 @@ impl Block<'_> {
 pub struct Names<'a> {
     pub version: &'a str,
     pub newer: Option<&'a str>,
+    pub remark: Option<&'a str>,
     pub folder: &'a str,
     pub account: &'a str,
 }
@@ -463,6 +464,9 @@ pub fn welcome(theme: &Theme, names: &Names, width: u16, height: u16) -> Vec<Lin
     let Names { folder, account, .. } = names;
     let place = if account.is_empty() { folder.to_string() } else { format!("{folder}  ·  {account}") };
     words.push(vec![plain(clip(&place, room), theme.muted)]);
+    if let Some(remark) = names.remark {
+        words.extend(wrap(vec![plain(remark, theme.warning)], room));
+    }
     words.push(vec![]);
     let hints = [
         ("/resume", tr("mở phiên cũ, cả phiên từ app", "open a past session, the app's too")),

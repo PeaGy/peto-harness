@@ -49,6 +49,9 @@ use install::{Outcome, Source};
 use lang::tr;
 use ui::theme::Theme;
 
+/// Tells the window that it was opened with the trial's name.
+const RENAMED: &str = "PETO_RENAMED";
+
 enum Action {
     Open { folder: Option<String>, start: Start },
     EngineServe,
@@ -69,6 +72,14 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    match install::runs_as_trial() {
+        Ok(false) => {}
+        Ok(true) => return relaunch(&arguments, true),
+        Err(error) => {
+            eprintln!("peto: {error:#}");
+            return ExitCode::FAILURE;
+        }
+    }
     let outcome = match parse(&arguments) {
         Ok(Action::Open { folder, start }) => {
             runtime.block_on(async { open(working_directory(folder.as_deref())?, start).await })
@@ -80,7 +91,7 @@ fn main() -> ExitCode {
     runtime.shutdown_timeout(Duration::from_secs(2));
     match outcome {
         Ok(None) => ExitCode::SUCCESS,
-        Ok(Some(arguments)) => relaunch(&arguments),
+        Ok(Some(arguments)) => relaunch(&arguments, false),
         Err(error) => {
             eprintln!("peto: {error:#}");
             ExitCode::FAILURE
@@ -88,10 +99,15 @@ fn main() -> ExitCode {
     }
 }
 
-/// Opens the version just installed in this terminal and leaves with its exit code, as the old `peto` did.
-fn relaunch(arguments: &[String]) -> ExitCode {
-    let started =
-        install::program_path().and_then(|program| Ok(std::process::Command::new(program).args(arguments).status()?));
+/// Opens the installed program in this terminal and leaves with its exit code, as the old `peto` did.
+fn relaunch(arguments: &[String], renamed: bool) -> ExitCode {
+    let started = install::program_path().and_then(|program| {
+        let mut command = std::process::Command::new(program);
+        if renamed {
+            command.env(RENAMED, "1");
+        }
+        Ok(command.args(arguments).status()?)
+    });
     match started {
         Ok(status) => ExitCode::from(status.code().and_then(|code| u8::try_from(code).ok()).unwrap_or(1)),
         Err(error) => {
@@ -113,6 +129,12 @@ fn parse(arguments: &[String]) -> Result<Action> {
         ["licenses"] => return Ok(Action::Licenses),
         ["--version" | "-V"] => return Ok(Action::Version),
         ["--help" | "-h" | "help"] => return Ok(Action::Help),
+        // Commands of the Python CLI. The window asks for the account itself; the rest is a command inside it.
+        ["login", ..] => return Ok(Action::Open { folder: None, start: Start::default() }),
+        ["logout"] => bail!("{}", moved("/logout")),
+        ["status"] => bail!("{}", moved("/usage")),
+        ["connect" | "connections" | "disconnect", ..] => bail!("{}", moved("/connect")),
+        ["models", ..] => bail!("{}", moved("/model")),
         _ => {}
     }
     let (mut folder, mut start) = (None, Start::default());
@@ -134,6 +156,13 @@ fn parse(arguments: &[String]) -> Result<Action> {
         }
     }
     Ok(Action::Open { folder, start })
+}
+
+fn moved(command: &str) -> String {
+    format!(
+        "{} {command}.",
+        tr("lệnh này giờ nằm trong cửa sổ. Gõ peto, rồi gõ", "this is now in the window. Type peto, then")
+    )
 }
 
 async fn run(action: Action) -> Result<()> {
@@ -217,7 +246,8 @@ async fn install_here(source: &Source) -> Result<Outcome> {
 }
 
 /// Runs the window. Returns the arguments to open the new version with, when an update asked for that.
-async fn open(cwd: String, start: Start) -> Result<Option<Vec<String>>> {
+async fn open(cwd: String, mut start: Start) -> Result<Option<Vec<String>>> {
+    start.remark = remark(&mut start.resume);
     if !install::has_engine() {
         install_here(&Source::server()?).await?;
         if !install::has_engine() {
@@ -277,6 +307,21 @@ async fn open(cwd: String, start: Start) -> Result<Option<Vec<String>>> {
         input::stop_reading();
     }
     Ok(app.relaunch.take())
+}
+
+/// What the change of name means for this window.
+fn remark(resume: &mut Option<String>) -> Option<String> {
+    if let Some(id) = resume.take_if(|id| install::is_python_conversation(id)) {
+        let text = tr(
+            "Hội thoại vừa rồi nằm ở bản cũ. Mở lại bằng:",
+            "That conversation is in the old version. Open it with:",
+        );
+        return Some(format!("{text} peto-cu --resume {id}"));
+    }
+    std::env::var_os(RENAMED)?;
+    let text = tr("peto-moi giờ là lệnh peto.", "peto-moi is now the command peto.");
+    let old = tr(" Bản cũ mở bằng peto-cu.", " The old version is peto-cu.");
+    Some(format!("{text}{}", if install::keeps_python() { old } else { "" }))
 }
 
 /// `/editor`: lends the terminal to the editor, so that a console editor gets every key, then takes it back.
@@ -353,5 +398,16 @@ mod tests {
     fn refuses_unknown_arguments() {
         assert!(parsed(&["--nope"]).is_err());
         assert!(parsed(&["a", "b"]).is_err());
+    }
+
+    #[test]
+    fn answers_the_commands_of_the_python_cli() {
+        assert!(matches!(parsed(&["login"]), Ok(Action::Open { folder: None, .. })));
+        for (words, command) in
+            [(&["status"][..], "/usage"), (&["connect", "openai"], "/connect"), (&["models"], "/model")]
+        {
+            let Err(error) = parsed(words) else { panic!("{words:?}") };
+            assert!(error.to_string().contains(command));
+        }
     }
 }
