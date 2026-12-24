@@ -235,12 +235,21 @@ fn drafting(draft: &crate::session::Draft, cwd: &str) -> String {
     }
 }
 
-/// Reasoning summaries have bold titles, each on its own line; the last one says more than "thinking". Bold words
-/// inside a sentence are not titles.
+/// The latest thought, which says more than "thinking". OpenAI puts bold titles on their own lines above paragraphs; bold
+/// words inside a sentence are not titles. Claude and Grok write one short plain line per thought, which counts once its
+/// line break has arrived.
 fn thought_title(thinking: &str) -> Option<&str> {
-    thinking.lines().rev().find_map(|line| {
+    const LONGEST: usize = 100;
+    let bold = thinking.lines().rev().find_map(|line| {
         let title = line.trim().strip_prefix("**")?.strip_suffix("**")?.trim();
         (title.chars().count() > 3 && !title.contains("**")).then_some(title)
+    });
+    bold.or_else(|| {
+        let (finished, _) = thinking.rsplit_once('\n')?;
+        let line = finished.lines().rev().map(str::trim).find(|line| !line.is_empty())?;
+        let title = line.strip_suffix('.').unwrap_or(line);
+        let plain = title.starts_with(char::is_alphabetic) && !title.contains("**");
+        (plain && (4..=LONGEST).contains(&title.chars().count())).then_some(title)
     })
 }
 
@@ -959,5 +968,14 @@ mod tests {
         assert_eq!(thought_title("**Reading the loader**\n\nIt keeps **Foo** and **A**."), Some("Reading the loader"));
         assert_eq!(thought_title("A heading such as **Foo** gives foo"), None);
         assert_eq!(thought_title("**Half a tit"), None);
+        // One plain line per thought, shown when it is complete.
+        let claude = "Working out the discount on a sale price.\nChecking the total";
+        assert_eq!(thought_title(claude), Some("Working out the discount on a sale price"));
+        assert_eq!(thought_title(&format!("{claude} again.\n")), Some("Checking the total again"));
+        assert_eq!(thought_title("Đang xem tệp cấu hình.\n\n"), Some("Đang xem tệp cấu hình"));
+        // A title wins over the paragraph below it, and a long paragraph or code is not a title.
+        assert_eq!(thought_title("**Reading the loader**\n\nIt is short.\n"), Some("Reading the loader"));
+        assert_eq!(thought_title(&format!("{}\n", "chữ ".repeat(40))), None);
+        assert_eq!(thought_title("Trước đó.\n{ \"a\": 1 }\n"), None);
     }
 }
