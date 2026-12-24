@@ -290,6 +290,14 @@ pub struct App {
     pick_session: bool,
     /// When the open request appeared.
     asked: Option<Instant>,
+    /// Keys go to the prompt although a request is open.
+    pub writing: bool,
+    /// When `/compact` started.
+    pub compacting: Option<Instant>,
+    /// An unknown command, kept until Enter sends it as a message.
+    unknown: Option<String>,
+    /// Whether the copy that `/fork` is opening should be in plan mode, as its source is.
+    copy_plans: Option<bool>,
     confirm_quit: Option<Instant>,
     confirm_stop: Option<Instant>,
     blank: blank::Blank,
@@ -378,6 +386,10 @@ impl App {
             resume: start.resume,
             pick_session: start.pick_session,
             asked: None,
+            writing: false,
+            compacting: None,
+            unknown: None,
+            copy_plans: None,
             confirm_quit: None,
             confirm_stop: None,
             blank: blank::Blank::default(),
@@ -397,7 +409,7 @@ impl App {
 
     /// Whether something on screen changes by itself.
     pub fn animated(&self) -> bool {
-        self.connecting.is_some() || self.session.running || self.notice.is_some()
+        self.connecting.is_some() || self.compacting.is_some() || self.session.running || self.notice.is_some()
     }
 
     pub fn tick(&mut self) {
@@ -506,6 +518,8 @@ impl App {
             self.composer.forget_history();
             self.request = None;
             self.waiting.clear();
+            self.writing = false;
+            self.compacting = None;
             self.turn_started = None;
             let waiting: Vec<Value> = self.unanswered.iter().filter(|event| event["agentId"] == *id).cloned().collect();
             waiting.iter().for_each(|event| self.show_request(event));
@@ -623,6 +637,8 @@ impl App {
             Msg::FollowEnded(generation) if generation == self.generation && self.remote.is_some() => self.follow(),
             Msg::Follow(..) | Msg::FollowEnded(_) => {}
             Msg::Forked { id, cwd, note, draft } => {
+                // The engine cuts the copy before notes that wait for the next turn, so it can miss a `/plan off`.
+                self.copy_plans = draft.is_none().then_some(self.session.plan_mode);
                 // The copy is a session with messages; the folder's unused session stays for the next window.
                 self.blank = blank::Blank::default();
                 self.open_session(id, cwd);
@@ -712,11 +728,16 @@ impl App {
                 self.session.notice(&error, true);
             }
             Msg::CommandDone(Ok(text)) => {
-                if !text.is_empty() {
+                self.compacting = None;
+                // The summary's own event has already said that it is done.
+                if !text.is_empty() && !text.starts_with("Compacted ") {
                     self.session.notice(&lang::reply(&text), false);
                 }
             }
-            Msg::CommandDone(Err(error)) => self.session.notice(&lang::reply(&error), true),
+            Msg::CommandDone(Err(error)) => {
+                self.compacting = None;
+                self.session.notice(&lang::reply(&error), true);
+            }
             Msg::Error(error) => self.session.notice(&error, true),
         }
     }
@@ -780,6 +801,9 @@ impl App {
                     self.composer.remember(text);
                 }
             }
+            if self.copy_plans.take().is_some_and(|plans| plans != self.session.plan_mode) {
+                self.run_engine_command(if self.session.plan_mode { "/plan off" } else { "/plan" }.into());
+            }
             std::mem::take(&mut self.outbox).into_iter().for_each(|draft| self.send(draft));
         }
         match (was_running, self.session.running) {
@@ -840,11 +864,13 @@ impl App {
         }
         self.request = Some(request);
         self.asked = Some(Instant::now());
+        self.writing = !self.composer.is_empty();
     }
 
     fn next_request(&mut self) {
         self.request = if self.waiting.is_empty() { None } else { Some(self.waiting.remove(0)) };
         self.asked = Some(Instant::now());
+        self.writing = !self.composer.is_empty();
     }
 
     // ---- input
@@ -861,8 +887,10 @@ impl App {
 
     fn paste(&mut self, text: &str) {
         if let Some(request) = &mut self.request {
-            request.paste(text);
-            return;
+            if !self.writing && !request.is_approval() {
+                return request.paste(text);
+            }
+            self.writing = true;
         }
         if matches!(self.overlay, Some(Overlay::Key)) {
             return self.key_paste(text);
@@ -886,7 +914,6 @@ impl App {
 
     fn key(&mut self, key: KeyEvent) {
         let control = key.modifiers.contains(KeyModifiers::CONTROL);
-        let alt = key.modifiers.contains(KeyModifiers::ALT);
         match key.code {
             KeyCode::Char('c') if control => return self.interrupt(),
             KeyCode::Char('o') if control => {
@@ -904,6 +931,9 @@ impl App {
             _ => {}
         }
         self.confirm_quit = None;
+        if self.request.is_some() && self.write_beside_request(key) {
+            return;
+        }
         if let Some(request) = &mut self.request {
             // A key meant for the prompt must not answer a request that has just appeared.
             if self.asked.is_some_and(|asked| asked.elapsed() < REQUEST_GUARD) {
@@ -921,6 +951,38 @@ impl App {
         match key.code {
             KeyCode::Esc => self.stop(),
             KeyCode::Enter if key.modifiers.is_empty() => self.submit(),
+            _ => self.compose(key),
+        }
+        self.refresh_menu();
+    }
+
+    /// Text typed while a permission is asked is a message to Peto and never an answer. The same goes for a message that
+    /// was already being written when a question appeared. Any other key returns to the request.
+    fn write_beside_request(&mut self, key: KeyEvent) -> bool {
+        let approval = self.request.as_ref().is_some_and(Request::is_approval);
+        let text = match key.code {
+            KeyCode::Enter => !key.modifiers.is_empty() || self.writing,
+            KeyCode::Char(_) | KeyCode::Backspace | KeyCode::Delete | KeyCode::Home | KeyCode::End => true,
+            _ => false,
+        };
+        if !text || !(approval || self.writing) {
+            self.writing = false;
+            return false;
+        }
+        if key.code == KeyCode::Enter && key.modifiers.is_empty() {
+            self.submit();
+        } else {
+            self.compose(key);
+        }
+        self.writing = !self.composer.is_empty();
+        true
+    }
+
+    /// Edits the prompt.
+    fn compose(&mut self, key: KeyEvent) {
+        let control = key.modifiers.contains(KeyModifiers::CONTROL);
+        let alt = key.modifiers.contains(KeyModifiers::ALT);
+        match key.code {
             // Shift, Alt or Ctrl with Enter writes a line break; terminals differ in which of them they report.
             KeyCode::Enter => self.composer.area.insert_str("\n"),
             KeyCode::Char('j') if control => self.composer.area.insert_str("\n"),
@@ -935,7 +997,6 @@ impl App {
             KeyCode::Down if self.composer.step(false) => {}
             _ => self.composer.key(key),
         }
-        self.refresh_menu();
     }
 
     /// Ctrl+C: clears the prompt, then stops the turn, then leaves on a second press.
@@ -946,7 +1007,8 @@ impl App {
         if self.overlay.take().is_some() {
             return;
         }
-        if !self.composer.is_empty() && self.request.is_none() {
+        if !self.composer.is_empty() && (self.request.is_none() || self.writing) {
+            self.writing = false;
             self.composer.clear();
             self.menu = None;
             return;
@@ -1127,6 +1189,23 @@ impl App {
             let word = text.split_whitespace().next().unwrap_or_default().to_string();
             let rest = text[word.len()..].trim().to_string();
             let known = commands::local(&word).is_some() || self.commands.iter().any(|command| command.name == word);
+            if known && self.request.is_some() {
+                return self
+                    .note(tr("Trả lời Peto trước, rồi hãy dùng lệnh.", "Answer Peto first, then use the command."));
+            }
+            // A mistyped command would cost a turn. Paths such as /etc/hosts are not commands.
+            let skill = self.skills.iter().any(|skill| skill.name == word);
+            let named =
+                word.len() > 1 && word[1..].chars().all(|letter| letter.is_alphanumeric() || "-_:".contains(letter));
+            if !known && !skill && named && self.unknown.as_ref() != Some(&text) {
+                self.note(format!(
+                    "{} {word}. {}",
+                    tr("Không có lệnh", "There is no command"),
+                    tr("Bấm Enter lần nữa để gửi như một tin.", "Press Enter again to send it as a message.")
+                ));
+                self.unknown = Some(text);
+                return;
+            }
             if known && let Some(reason) = commands::blocked(&word, self.session.running) {
                 return self.note(format!("{word}: {reason}."));
             }
@@ -1151,6 +1230,7 @@ impl App {
             self.overlay = Some(Overlay::SignIn);
             return;
         }
+        self.unknown = None;
         let draft = self.composer.take();
         self.menu = None;
         self.scroll = 0;
@@ -1216,9 +1296,16 @@ impl App {
         };
         // The prompt shows the permission itself.
         let quiet = line.starts_with("/permission ");
+        let compacts = line == "/compact" || line.starts_with("/compact ");
+        if compacts {
+            self.compacting = Some(Instant::now());
+        }
         let args = json!({ "agentId": self.session.id, "line": line, "submittedAttachments": [] });
         self.spawn(async move {
-            let reply: Value = remote.call("commands/execute", args).await?;
+            let reply: Value = match remote.call("commands/execute", args).await {
+                Ok(reply) => reply,
+                Err(error) => return Ok(Msg::CommandDone(Err(explain(&error)))),
+            };
             let result = &reply["result"];
             let text = result["text"].as_str().or(result["message"].as_str()).unwrap_or_default().to_string();
             let failed = result["kind"] == "error" || result["isError"] == true;
@@ -2436,6 +2523,83 @@ mod tests {
         assert!(app.overlay.is_none());
         app.chosen(Kind::Restart, now);
         assert!(!app.quit && app.relaunch.is_none());
+    }
+
+    /// An app with an open session, and a way to press keys.
+    fn opened() -> App {
+        let (sender, _messages) = tokio::sync::mpsc::unbounded_channel();
+        let mut app = App::new("C:/du-an".into(), Start::default(), &crate::ui::theme::DARK, None, sender);
+        app.session.id = "phien-1".into();
+        app
+    }
+
+    fn types(app: &mut App, text: &str) {
+        text.chars().for_each(|letter| app.key(KeyEvent::from(KeyCode::Char(letter))));
+    }
+
+    fn asks(app: &mut App, event: &str, request: Value) {
+        app.show_request(&json!({ "event": event, "eventId": "a", "request": request }));
+        app.asked = Instant::now().checked_sub(REQUEST_GUARD * 2);
+    }
+
+    #[test]
+    fn typing_never_answers_a_permission_request() {
+        let permission = json!({ "callId": "c", "toolName": "pwsh", "reason": "" });
+        let mut app = opened();
+        asks(&mut app, "approval/request", permission.clone());
+        // "f", "y", "s" and "n" used to press the buttons, and Enter allowed the command.
+        types(&mut app, "fix cả yêu sách này");
+        assert_eq!((app.composer.area.text(), app.writing), ("fix cả yêu sách này", true));
+        app.key(KeyEvent::from(KeyCode::Enter));
+        assert!(app.request.is_some() && app.composer.is_empty() && !app.writing);
+        // It went out as a message.
+        assert_eq!(app.outbox.len(), 1);
+
+        // An arrow returns to the buttons with the text kept; pasted text joins the message as well.
+        app.paste("dán");
+        assert!(app.writing);
+        app.key(KeyEvent::from(KeyCode::Right));
+        assert!(!app.writing && app.request.as_ref().is_some_and(|request| request.selected == 1));
+        assert_eq!(app.composer.area.text(), "dán");
+
+        // A command waits until the request is answered.
+        app.composer.clear();
+        types(&mut app, "/exit");
+        app.key(KeyEvent::from(KeyCode::Enter));
+        assert!(!app.quit && app.request.is_some());
+    }
+
+    #[test]
+    fn a_question_leaves_a_half_written_message_alone() {
+        let question = json!({ "questions": [{ "id": "q", "question": "?", "options": [{ "label": "Một" }] }] });
+        let mut app = opened();
+        types(&mut app, "đang ");
+        asks(&mut app, "user-questions/request", question.clone());
+        types(&mut app, "viết 1");
+        assert_eq!(app.composer.area.text(), "đang viết 1");
+        assert!(app.request.is_some());
+
+        // With an empty prompt, typed text is the user's own answer.
+        let mut app = opened();
+        asks(&mut app, "user-questions/request", question);
+        types(&mut app, "khác");
+        assert!(app.composer.is_empty() && !app.writing);
+    }
+
+    #[test]
+    fn an_unknown_command_is_sent_only_on_the_second_enter() {
+        let mut app = opened();
+        let enter = |app: &mut App| app.key(KeyEvent::from(KeyCode::Enter));
+        types(&mut app, "/uasge");
+        enter(&mut app);
+        assert_eq!((app.composer.area.text(), app.outbox.len()), ("/uasge", 0));
+        assert!(app.notice.as_ref().is_some_and(|(text, _)| text.contains("/uasge")));
+        enter(&mut app);
+        assert_eq!((app.composer.is_empty(), app.outbox.len()), (true, 1));
+        // A path is a message.
+        types(&mut app, "/etc/hosts là gì");
+        enter(&mut app);
+        assert_eq!(app.outbox.len(), 2);
     }
 
     #[test]

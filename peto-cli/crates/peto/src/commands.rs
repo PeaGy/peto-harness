@@ -286,6 +286,21 @@ pub fn split_effort<'a>(text: &'a str, efforts: &[(String, String)]) -> (&'a str
 mod tests {
     use super::*;
 
+    #[test]
+    fn the_engine_tells_the_model_about_commands_that_exist() {
+        let host = include_str!("../../../engine/host.mjs");
+        let (_, rest) = host.split_once("const TERMINAL = `").unwrap();
+        let (prompt, _) = rest.split_once("`\n").or_else(|| rest.split_once("`\r\n")).unwrap();
+        let list = prompt.split_once("\n- ").unwrap().1.split_once("For other questions").unwrap().0;
+        let words = list.split(|letter: char| !(letter.is_alphanumeric() || letter == '/'));
+        let named: Vec<&str> = words.filter(|word| word.len() > 1 && word.starts_with('/')).collect();
+        assert!(named.len() > 25, "{named:?}");
+        for word in named {
+            // The engine owns these two.
+            assert!(local(word).is_some() || ["/plan", "/compact"].contains(&word), "{word}");
+        }
+    }
+
     fn names(word: &str, engine: &[Command], uses: &Uses) -> Vec<String> {
         matching(word, engine, uses, false).into_iter().map(|offer| offer.name).collect()
     }

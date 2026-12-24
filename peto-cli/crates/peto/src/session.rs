@@ -336,6 +336,13 @@ impl Session {
     fn turn_end(&mut self, reason: &Value) {
         match reason["kind"].as_str() {
             Some("aborted") => self.notice(tr("Đã dừng.", "Stopped."), false),
+            Some("interrupted") => self.notice(
+                tr(
+                    "Engine bị tắt giữa chừng nên lượt này dừng lại. Nhắn “làm tiếp” nếu bạn muốn Peto làm tiếp.",
+                    "The engine stopped, so this turn ended. Say “continue” if you want Peto to go on.",
+                ),
+                true,
+            ),
             Some("blocked") => self.notice(tr("Lượt này bị chặn.", "This turn was blocked."), true),
             Some("max-tokens") => {
                 self.notice(tr("Câu trả lời chạm giới hạn độ dài.", "The answer reached its length limit."), true);

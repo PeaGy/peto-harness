@@ -411,6 +411,11 @@ impl Block<'_> {
             return;
         }
         let text = clean(&self.tool.output);
+        if self.tool.state == ToolState::Failed
+            && let Some(plainly) = plain_failure(&text)
+        {
+            return self.row(vec![plain(plainly, color)]);
+        }
         let blocked = tr("Bị chặn: ngoài phạm vi dự án.", "Blocked: outside the project.");
         // The bracketed lines are notes to the model.
         let readable = |line: &'_ str| match line {
@@ -496,11 +501,34 @@ pub fn welcome(theme: &Theme, names: &Names, width: u16, height: u16) -> Vec<Lin
     out
 }
 
+/// The engine's own messages about a call that gave no result, in the interface language.
+fn plain_failure(output: &str) -> Option<&'static str> {
+    let output = output.strip_prefix("Error: ").unwrap_or(output);
+    if output == "tool call aborted" {
+        Some(tr("Đã dừng trước khi có kết quả.", "Stopped before it gave a result."))
+    } else if output.starts_with("The tool call was interrupted") {
+        Some(tr("Bị ngắt giữa chừng, không rõ kết quả.", "Interrupted; its result is unknown."))
+    } else if output.contains(" search failed (") && output.contains("cannot find the path") {
+        Some(tr("Không có đường dẫn này để tìm.", "There is no such path to search."))
+    } else {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
     use super::{super::theme::DARK, *};
+
+    #[test]
+    fn failures_of_the_engine_are_said_plainly() {
+        assert_eq!(plain_failure("Error: tool call aborted"), Some("Đã dừng trước khi có kết quả."));
+        assert!(plain_failure("The tool call was interrupted after it was recorded, but").is_some());
+        let search = "Error: glob search failed (exit 2): rg: C:\\x: The system cannot find the path specified.";
+        assert_eq!(plain_failure(search), Some("Không có đường dẫn này để tìm."));
+        assert_eq!(plain_failure("Error: something else"), None);
+    }
 
     fn shown(name: &str, args: Value, output: &str) -> Vec<String> {
         let state = ToolState::Done;

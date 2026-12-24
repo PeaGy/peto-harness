@@ -175,6 +175,12 @@ fn status_line(app: &App) -> Line<'static> {
         spans.push(plain(format!("  {text} · {}", wait(app.connecting)), theme.muted));
         return Line::from(spans);
     }
+    if app.compacting.is_some() {
+        spans.extend(scanner(app));
+        let text = tr("Đang tóm tắt hội thoại", "Compacting the conversation");
+        spans.push(plain(format!("  {text} · {}", wait(app.compacting)), theme.muted));
+        return Line::from(spans);
+    }
     if app.session.running || app.turn_started.is_some() {
         spans.extend(scanner(app));
         spans.push(plain(format!("  {} · {}", activity(app), wait(app.turn_started)), theme.muted));
@@ -333,7 +339,7 @@ fn request_rows(app: &App, request: &Request, width: usize, room: usize) -> Rows
                 if index > 0 {
                     buttons.push(Span::raw(" "));
                 }
-                let chosen = index == request.selected;
+                let chosen = index == request.selected && !app.writing;
                 let (color, background) =
                     if chosen { (theme.on_primary, theme.warning) } else { (theme.muted, theme.popup) };
                 let mut button = label(format!(" {text} "), color, background);
@@ -348,8 +354,11 @@ fn request_rows(app: &App, request: &Request, width: usize, room: usize) -> Rows
                     rows.push((row(vec![button]), Some(Target::Request(index))));
                 }
             } else {
-                let keys: Vec<String> = choices.iter().map(|(_, key, _)| key.to_string()).collect();
-                let hint = format!("   {}   {}", keys.join(" · "), tr("←→ chọn", "←→ choose"));
+                let hint = if app.writing {
+                    tr("   Enter gửi tin · ←→ trả lời", "   Enter sends · ←→ to answer")
+                } else {
+                    tr("   ←→ chọn · Enter", "   ←→ choose · Enter")
+                };
                 if width_of(&buttons) + hint.width() <= inner {
                     buttons.push(plain(hint, theme.faint));
                 }
@@ -495,7 +504,7 @@ fn prompt_panel(app: &mut App, frame: &mut Frame, area: Rect, rows: u16) {
         let mut state = TextAreaState::default();
         StatefulWidgetRef::render_ref(&(&app.composer.area), field, frame.buffer_mut(), &mut state);
     }
-    if app.request.is_none()
+    if (app.request.is_none() || app.writing)
         && app.overlay.is_none()
         && let Some(cursor) = app.composer.area.cursor_pos_with_state(field, TextAreaState::default())
     {

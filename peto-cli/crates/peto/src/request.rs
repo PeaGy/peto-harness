@@ -109,6 +109,10 @@ impl Request {
         }
     }
 
+    pub fn is_approval(&self) -> bool {
+        matches!(self.kind, Kind::Approval(_))
+    }
+
     pub fn key(&mut self, key: KeyEvent) -> Decision {
         match &mut self.kind {
             Kind::Approval(approval) => {
@@ -144,7 +148,8 @@ impl Request {
         }
     }
 
-    fn approval_key(&mut self, key: KeyEvent, choices: &[(&str, char, Act)]) -> Decision {
+    /// Letters answer nothing: they belong to the message the user may be writing.
+    fn approval_key(&mut self, key: KeyEvent, choices: &[(&str, Act)]) -> Decision {
         let count = choices.len();
         match key.code {
             KeyCode::Left | KeyCode::Up | KeyCode::BackTab => {
@@ -155,12 +160,6 @@ impl Request {
             KeyCode::Esc => {
                 let refuse = choices.iter().position(|(.., act)| *act == Act::Refuse);
                 return self.press(refuse.unwrap_or_default());
-            }
-            KeyCode::Char(letter) if key.modifiers.is_empty() => {
-                let shortcut = letter.to_ascii_lowercase();
-                if let Some(index) = choices.iter().position(|(_, letter, _)| *letter == shortcut) {
-                    return self.press(index);
-                }
             }
             _ => {}
         }
@@ -225,14 +224,14 @@ impl Request {
 }
 
 impl Approval {
-    /// The buttons, with the letter that presses each.
-    pub fn choices(&self) -> Vec<(&'static str, char, Act)> {
-        let mut choices = vec![(tr("Cho phép lần này", "Allow once"), 'y', Act::Once)];
+    /// The buttons.
+    pub fn choices(&self) -> Vec<(&'static str, Act)> {
+        let mut choices = vec![(tr("Cho phép lần này", "Allow once"), Act::Once)];
         if self.grant.is_some() {
-            choices.push((tr("Cho phép cả phiên", "Allow this session"), 's', Act::Session));
+            choices.push((tr("Cho phép cả phiên", "Allow this session"), Act::Session));
         }
-        choices.push((tr("Từ chối", "Refuse"), 'n', Act::Refuse));
-        choices.push((tr("Toàn quyền trong phiên này", "Full access for this session"), 'f', Act::FullAccess));
+        choices.push((tr("Từ chối", "Refuse"), Act::Refuse));
+        choices.push((tr("Toàn quyền trong phiên này", "Full access for this session"), Act::FullAccess));
         choices
     }
 
@@ -425,16 +424,17 @@ mod tests {
     }
 
     #[test]
-    fn approval_answers_by_button_and_shortcut() {
+    fn approval_answers_by_button_only() {
         let request = json!({ "toolName": "pwsh", "callId": "c", "reason": "secret file" });
         let answer = |code| {
             let mut request = Request::parse("approval/request", "e1", &request).unwrap();
             press(&mut request, code)
         };
         assert_eq!(answer(KeyCode::Enter), Decision::Answer(json!("allowed-once")));
-        assert_eq!(answer(KeyCode::Char('n')), Decision::Answer(json!("rejected")));
         assert_eq!(answer(KeyCode::Esc), Decision::Answer(json!("rejected")));
-        assert_eq!(answer(KeyCode::Char('f')), Decision::FullAccess);
+        for letter in ['y', 's', 'n', 'f', '1'] {
+            assert_eq!(answer(KeyCode::Char(letter)), Decision::Waiting);
+        }
     }
 
     #[test]
@@ -450,16 +450,14 @@ mod tests {
         };
         let mut request = parse(json!({ "kind": "command", "command": "python -m pytest" }));
         assert!(text(&request).unwrap().contains("mọi lệnh python -m pytest"));
-        assert_eq!(press(&mut request, KeyCode::Char('s')), Decision::Answer(json!("allowed-session")));
-        assert_eq!(press(&mut request, KeyCode::Char('n')), Decision::Answer(json!("rejected")));
+        assert_eq!(request.press(1), Decision::Answer(json!("allowed-session")));
+        assert_eq!(request.press(2), Decision::Answer(json!("rejected")));
         assert_eq!(press(&mut request, KeyCode::Esc), Decision::Answer(json!("rejected")));
-        assert_eq!(press(&mut request, KeyCode::Char('f')), Decision::FullAccess);
+        assert_eq!(request.press(3), Decision::FullAccess);
         let directory = parse(json!({ "kind": "directory", "directory": "C:\\Windows\\Temp" }));
         assert!(text(&directory).unwrap().contains("C:\\Windows\\Temp"));
         // Nothing to say about it, so nothing to allow.
-        let mut unknown = parse(json!({ "kind": "moon" }));
-        assert_eq!(text(&unknown), None);
-        assert_eq!(press(&mut unknown, KeyCode::Char('s')), Decision::Waiting);
+        assert_eq!(text(&parse(json!({ "kind": "moon" }))), None);
     }
 
     #[test]
