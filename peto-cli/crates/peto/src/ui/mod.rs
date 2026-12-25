@@ -24,7 +24,7 @@ use crate::{
     lang::{grouped, tr},
     picker::Picker,
     request::{Kind, Request, Wording},
-    session::ToolState,
+    session::{Retry, ToolState, trouble},
 };
 use layout::{clean, clip, panel_row, panel_width, width_of, wrap, wrap_plain};
 use theme::{bold, label, plain};
@@ -183,11 +183,32 @@ fn status_line(app: &App) -> Line<'static> {
     }
     if app.session.running || app.turn_started.is_some() {
         spans.extend(scanner(app));
-        spans.push(plain(format!("  {} · {}", activity(app), wait(app.turn_started)), theme.muted));
+        // A second number next to the countdown would be confusing.
+        let text = match &app.session.retry {
+            Some(retry) => retrying(retry, now()),
+            None => format!("{} · {}", activity(app), wait(app.turn_started)),
+        };
+        spans.push(plain(format!("  {text}"), theme.muted));
         spans.push(plain("   esc", theme.text));
         spans.push(plain(tr(" dừng", " stop"), theme.muted));
     }
     Line::from(spans)
+}
+
+/// Why the request failed for now and when it is sent again, so that a wait does not look like a hang.
+fn retrying(retry: &Retry, now: f64) -> String {
+    let reason = trouble(&retry.code, retry.status);
+    let count = retry.most.map_or(retry.number.to_string(), |most| format!("{}/{most}", retry.number));
+    let again = tr("thử lại lần", "attempt");
+    match retry.until.map(|until| ((until - now) / 1000.0).ceil()).filter(|seconds| *seconds > 0.0) {
+        Some(seconds) => format!("{reason}, {again} {count} {} {seconds}s", tr("sau", "in")),
+        None => format!("{reason}, {} {count}", tr("đang thử lại lần", "retrying, attempt")),
+    }
+}
+
+/// Milliseconds since 1970, as the engine writes event times.
+fn now() -> f64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |now| now.as_secs_f64() * 1000.0)
 }
 
 /// What Peto is doing, in the words of the conversation.
@@ -822,7 +843,9 @@ fn side_rows(app: &App, width: usize, height: usize) -> Rows {
     let answer = transcript::lines(&side.session, None, theme, width as u16, false);
     let waiting = side.session.from == 0 || (answer.is_empty() && side.session.running);
     if waiting {
-        rows.push((Line::from(plain(tr("Đang hỏi…", "Asking…"), theme.faint)), None));
+        let asking = || tr("Đang hỏi…", "Asking…").into();
+        let text = side.session.retry.as_ref().map_or_else(asking, |retry| retrying(retry, now()));
+        rows.push((Line::from(plain(text, theme.faint)), None));
     } else {
         // Header, question, footer and margins take the rest of the screen.
         let room = height.saturating_sub(rows.len() + 9).max(3);
@@ -962,6 +985,15 @@ fn sign_in_rows(app: &App, width: usize) -> Rows {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_retry_says_why_and_when() {
+        let retry = |code: &str, status, most, until| Retry { number: 2, most, code: code.into(), status, until };
+        let busy = retry("SERVER", Some(503), Some(5), Some(3_500.0));
+        assert_eq!(retrying(&busy, 1_000.0), "Máy chủ đang bận, thử lại lần 2/5 sau 3s");
+        assert_eq!(retrying(&busy, 9_000.0), "Máy chủ đang bận, đang thử lại lần 2/5");
+        assert_eq!(retrying(&retry("TRANSPORT", None, None, None), 0.0), "Mất kết nối tới máy chủ, đang thử lại lần 2");
+    }
 
     #[test]
     fn only_a_line_of_its_own_is_a_title() {

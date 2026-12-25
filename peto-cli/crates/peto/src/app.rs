@@ -409,7 +409,12 @@ impl App {
 
     /// Whether something on screen changes by itself.
     pub fn animated(&self) -> bool {
-        self.connecting.is_some() || self.compacting.is_some() || self.session.running || self.notice.is_some()
+        let asking = self.side.as_ref().is_some_and(|side| side.session.running);
+        self.connecting.is_some()
+            || self.compacting.is_some()
+            || self.session.running
+            || asking
+            || self.notice.is_some()
     }
 
     pub fn tick(&mut self) {

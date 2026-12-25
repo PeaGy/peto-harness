@@ -131,6 +131,20 @@ pub enum Boundary {
     Unknown,
 }
 
+/// A model request that failed for now, which the engine sends again.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Retry {
+    /// 1 for the first repeat.
+    pub number: u64,
+    /// How many repeats the engine allows; none when it goes on without end.
+    pub most: Option<u64>,
+    /// The engine's failure code and the provider's HTTP status.
+    pub code: String,
+    pub status: Option<u64>,
+    /// When the wait ends, in milliseconds since 1970; none once the request was sent again.
+    pub until: Option<f64>,
+}
+
 /// What the caller must do after a frame.
 #[derive(Debug, PartialEq)]
 pub enum Outcome {
@@ -149,6 +163,8 @@ pub struct Session {
     /// Tool calls of the latest answer, by id: an approval can arrive before its `tool/call` event.
     proposed: Vec<(String, Value)>,
     pub running: bool,
+    /// Set from a failed request until its repeat brings something.
+    pub retry: Option<Retry>,
     pub older_hidden: bool,
     pub provider: String,
     pub model: String,
@@ -167,8 +183,9 @@ pub struct Session {
     pub turns: Vec<Turn>,
     /// Entries before this one are not drawn; a side question shows only what follows it.
     pub from: usize,
-    /// The seq of the event being applied.
+    /// The seq of the event being applied, and when it was written.
     seq: Option<f64>,
+    time: f64,
     last_end: Boundary,
     /// A turn has started and its first message from the user has not arrived yet.
     awaiting_user: bool,
@@ -187,6 +204,7 @@ impl Session {
                 self.reset(has_more);
                 for record in records {
                     self.seq = Some(record.event.seq);
+                    self.time = record.event.time;
                     self.event(&record.event.type_, &record.event.data);
                 }
                 self.seq = None;
@@ -199,11 +217,15 @@ impl Session {
                     let mut live =
                         Live { attempt: attempt.attempt_id, next_index: attempt.next_index, ..Live::default() };
                     attempt.stream.iter().for_each(|record| live.record(record));
+                    if !attempt.stream.is_empty() {
+                        self.retry = None;
+                    }
                     self.live = Some(live);
                 }
             }
             api::SessionFollowResult::Event { event } => {
                 self.seq = Some(event.seq);
+                self.time = event.time;
                 self.event(&event.type_, &event.data);
                 self.seq = None;
             }
@@ -217,6 +239,7 @@ impl Session {
         self.entries.clear();
         self.live = None;
         self.running = false;
+        self.retry = None;
         self.older_hidden = older_hidden;
         self.turns.clear();
         self.last_end = if older_hidden { Boundary::Unknown } else { Boundary::Start };
@@ -236,6 +259,7 @@ impl Session {
                     }
                     live.next_index += 1.0;
                     live.chunk(&chunk);
+                    self.retry = None;
                 }
             }
             // The durable message may still be on its way; it retires the live text itself.
@@ -246,6 +270,10 @@ impl Session {
 
     /// Applies one durable session event.
     pub fn event(&mut self, kind: &str, data: &Value) {
+        // Stopping while the engine waits ends the turn without `llm/retry-started`.
+        if matches!(kind, "turn/start" | "turn/end" | "step/start" | "step/end" | "assistant/message") {
+            self.retry = None;
+        }
         match kind {
             "turn/start" => {
                 self.running = true;
@@ -288,6 +316,20 @@ impl Session {
                 }
             }
             "assistant/attempt" => self.live = None,
+            "llm/retry" => {
+                self.retry = Some(Retry {
+                    number: data["retry"].as_u64().unwrap_or(1),
+                    most: data["maxRetries"].as_u64(),
+                    code: string(&data["failure"]["code"]),
+                    status: data["failure"]["status"].as_u64(),
+                    until: Some(self.time + data["delayMs"].as_f64().unwrap_or(0.0)),
+                });
+            }
+            "llm/retry-started" => {
+                if let Some(retry) = &mut self.retry {
+                    retry.until = None;
+                }
+            }
             "tool/call" => self.push(Content::Tool(Tool {
                 call: string(&data["callId"]),
                 name: string(&data["name"]),
@@ -347,10 +389,7 @@ impl Session {
             Some("max-tokens") => {
                 self.notice(tr("Câu trả lời chạm giới hạn độ dài.", "The answer reached its length limit."), true);
             }
-            Some("error") => {
-                let message = reason["error"]["message"].as_str().unwrap_or("?");
-                self.notice(without_code(message), true);
-            }
+            Some("error") => self.notice(&failure(&reason["error"]), true),
             _ => {}
         }
     }
@@ -493,12 +532,50 @@ impl Live {
     }
 }
 
-/// Provider failures start with a machine code such as `server_error: `; the words after it are for people.
-fn without_code(message: &str) -> &str {
-    match message.split_once(": ") {
-        Some((code, rest)) if !rest.is_empty() && code.contains('_') && !code.contains(' ') => rest,
-        _ => message,
+/// What went wrong with a model request, from the engine's failure code and the provider's HTTP status.
+pub fn trouble(code: &str, status: Option<u64>) -> &'static str {
+    match (code, status) {
+        ("RATE_LIMIT", _) | (_, Some(429 | 503 | 529)) => tr("Máy chủ đang bận", "The server is busy"),
+        ("TIMEOUT", _) => tr("Máy chủ trả lời quá chậm", "The server took too long"),
+        ("TRANSPORT" | "STREAM_CLOSED", _) => tr("Mất kết nối tới máy chủ", "The connection was lost"),
+        ("SERVER", _) | (_, Some(400..)) => tr("Máy chủ gặp lỗi", "The server had an error"),
+        _ => tr("Câu trả lời bị lỗi", "The answer was not usable"),
     }
+}
+
+/// A failure that ended a turn, in words for people: the server's own when it sent some.
+fn failure(error: &Value) -> String {
+    const NO_WORDS: [&str; 6] =
+        ["TIMEOUT", "TRANSPORT", "STREAM_CLOSED", "EMPTY_RESPONSE", "INVALID_TOOL_ARGUMENTS", "MALFORMED_RESPONSE"];
+    let message = error["message"].as_str().unwrap_or("?");
+    if let Some(words) = from_body(message) {
+        return words;
+    }
+    // A failure inside a stream starts with a machine code such as `server_error: `.
+    if let Some((code, words)) = message.split_once(": ")
+        && !words.is_empty()
+        && code.contains(|letter: char| letter.is_ascii_lowercase())
+        && code.chars().all(|letter| letter.is_ascii_lowercase() || letter.is_ascii_digit() || letter == '_')
+    {
+        return words.into();
+    }
+    // A proxy answers with a page, and a lost connection has only the engine's English words. Peto's server writes
+    // Vietnamese, which the engine passes on under the same codes.
+    let code = error["code"].as_str().unwrap_or_default();
+    let page = message.contains("<html") || message.contains("<!DOCTYPE") || message.contains("(no body)");
+    if page || (message.is_ascii() && NO_WORDS.contains(&code)) {
+        let again = tr("Bạn thử lại sau nhé.", "Try again later.");
+        return format!("{}. {again}", trouble(code, error["status"].as_u64()));
+    }
+    message.into()
+}
+
+/// The sentence in an HTTP error such as `peto API error (503): {"message": …}`, with or without an outer `error`.
+fn from_body(message: &str) -> Option<String> {
+    let body = &message[message.find('{')?..];
+    let body = serde_json::Deserializer::from_str(body).into_iter::<Value>().next()?.ok()?;
+    let words = body["error"]["message"].as_str().or(body["message"].as_str())?.trim();
+    (!words.is_empty()).then(|| words.into())
 }
 
 fn string(value: &Value) -> String {
@@ -542,6 +619,54 @@ mod tests {
         live.chunk(&json!({ "type": "tool-call-delta", "id": "", "argumentsDelta": "}" }));
         let draft = live.tool.unwrap();
         assert_eq!((draft.name.as_str(), draft.args.as_str()), ("pwsh", "{}"));
+    }
+
+    #[test]
+    fn a_retry_is_shown_until_its_request_brings_something() {
+        let failed = |retry: u64| {
+            json!({ "retryId": "r", "retry": retry, "maxRetries": 5, "delayMs": 900,
+                "failure": { "message": "busy", "code": "SERVER", "status": 503 } })
+        };
+        let start = json!({ "type": "assistant-stream", "frame": { "type": "start", "attemptId": "a2", "revision": 1,
+            "startedAfterSeq": 3, "step": 0, "turn": 0 } });
+        let chunk = json!({ "type": "assistant-stream", "frame": { "type": "chunk", "attemptId": "a2", "revision": 2,
+            "index": 0, "time": 0, "chunk": { "type": "text-delta", "text": "Xin" } } });
+        let mut session = Session::default();
+        event(&mut session, 1.0, "turn/start", json!({ "turn": 0 }));
+        event(&mut session, 2.0, "llm/retry", failed(1));
+        let retry = session.retry.clone().unwrap();
+        assert_eq!((retry.number, retry.most, retry.status, retry.until), (1, Some(5), Some(503), Some(900.0)));
+        event(&mut session, 3.0, "llm/retry-started", json!({ "retryId": "r", "retry": 1 }));
+        session.follow(start).unwrap();
+        assert_eq!(session.retry.as_ref().unwrap().until, None);
+        session.follow(chunk).unwrap();
+        assert_eq!(session.retry, None);
+        // Stopped while waiting: the engine writes no `llm/retry-started`.
+        event(&mut session, 4.0, "llm/retry", failed(2));
+        assert_eq!(session.retry.as_ref().unwrap().number, 2);
+        event(&mut session, 5.0, "turn/end", json!({ "reason": { "kind": "aborted" } }));
+        assert_eq!(session.retry, None);
+    }
+
+    #[test]
+    fn a_failed_turn_is_said_in_words_for_people() {
+        let said = |code: &str, status: Value, message: &str| {
+            failure(&json!({ "code": code, "status": status, "message": message }))
+        };
+        let busy = r#"peto API error (503): {"message":"Đợi lâu quá. Thử lại nhé.","type":"server_error","code":null}"#;
+        assert_eq!(said("SERVER", json!(503), busy), "Đợi lâu quá. Thử lại nhé.");
+        assert_eq!(said("SERVER", json!(500), r#"500: {"error":{"message":"Overloaded"}}"#), "Overloaded");
+        assert_eq!(said("PI_AI_ERROR", Value::Null, "server_error: Có lỗi."), "Có lỗi.");
+        assert_eq!(said("TIMEOUT", Value::Null, "timeout: Peto nghĩ quá lâu."), "Peto nghĩ quá lâu.");
+        // Newer engines pass on the server's sentence alone.
+        assert_eq!(said("TIMEOUT", json!(408), "Gửi lên quá chậm."), "Gửi lên quá chậm.");
+        assert_eq!(said("PETO_NO_RESEND", json!(502), "Có lỗi: thử lại nhé."), "Có lỗi: thử lại nhé.");
+        let page = "peto API error (502): <!DOCTYPE html><html>…";
+        assert_eq!(said("SERVER", json!(502), page), "Máy chủ gặp lỗi. Bạn thử lại sau nhé.");
+        assert_eq!(said("TRANSPORT", Value::Null, "fetch failed"), "Mất kết nối tới máy chủ. Bạn thử lại sau nhé.");
+        // Words the client does not know stay as they are.
+        assert_eq!(said("PETO_USAGE_LIMIT", json!(429), "Hết mức dùng {tuần}."), "Hết mức dùng {tuần}.");
+        assert_eq!(said("NO_ADAPTER", Value::Null, "No adapter: x"), "No adapter: x");
     }
 
     #[test]
