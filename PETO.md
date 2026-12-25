@@ -471,8 +471,9 @@ feed from Peto Web instead of signing builds.
     `insufficient_quota` and to relay the message; a busy gateway's 429 keeps the old wording. The usage bars read
     `/api/agent/me`'s `usage` block (next bullet).
   - Resends (2026-12-25). The gateway marks every error with `x-should-retry`, which pi-ai drops, so the default policy
-    sent a refused 500, 502 or 504 five more times. `src/no-resend.ts` copies a `false` into the error body, and the
-    adapter recodes the failure as `PETO_NO_RESEND` with the server's message instead of raw JSON. The code is outside
+    sent a refused 500, 502 or 504 five more times. `src/gateway-error.ts` copies a `false` into the error body, and the
+    adapter recodes the failure as `PETO_NO_RESEND`. Every failure the gateway worded now shows its message instead of
+    `peto API error (503): {…}` or, inside a stream, `server_error: …`; code and status stay. The new code is outside
     the default retry set; `session-controller/src/continuation.ts` lists it (marked `Peto:`), so the Continue action
     stays. A route set to mode `always` still resends everything. `search.ts` now sends a search again when the
     gateway answers `x-should-retry: true` (busy or a passing provider error, neither charged): three times at most,

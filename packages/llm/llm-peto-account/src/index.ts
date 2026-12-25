@@ -22,13 +22,13 @@ import { PiAiAdapter, authContextFrom, credentialStoreFrom, resolveProfiles } fr
 import type { PiAiAdapterOptions, PiAiModelProfile, ResolvedPiAiProviderProfile } from '@deepseek-ai/dsh-llm-pi-ai'
 import { installAccountTasks } from './account-tasks.ts'
 import { gzipRequests } from './compress.ts'
+import { gatewayError, gatewayMessage, markRefusedResends, refusesResend } from './gateway-error.ts'
 import { listingRequest, parseListing } from './listing.ts'
-import { gatewayError, markRefusedResends, refusedMessage } from './no-resend.ts'
 import { PetoSearchProvider, type WebSeam } from './search.ts'
 
 export { GZIP_MIN_BYTES, gzipRequests } from './compress.ts'
+export { gatewayMessage, markRefusedResends, refusesResend } from './gateway-error.ts'
 export { parseListing, reasoningEffortsOf } from './listing.ts'
-export { markRefusedResends, refusedMessage } from './no-resend.ts'
 export { mapPetoSearch, PETO_SEARCH_COUNT, PETO_SEARCH_PROVIDER_ID, PETO_SEARCH_RESENDS, PetoSearchProvider } from './search.ts'
 export type { PetoSearchOptions } from './search.ts'
 
@@ -164,20 +164,21 @@ export function usageLimitMessage(limit: { readonly message: string; readonly re
 /**
  * Peto Web's `insufficient_quota` means the account's daily Peto Agent steps are used up: an account quota, which the
  * account feature explains with the reset time, as DeepSeek's account route does for its balance. Its usage limits
- * arrive with the same type and become {@link USAGE_LIMIT_CODE} carrying the server's message. A transient failure whose
- * resend the gateway refused becomes {@link NO_RESEND_CODE}, also with the server's message.
+ * arrive with the same type and become {@link USAGE_LIMIT_CODE}. A transient failure whose resend the gateway refused
+ * becomes {@link NO_RESEND_CODE}. Every failure the gateway worded carries that message, which the user reads, instead of
+ * pi-ai's rendering of the raw error body.
  * @param failure - the failure pi-ai reported.
  * @returns the failure to report instead, or the same one.
  */
 function gatewayFailure(failure: LlmFailure): LlmFailure {
+  const worded = { ...failure, message: gatewayMessage(failure.message) ?? failure.message }
   if (failure.code === QUOTA_EXCEEDED_CODE) {
     const limit = parseUsageLimit(failure.message)
     return limit === undefined
-      ? { ...failure, code: ACCOUNT_QUOTA_EXCEEDED_CODE }
-      : { ...failure, code: USAGE_LIMIT_CODE, message: usageLimitMessage(limit) }
+      ? { ...worded, code: ACCOUNT_QUOTA_EXCEEDED_CODE }
+      : { ...worded, code: USAGE_LIMIT_CODE, message: usageLimitMessage(limit) }
   }
-  const message = RESENT_CODES.has(failure.code) ? refusedMessage(failure.message) : undefined
-  return message === undefined ? failure : { ...failure, code: NO_RESEND_CODE, message }
+  return RESENT_CODES.has(failure.code) && refusesResend(failure.message) ? { ...worded, code: NO_RESEND_CODE } : worded
 }
 
 /**
@@ -280,7 +281,7 @@ export function apply(ctx: Context, config: Config): void {
     profiles: () => profiles,
     resolveApiKey,
     // Large steps upload gzip-compressed (compress.ts); Peto Web reads `Content-Encoding: gzip`.
-    // A refusal to resend is copied into the error body, which is all pi-ai keeps (no-resend.ts).
+    // A refusal to resend is copied into the error body, which is all pi-ai keeps (gateway-error.ts).
     fetch: markRefusedResends(gzipRequests()),
     auth: { credentials: credentialStoreFrom(ctx), authContext: authContextFrom(ctx) },
     resolveAttachments: () => ctx.get('attachments'),

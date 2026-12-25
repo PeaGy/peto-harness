@@ -1,12 +1,16 @@
 /**
- * Peto: carry the gateway's refusal of automatic resends into the failure. Peto Web answers a failure that a resend
- * cannot fix, or that already cost the account a model call, with the OpenAI SDK header `x-should-retry: false`. pi-ai
- * keeps only the response body in its failure text, so the refusal travels there as one more field of the error object.
- * @module @deepseek-ai/dsh-llm-peto-account/no-resend
+ * Peto: read the gateway's own error out of pi-ai's failure text, and carry its refusal of automatic resends there.
+ * Peto Web answers a failure that a resend cannot fix, or that already cost the account a model call, with the OpenAI
+ * SDK header `x-should-retry: false`. pi-ai keeps only the response body in its failure text, so the refusal travels
+ * there as one more field of the error object.
+ * @module @deepseek-ai/dsh-llm-peto-account/gateway-error
  */
 
-/** Field added to the gateway's error object; {@link refusedMessage} reads it back. */
+/** Field added to the gateway's error object; {@link refusesResend} reads it back. */
 const REFUSED_FIELD = 'should_retry'
+
+/** How pi-ai words a failure sent inside an open stream: the gateway's error code, then its message. */
+const STREAM_FAILURE = /^(?:server_error|provider_error|timeout|step_too_long|rate_limit_exceeded): (?=\S)/u
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -62,9 +66,18 @@ export function gatewayError(failure: string): Readonly<Record<string, unknown>>
 
 /**
  * @param failure - the provider failure text.
- * @returns the gateway's own message when it refused automatic resends of this request.
+ * @returns the gateway's own message, or undefined for a failure of any other origin.
  */
-export function refusedMessage(failure: string): string | undefined {
-  const error = gatewayError(failure)
-  return error?.[REFUSED_FIELD] === false && typeof error.message === 'string' && error.message !== '' ? error.message : undefined
+export function gatewayMessage(failure: string): string | undefined {
+  if (STREAM_FAILURE.test(failure)) return failure.replace(STREAM_FAILURE, '')
+  const message = gatewayError(failure)?.message
+  return typeof message === 'string' && message !== '' ? message : undefined
+}
+
+/**
+ * @param failure - the provider failure text.
+ * @returns whether the gateway refused automatic resends of this request.
+ */
+export function refusesResend(failure: string): boolean {
+  return gatewayError(failure)?.[REFUSED_FIELD] === false
 }

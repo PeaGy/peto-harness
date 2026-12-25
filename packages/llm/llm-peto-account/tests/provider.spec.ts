@@ -50,6 +50,8 @@ interface Gateway {
   listing: { status: number; body?: unknown }
   /** Error answer to `/responses`, in the gateway's OpenAI shape; absent streams {@link REPLY}. */
   failure?: { status: number; headers?: Record<string, string>; body: unknown }
+  /** Error the gateway reports inside a stream it already opened. */
+  streamFailure?: { code: string; message: string }
   requests: Array<{ path: string | undefined; authorization: string | undefined; encoding: string | undefined; body: unknown }>
 }
 
@@ -68,6 +70,10 @@ async function gateway(): Promise<Gateway> {
     } else if (req.method === 'POST' && req.url === '/api/agent/v1/responses' && state.failure !== undefined) {
       res.writeHead(state.failure.status, { 'content-type': 'application/json', 'x-should-retry': 'false', ...state.failure.headers })
         .end(JSON.stringify(state.failure.body))
+    } else if (req.method === 'POST' && req.url === '/api/agent/v1/responses' && state.streamFailure !== undefined) {
+      const failed = { type: 'response.failed', response: { id: 'resp_1', status: 'failed', output: [], error: state.streamFailure } }
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+        .end([...REPLY.slice(0, 2), failed].map(event => `data: ${JSON.stringify(event)}\n\n`).join(''))
     } else if (req.method === 'POST' && req.url === '/api/agent/v1/responses') {
       res.writeHead(200, { 'content-type': 'text/event-stream' })
         .end(REPLY.map(event => `data: ${JSON.stringify(event)}\n\n`).join(''))
@@ -219,7 +225,7 @@ it.each([
   // The same failure without the refusal stays a transient one, which the policy resends.
   server.failure = { status, headers: { 'x-should-retry': 'true' }, body }
   const again = (await assemble(ctx, 'peto')).finish
-  expect(again).toMatchObject({ kind: 'error', failure: { code: 'SERVER' } })
+  expect(again).toMatchObject({ kind: 'error', failure: { code: 'SERVER', message, status } })
   expect(resent).toContain('SERVER')
 })
 
@@ -229,12 +235,36 @@ it('marks a refused resend only in the gateway\'s own error body', async () => {
   const body = '{"error":{"message":"Hỏng.","code":"provider_error"}}'
   const marked = await answer(body, 502, { 'x-should-retry': 'false', 'content-length': '55', 'x-request-id': 'r1' })
   expect([marked.status, marked.headers.get('content-length'), marked.headers.get('x-request-id')]).toEqual([502, null, 'r1'])
-  expect(Peto.refusedMessage(`peto API error (502): ${await marked.text()}`)).toBe('Hỏng.')
+  const failure = `peto API error (502): ${await marked.text()}`
+  expect([Peto.refusesResend(failure), Peto.gatewayMessage(failure)]).toEqual([true, 'Hỏng.'])
   for (const [text, status, retry] of [[body, 502, 'true'], [body, 200, 'false'], ['<h1>Bad gateway</h1>', 502, 'false'],
     ['[]', 502, 'false']] as const) {
     expect(await (await answer(text, status, { 'x-should-retry': retry })).text()).toBe(text)
   }
-  for (const text of [body, 'no body', '{"should_retry":false}', '{broken']) expect(Peto.refusedMessage(text)).toBeUndefined()
+  for (const text of [body, 'no body', '{broken']) expect(Peto.refusesResend(text)).toBe(false)
+})
+
+it('words failures as the gateway does, before and inside a stream', async () => {
+  const server = await gateway()
+  const { ctx } = await host(server)
+  const busy = 'Peto Agent đang chạy nhiều việc cùng lúc, thử lại sau chút nhé.'
+  for (const [status, code, message, expected] of [
+    [429, 'rate_limit_exceeded', busy, 'RATE_LIMIT'],
+    [400, null, 'Mỗi lần gọi gửi kèm tối đa 50 ảnh.', 'INVALID_REQUEST'],
+    [400, 'context_length_exceeded', 'Phiên đã quá 10.000 mục.', 'CONTEXT_WINDOW_EXCEEDED'],
+  ] as const) {
+    server.failure = { status, headers: { 'x-should-retry': status === 429 ? 'true' : 'false' },
+      body: { error: { message, type: status === 429 ? 'rate_limit_error' : 'invalid_request_error', code, param: null } } }
+    expect((await assemble(ctx, 'peto')).finish).toMatchObject({ kind: 'error', failure: { code: expected, message, status } })
+  }
+  delete server.failure
+  const ended = 'Mô hình kết thúc mà không trả kết quả. Thử lại nhé.'
+  server.streamFailure = { code: 'server_error', message: ended }
+  expect((await assemble(ctx, 'peto')).finish).toMatchObject({ kind: 'error', failure: { message: ended } })
+  // Text the gateway did not write stays as pi-ai rendered it.
+  for (const text of ['fetch failed: other side closed', 'peto API error (502): <h1>Bad gateway</h1>', '{"error":{"message":""}}']) {
+    expect(Peto.gatewayMessage(text)).toBeUndefined()
+  }
 })
 
 it('reads usage limits from the failure text and names the reset on clocks outside Peto Web\'s zone', () => {
