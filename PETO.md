@@ -470,6 +470,14 @@ feed from Peto Web instead of signing builds.
     machine's clock when its zone is not UTC+7. `search.ts` tells the model not to retry a search on 429
     `insufficient_quota` and to relay the message; a busy gateway's 429 keeps the old wording. The usage bars read
     `/api/agent/me`'s `usage` block (next bullet).
+  - Resends (2026-12-25). The gateway marks every error with `x-should-retry`, which pi-ai drops, so the default policy
+    sent a refused 500, 502 or 504 five more times. `src/no-resend.ts` copies a `false` into the error body, and the
+    adapter recodes the failure as `PETO_NO_RESEND` with the server's message instead of raw JSON. The code is outside
+    the default retry set; `session-controller/src/continuation.ts` lists it (marked `Peto:`), so the Continue action
+    stays. A route set to mode `always` still resends everything. `search.ts` now sends a search again when the
+    gateway answers `x-should-retry: true` (busy or a passing provider error, neither charged): three times at most,
+    after `Retry-After` or 1, 2 and 4 seconds, stretched at random, inside the one 60-second deadline and only while a
+    quarter of it would remain. A dropped connection is not resent, because the search may have run.
   - Usage card (2026-12-11, owner's pick "A mới" in https://claude.ai/artifact/JjfEJPW1765DUtJULJJTUb). Peto Web
     dropped the daily step cap the same day: Agent counts against the account's usage (a 5-hour session and a week,
     shared with Chat), and `/api/agent/me` answers `usage` instead of `steps_*`. The steps bullets above describe the

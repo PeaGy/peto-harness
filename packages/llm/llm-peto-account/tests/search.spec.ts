@@ -28,20 +28,25 @@ afterEach(async () => {
   vi.restoreAllMocks()
 })
 
+interface Reply { status: number; body: unknown; headers?: Record<string, string> }
+
 interface Gateway {
   baseURL: string
-  reply: { status: number; body: unknown }
+  reply: Reply
+  /** Answers given once each, before {@link reply}. */
+  first: Reply[]
   searches: Array<{ authorization: string | undefined; body: unknown }>
 }
 
 async function gateway(): Promise<Gateway> {
-  const state: Gateway = { baseURL: '', reply: { status: 200, body: RESULTS }, searches: [] }
+  const state: Gateway = { baseURL: '', reply: { status: 200, body: RESULTS }, first: [], searches: [] }
   const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     let text = ''
     for await (const chunk of req) text += String(chunk)
     if (req.method === 'POST' && req.url === '/api/agent/v1/search') {
       state.searches.push({ authorization: req.headers.authorization, body: JSON.parse(text) })
-      res.writeHead(state.reply.status, { 'content-type': 'application/json' }).end(JSON.stringify(state.reply.body))
+      const reply = state.first.shift() ?? state.reply
+      res.writeHead(reply.status, { 'content-type': 'application/json', ...reply.headers }).end(JSON.stringify(reply.body))
     } else if (req.url === '/api/agent/v1/models') {
       res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ object: 'list', data: [] }))
     } else res.writeHead(404).end()
@@ -139,6 +144,52 @@ it('reports a rejected token, server failures and malformed answers', async () =
   const controller = new AbortController()
   controller.abort(new Error('stopped'))
   await expect(provider.search({ query: 'x' }, controller.signal)).rejects.toThrow('stopped')
+})
+
+const busy = (headers: Record<string, string> = {}): Reply => ({
+  status: 429, headers: { 'x-should-retry': 'true', 'retry-after': '0.01', ...headers },
+  body: { error: { message: 'Peto Agent đang chạy nhiều việc cùng lúc.', type: 'rate_limit_error' } },
+})
+
+/** A provider on its own, for deadlines the route's config would not use. */
+const direct = (server: Gateway, timeoutMs: number): Peto.PetoSearchProvider => new Peto.PetoSearchProvider(() => ({
+  baseURL: server.baseURL, token: () => Promise.resolve(TOKEN), rejectToken: () => Promise.resolve(), timeoutMs,
+}))
+
+it('sends a search again when the gateway is busy, a few times at most', async () => {
+  const server = await gateway()
+  const provider = direct(server, 60_000)
+  server.first = [busy(), { ...busy(), status: 503 }]
+  expect((await provider.search({ query: 'x' })).sources).toHaveLength(2)
+  expect(server.searches).toHaveLength(3)
+  expect(server.searches[2]).toEqual(server.searches[0])
+  server.reply = busy()
+  await expect(provider.search({ query: 'x' })).rejects.toThrow('HTTP 429): Peto Agent đang chạy nhiều việc cùng lúc.')
+  expect(server.searches).toHaveLength(3 + 1 + Peto.PETO_SEARCH_RESENDS)
+})
+
+it('sends a search only once when a resend is refused, unasked or too late', async () => {
+  const server = await gateway()
+  for (const reply of [busy({ 'x-should-retry': 'false' }), { status: 502, body: {} }, busy({ 'retry-after': '40' })]) {
+    server.searches = []
+    server.first = [reply]
+    await expect(direct(server, 50_000).search({ query: 'x' })).rejects.toThrow(`HTTP ${String(reply.status)}`)
+    expect(server.searches).toHaveLength(1)
+  }
+})
+
+it('backs off on its own without a named wait, and stops waiting when the search is cancelled', async () => {
+  const server = await gateway()
+  const wait = vi.spyOn(globalThis, 'setTimeout')
+  const { 'retry-after': _named, ...headers } = busy().headers ?? {}
+  server.first = [{ ...busy(), headers }]
+  const controller = new AbortController()
+  const search = direct(server, 60_000).search({ query: 'x' }, controller.signal)
+  const waits = (): number[] => wait.mock.calls.map(call => Number(call[1])).filter(ms => ms >= 1_000 && ms <= 1_500)
+  await vi.waitFor(() => { expect(waits()).toHaveLength(1) })
+  controller.abort(new Error('stopped'))
+  await expect(search).rejects.toThrow('stopped')
+  expect(server.searches).toHaveLength(1)
 })
 
 it('maps the DeepSeek Search API response shape strictly', () => {

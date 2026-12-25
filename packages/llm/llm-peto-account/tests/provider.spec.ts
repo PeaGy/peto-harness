@@ -202,6 +202,41 @@ it.each([
   expect(policy.mode).toBe('normal')
 })
 
+it.each([
+  [500, 'server_error', 'Có lỗi ở phía máy chủ. Thử lại sau nhé.'],
+  [502, 'provider_error', 'Dịch vụ AI từ chối yêu cầu này.'],
+  [504, 'step_too_long', 'Bước này chạy quá lâu nên Peto dừng lại.'],
+])('stops after HTTP %i when the gateway refuses a resend, with its message as written', async (status, code, message) => {
+  const server = await gateway()
+  const { ctx } = await host(server)
+  const body = { error: { message, type: 'server_error', code, param: null } }
+  server.failure = { status, body }
+  const policy = ctx.llm.providerRetryPolicy(Peto.PROVIDER)
+  const resent = policy.mode === 'normal' ? policy.retryableCodes : []
+  const { finish } = await assemble(ctx, 'peto')
+  expect(finish).toMatchObject({ kind: 'error', failure: { code: Peto.NO_RESEND_CODE, message, status } })
+  expect(resent).not.toContain(Peto.NO_RESEND_CODE)
+  // The same failure without the refusal stays a transient one, which the policy resends.
+  server.failure = { status, headers: { 'x-should-retry': 'true' }, body }
+  const again = (await assemble(ctx, 'peto')).finish
+  expect(again).toMatchObject({ kind: 'error', failure: { code: 'SERVER' } })
+  expect(resent).toContain('SERVER')
+})
+
+it('marks a refused resend only in the gateway\'s own error body', async () => {
+  const answer = async (text: string, status: number, headers: Record<string, string>): Promise<Response> =>
+    Peto.markRefusedResends(() => Promise.resolve(new Response(text, { status, headers })))('https://peto.example/')
+  const body = '{"error":{"message":"Hỏng.","code":"provider_error"}}'
+  const marked = await answer(body, 502, { 'x-should-retry': 'false', 'content-length': '55', 'x-request-id': 'r1' })
+  expect([marked.status, marked.headers.get('content-length'), marked.headers.get('x-request-id')]).toEqual([502, null, 'r1'])
+  expect(Peto.refusedMessage(`peto API error (502): ${await marked.text()}`)).toBe('Hỏng.')
+  for (const [text, status, retry] of [[body, 502, 'true'], [body, 200, 'false'], ['<h1>Bad gateway</h1>', 502, 'false'],
+    ['[]', 502, 'false']] as const) {
+    expect(await (await answer(text, status, { 'x-should-retry': retry })).text()).toBe(text)
+  }
+  for (const text of [body, 'no body', '{"should_retry":false}', '{broken']) expect(Peto.refusedMessage(text)).toBeUndefined()
+})
+
 it('reads usage limits from the failure text and names the reset on clocks outside Peto Web\'s zone', () => {
   const body = { message: 'Bạn đã dùng hết mức dùng tuần này. Mức dùng đặt lại lúc 13:00, Chủ nhật 13/12.', type: 'insufficient_quota',
     code: 'usage_week', param: null, resets_at: 1797152400 }

@@ -52,6 +52,15 @@ export const PETO_SEARCH_COUNT = 10
 /** Longest triggering question sent with a search, as DeepSeek's `ori_question`. */
 const QUESTION_MAX_CHARS = 128
 
+/** Most times one search is sent again after the gateway asks for it. */
+export const PETO_SEARCH_RESENDS = 3
+
+/** First wait before a resend when the gateway names none; it doubles with each further resend. */
+const RESEND_DELAY_MS = 1_000
+
+/** Share of the search's deadline a resend must still have, so that it can finish: a cut search is charged too. */
+const RESEND_MIN_REMAINING = 0.25
+
 /** What one search needs, read at each search's entry. */
 export interface PetoSearchOptions {
   /** Peto Agent gateway base URL; `/search` is appended. */
@@ -60,7 +69,7 @@ export interface PetoSearchOptions {
   readonly token: () => Promise<string | undefined>
   /** Report a token Peto Web rejected. */
   readonly rejectToken: (token: string) => Promise<void>
-  /** Deadline for one search request. */
+  /** Deadline for one search, resends and their waits included. */
   readonly timeoutMs: number
   /** The user question that triggered the search, when known. */
   readonly originalQuestion?: () => string | undefined
@@ -103,6 +112,39 @@ function boundedQuestion(question: string | undefined): string | undefined {
   const collapsed = question?.replace(/\s+/gu, ' ').trim() ?? ''
   if (collapsed.length === 0) return undefined
   return Array.from(collapsed).slice(0, QUESTION_MAX_CHARS).join('')
+}
+
+/**
+ * The wait before sending a search again. Only an answer marked `x-should-retry: true` qualifies: the gateway sets it
+ * only for failures the account does not pay for. Searches of one step are refused together, so each wait is stretched
+ * by a random share of up to a half.
+ * @param response - the failed answer.
+ * @param resends - how many times this search was already sent again.
+ * @param remainingMs - what is left of the search's deadline.
+ * @param timeoutMs - the whole deadline.
+ * @returns the wait in milliseconds, or undefined to report the failure.
+ */
+function resendDelay(response: Response, resends: number, remainingMs: number, timeoutMs: number): number | undefined {
+  if (resends >= PETO_SEARCH_RESENDS || response.headers.get('x-should-retry') !== 'true') return undefined
+  const named = Number.parseFloat(response.headers.get('retry-after') ?? '') * 1_000
+  const delay = (named > 0 ? named : RESEND_DELAY_MS * 2 ** resends) * (1 + Math.random() / 2)
+  return remainingMs - delay >= timeoutMs * RESEND_MIN_REMAINING ? delay : undefined
+}
+
+/** @returns after `ms`, or rejects with the abort reason as soon as `signal` aborts. */
+function wait(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const abort = (): void => {
+      clearTimeout(timer)
+      reject(signal.reason as Error)
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', abort)
+      resolve()
+    }, ms)
+    if (signal.aborted) abort()
+    else signal.addEventListener('abort', abort, { once: true })
+  })
 }
 
 /** @returns the message and type of an OpenAI-shaped `{"error": {"message", "type"}}` body, if any. */
@@ -154,21 +196,30 @@ export class PetoSearchProvider implements WebSearchProvider {
     if (token === undefined) throw new Error('Peto web search needs a signed-in Peto account; guide the user to sign in to Peto.')
     const question = boundedQuestion(options.originalQuestion?.())
     const endpoint = `${options.baseURL}/search`
+    const body = JSON.stringify({
+      query: request.query,
+      count: Math.min(PETO_SEARCH_COUNT, request.maxResults ?? PETO_SEARCH_COUNT),
+      need_content: false,
+      ...question === undefined ? {} : { ori_question: question },
+    })
+    const deadline = AbortSignal.timeout(options.timeoutMs)
+    const until = performance.now() + options.timeoutMs
+    const either = signal === undefined ? deadline : AbortSignal.any([signal, deadline])
     let response: Response
     try {
-      response = await fetch(endpoint, {
-        method: 'POST',
-        redirect: 'error',
-        headers: { 'authorization': `Bearer ${token}`, 'content-type': 'application/json', 'accept': 'application/json' },
-        body: JSON.stringify({
-          query: request.query,
-          count: Math.min(PETO_SEARCH_COUNT, request.maxResults ?? PETO_SEARCH_COUNT),
-          need_content: false,
-          ...question === undefined ? {} : { ori_question: question },
-        }),
-        signal: signal === undefined
-          ? AbortSignal.timeout(options.timeoutMs) : AbortSignal.any([signal, AbortSignal.timeout(options.timeoutMs)]),
-      })
+      for (let resends = 0; ; resends += 1) {
+        response = await fetch(endpoint, {
+          method: 'POST',
+          redirect: 'error',
+          headers: { 'authorization': `Bearer ${token}`, 'content-type': 'application/json', 'accept': 'application/json' },
+          body,
+          signal: either,
+        })
+        const delay = resendDelay(response, resends, until - performance.now(), options.timeoutMs)
+        if (delay === undefined) break
+        await response.body?.cancel()
+        await wait(delay, either)
+      }
     } catch (error: unknown) {
       signal?.throwIfAborted()
       throw new Error(`Peto web search request to ${endpoint} failed: ${String(error)}`, { cause: error })

@@ -33,7 +33,7 @@ kind: "package-reference"
 | `modelsTimeoutMs` | `15000` | 一次模型列表请求的期限 |
 | `modelsMaxAgeMs` | `300000` | 列表超过此时长后，下一次查询会重新加载 |
 | `modelsRetryMs` | `10000` | 列表加载失败后到下一次尝试的等待时间 |
-| `searchTimeoutMs` | `60000` | 一次网页搜索的期限 |
+| `searchTimeoutMs` | `60000` | 一次网页搜索的期限，包含重新发送 |
 | `requestImageMaxBytes` | `262144` | 单张请求图片编码后的字节上限，最多 768 KiB |
 
 登出期间该路由不提供模型，请求以 `MISSING_CREDENTIAL` 失败，搜索提供方也未就绪，因此智能体拿不到 `web_search` 工具。
@@ -52,7 +52,7 @@ kind: "package-reference"
 
 请求通过 [pi-ai 适配器](../llm-pi-ai/README.zh.md) 以 OpenAI Responses 形式发出；16 KiB 及以上的请求体以 gzip 压缩发送（[src/compress.ts](src/compress.ts)），Peto Web 可以读取。每一步都会重新发送全部图片，因此超过 `requestImageMaxBytes` 的图片先以原尺寸重新压缩，仍然超出时才缩小；已存储的附件保持原字节。模型目录来自以令牌作为 Bearer 凭据请求的 `GET <baseURL>/models`；重定向会失败。每个条目成为一个接受文本和图片的模型，带有其 `display_name`、`context_window` 和 `max_output_tokens`，Peto 的 `reasoning_efforts` 字段决定可选级别，其中 Peto 的 `none` 以 `off` 提供；没有该字段的网关提供 `low`、`medium` 和 `high`。当令牌变化或列表早于 `modelsMaxAgeMs` 时，每次模型查询和请求之前都会先加载列表。重新加载失败时保留同一令牌的上一份列表；无法列出的令牌不提供任何模型。登录、登出和凭据变化会重新加载列表，目录变化时发出 `llm/models-updated`。
 
-额度用完时网关返回 `insufficient_quota`，pi-ai 把它报告为 `QUOTA`；该路由把它改记为 `ACCOUNT_QUOTA`，于是由账号功能的提示说明步数及其重置时间。用量限制（`usage_session`、`usage_week`、`usage_global`）使用同一类型；该路由改记为 `PETO_USAGE_LIMIT`，它不在重试和继续集合中，原样带有 Peto Web 的消息，本机时区不是 UTC+7 时再附上本机时钟的重置时间。搜索提供方（[src/search.ts](src/search.ts)）在本地重述网页接缝的类型而不导入它们，因此本包不增加依赖。列表或搜索返回 HTTP 401 时通过 `rejectToken` 报告该令牌；额度用完时告诉模型不要重试并转述 Peto Web 的消息；其他搜索失败带有该消息。
+额度用完时网关返回 `insufficient_quota`，pi-ai 把它报告为 `QUOTA`；该路由把它改记为 `ACCOUNT_QUOTA`，于是由账号功能的提示说明步数及其重置时间。用量限制（`usage_session`、`usage_week`、`usage_global`）使用同一类型；该路由改记为 `PETO_USAGE_LIMIT`，它不在重试和继续集合中，原样带有 Peto Web 的消息，本机时区不是 UTC+7 时再附上本机时钟的重置时间。Peto Web 以 `x-should-retry: false` 标记的暂时性失败会改记为 `PETO_NO_RESEND`，并带有服务器的消息（[src/no-resend.ts](src/no-resend.ts)）：默认重试策略不会再次发送它，用户仍然可以继续该轮。搜索提供方（[src/search.ts](src/search.ts)）在本地重述网页接缝的类型而不导入它们，因此本包不增加依赖。列表或搜索返回 HTTP 401 时通过 `rejectToken` 报告该令牌；额度用完时告诉模型不要重试并转述 Peto Web 的消息；其他搜索失败带有该消息。以 `x-should-retry: true` 答复的搜索（例如 Peto Web 繁忙时）最多重新发送三次，等待 `Retry-After` 指定的时间或逐次增长的时间，并且只在 `searchTimeoutMs` 至少还剩四分之一时发送。
 
 </details>
 

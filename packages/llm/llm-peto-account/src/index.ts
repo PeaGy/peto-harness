@@ -15,7 +15,7 @@ import type {} from '@deepseek-ai/cordis-plugin-loader'
 import type { Context } from '@deepseek-ai/cordis'
 import Schema from '@deepseek-ai/schemastery'
 import { ACCOUNT_QUOTA_EXCEEDED_CODE, LlmError, QUOTA_EXCEEDED_CODE, resolveImageAttachmentAccess } from '@deepseek-ai/dsh-llm'
-import type { GenerateOptions, LlmModelInfo, LlmResolvedModelInfo, PreparedAdapterCall, StreamChunk } from '@deepseek-ai/dsh-llm'
+import type { GenerateOptions, LlmFailure, LlmModelInfo, LlmResolvedModelInfo, PreparedAdapterCall, StreamChunk } from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-deepseek-account'
 import type {} from '@deepseek-ai/dsh-fs'
 import { PiAiAdapter, authContextFrom, credentialStoreFrom, resolveProfiles } from '@deepseek-ai/dsh-llm-pi-ai'
@@ -23,11 +23,13 @@ import type { PiAiAdapterOptions, PiAiModelProfile, ResolvedPiAiProviderProfile 
 import { installAccountTasks } from './account-tasks.ts'
 import { gzipRequests } from './compress.ts'
 import { listingRequest, parseListing } from './listing.ts'
+import { gatewayError, markRefusedResends, refusedMessage } from './no-resend.ts'
 import { PetoSearchProvider, type WebSeam } from './search.ts'
 
 export { GZIP_MIN_BYTES, gzipRequests } from './compress.ts'
 export { parseListing, reasoningEffortsOf } from './listing.ts'
-export { mapPetoSearch, PETO_SEARCH_COUNT, PETO_SEARCH_PROVIDER_ID, PetoSearchProvider } from './search.ts'
+export { markRefusedResends, refusedMessage } from './no-resend.ts'
+export { mapPetoSearch, PETO_SEARCH_COUNT, PETO_SEARCH_PROVIDER_ID, PETO_SEARCH_RESENDS, PetoSearchProvider } from './search.ts'
 export type { PetoSearchOptions } from './search.ts'
 
 export const name = 'llm-peto-account'
@@ -98,13 +100,13 @@ class PetoAdapter extends PiAiAdapter {
   override async prepareCall(provider: string, model: string, signal?: AbortSignal): Promise<PreparedAdapterCall> {
     await this.prepare()
     const call = await super.prepareCall(provider, model, signal)
-    return { ...call, stream: options => accountQuota(call.stream(options)) }
+    return { ...call, stream: options => gatewayFailures(call.stream(options)) }
   }
 
   // A request sent before the first listing arrives would otherwise meet an empty catalog.
   override async * stream(options: GenerateOptions): AsyncIterable<StreamChunk> {
     await this.prepare()
-    yield * accountQuota(super.stream(options))
+    yield * gatewayFailures(super.stream(options))
   }
 }
 
@@ -115,6 +117,16 @@ class PetoAdapter extends PiAiAdapter {
  */
 export const USAGE_LIMIT_CODE = 'PETO_USAGE_LIMIT'
 
+/**
+ * Failure code of a model request whose automatic resend Peto Web refused (`x-should-retry: false`). It is outside the
+ * retry set and inside the continuation set of `dsh-api-session-controller`, so the turn stops at once with the
+ * server's message and the user can still continue it.
+ */
+export const NO_RESEND_CODE = 'PETO_NO_RESEND'
+
+/** Failure codes the default policy resends and the gateway can refuse; every other code has its own recovery. */
+const RESENT_CODES: ReadonlySet<string> = new Set(['RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT'])
+
 /** Gateway error codes of the usage limits, next to the daily steps' `insufficient_quota`. */
 const USAGE_LIMITS: ReadonlySet<string> = new Set(['usage_session', 'usage_week', 'usage_global'])
 
@@ -122,23 +134,12 @@ const USAGE_LIMITS: ReadonlySet<string> = new Set(['usage_session', 'usage_week'
 const SERVER_OFFSET = 'GMT+07:00'
 
 /**
- * Read a usage-limit body out of a failure message. pi-ai renders the gateway's error object as JSON after its prefix,
- * `peto API error (429): {"message": …, "code": "usage_week", "resets_at": …}`.
+ * Read a usage-limit body out of a failure message.
  * @param failure - the provider failure text.
  * @returns the server's message and reset instant, or undefined for any other failure.
  */
 export function parseUsageLimit(failure: string): { readonly message: string; readonly resetsAt?: number } | undefined {
-  const start = failure.indexOf('{')
-  if (start < 0) return undefined
-  let body: unknown
-  try {
-    body = JSON.parse(failure.slice(start))
-  } catch {
-    return undefined
-  }
-  if (typeof body !== 'object' || body === null) return undefined
-  const error = 'error' in body && typeof body.error === 'object' && body.error !== null ? body.error : body
-  const { code, message, resets_at: resetsAt } = error as Record<string, unknown>
+  const { code, message, resets_at: resetsAt } = gatewayError(failure) ?? {}
   if (typeof code !== 'string' || !USAGE_LIMITS.has(code) || typeof message !== 'string' || message === '') return undefined
   return typeof resetsAt === 'number' && Number.isFinite(resetsAt) ? { message, resetsAt } : { message }
 }
@@ -163,21 +164,31 @@ export function usageLimitMessage(limit: { readonly message: string; readonly re
 /**
  * Peto Web's `insufficient_quota` means the account's daily Peto Agent steps are used up: an account quota, which the
  * account feature explains with the reset time, as DeepSeek's account route does for its balance. Its usage limits
- * arrive with the same type and become {@link USAGE_LIMIT_CODE} carrying the server's message.
- * @param chunks - one streamed reply.
- * @returns the same chunks, with a provider quota failure recoded as the account quota or a usage limit.
+ * arrive with the same type and become {@link USAGE_LIMIT_CODE} carrying the server's message. A transient failure whose
+ * resend the gateway refused becomes {@link NO_RESEND_CODE}, also with the server's message.
+ * @param failure - the failure pi-ai reported.
+ * @returns the failure to report instead, or the same one.
  */
-async function * accountQuota(chunks: AsyncIterable<StreamChunk>): AsyncIterable<StreamChunk> {
+function gatewayFailure(failure: LlmFailure): LlmFailure {
+  if (failure.code === QUOTA_EXCEEDED_CODE) {
+    const limit = parseUsageLimit(failure.message)
+    return limit === undefined
+      ? { ...failure, code: ACCOUNT_QUOTA_EXCEEDED_CODE }
+      : { ...failure, code: USAGE_LIMIT_CODE, message: usageLimitMessage(limit) }
+  }
+  const message = RESENT_CODES.has(failure.code) ? refusedMessage(failure.message) : undefined
+  return message === undefined ? failure : { ...failure, code: NO_RESEND_CODE, message }
+}
+
+/**
+ * @param chunks - one streamed reply.
+ * @returns the same chunks, with a failure reported as {@link gatewayFailure} words it.
+ */
+async function * gatewayFailures(chunks: AsyncIterable<StreamChunk>): AsyncIterable<StreamChunk> {
   for await (const chunk of chunks) {
-    if (chunk.type !== 'finish' || chunk.reason.kind !== 'error' || chunk.reason.failure.code !== QUOTA_EXCEEDED_CODE) {
-      yield chunk
-      continue
-    }
-    const limit = parseUsageLimit(chunk.reason.failure.message)
-    const failure = limit === undefined
-      ? { ...chunk.reason.failure, code: ACCOUNT_QUOTA_EXCEEDED_CODE }
-      : { ...chunk.reason.failure, code: USAGE_LIMIT_CODE, message: usageLimitMessage(limit) }
-    yield { ...chunk, reason: { ...chunk.reason, failure } }
+    yield chunk.type === 'finish' && chunk.reason.kind === 'error'
+      ? { ...chunk, reason: { ...chunk.reason, failure: gatewayFailure(chunk.reason.failure) } }
+      : chunk
   }
 }
 
@@ -269,7 +280,8 @@ export function apply(ctx: Context, config: Config): void {
     profiles: () => profiles,
     resolveApiKey,
     // Large steps upload gzip-compressed (compress.ts); Peto Web reads `Content-Encoding: gzip`.
-    fetch: gzipRequests(),
+    // A refusal to resend is copied into the error body, which is all pi-ai keeps (no-resend.ts).
+    fetch: markRefusedResends(gzipRequests()),
     auth: { credentials: credentialStoreFrom(ctx), authContext: authContextFrom(ctx) },
     resolveAttachments: () => ctx.get('attachments'),
     resolveImageAccess: (attachments, ref) => resolveImageAttachmentAccess(
