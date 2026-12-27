@@ -2,6 +2,7 @@
 
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
+import { applyEntryPatches } from '@deepseek-ai/cordis-plugin-include'
 import { loadOverlayPatches } from '@deepseek-ai/dsh-app-boot'
 import { resolveConfig } from '../../../compaction/compaction-basic/src/config.ts'
 import type { BasicCompactionConfig } from '@deepseek-ai/dsh-compaction-basic'
@@ -26,6 +27,14 @@ it('keeps DeepSeek remote settings and the DeepSeek chat import off', () => {
   const desktop = rows('../../../../apps/desktop-host/cordis.patch.yml')
   expect(desktop.get('remote-config')?.disabled).toBe(true)
   expect(rows('../cordis.patch.yml').get('deepseek-chat-import')?.disabled).toBe(true)
+})
+
+it('attaches neither the Session log nor the plugin list to requests made with a user\'s own DeepSeek key', () => {
+  const base = loadOverlayPatches('peto-privacy', fileURLToPath(new URL('../../base/cordis.patch.yml', import.meta.url)))
+  const web = loadOverlayPatches('peto-privacy', fileURLToPath(new URL('../cordis.patch.yml', import.meta.url)))
+  const composed = new Map(applyEntryPatches(applyEntryPatches([], base).data, web).data.map(row => [row.id, row]))
+  expect(composed.get('session-log-deepseek')?.config).toEqual({ enabled: false })
+  expect(composed.get('plugin-package-inventory-deepseek')?.disabled).toBe(true)
 })
 
 it('runs side tasks such as session titles on the Session model instead of DeepSeek', () => {

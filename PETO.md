@@ -52,6 +52,11 @@ A build given to anyone must not keep talking to DeepSeek. Each item below is on
   `packages/computer-use/cua-windows/src/guidance.ts` adds Peto's working rules after live runs on 2026-12-15: a
   covered window may return an old picture, ask which application owns a window instead of requesting every one, keep
   the window objects, stop after two input methods, and ask the user to raise a window that Windows refuses to raise.
+- **Session log and plugin list on DeepSeek API requests.** Off since 2026-12-27 (the owner's choice), for the app and the
+  `peto` CLI: `packages/bundle/web-app/cordis.patch.yml` sets `session-log-deepseek` to `enabled: false` and disables
+  `plugin-package-inventory-deepseek`. Upstream attaches both to every request made with a user's own DeepSeek key.
+  Settings → General still has the Session log switch. The base bundle is unchanged, so the `headless` and `sdk`
+  profiles of the bundled `dsh` command keep upstream's default and its recorded SDK sessions.
 - **DeepSeek account and Platform pages.** `packages/account/deepseek-account`,
   `packages/llm/llm-deepseek-account` and the embedded Platform views use `platform.deepseek.com` and `api.deepseek.com`.
   Replaced by Peto sign-in (next section); with it the Platform pages never open.
@@ -460,6 +465,8 @@ feed from Peto Web instead of signing builds.
     `dev:desktop`); `apps/web/index.html`, `apps/web/vite.config.ts` and `apps/web/public/manifest.webmanifest` follow.
     The official build profile's title (`scripts/client-build-environment.ts`) is "Peto Agent"; its sidebar shows the
     Peto mark and name ("Brand mark").
+  - The page shown while plugins load (`packages/client/web/src/boot-page.ts`) and Remote's sign-in page
+    (`packages/client/remote-connection/src/login-locales.ts`) say "Peto Agent" instead of "HARNESS" (2026-12-27).
   - Tests and goldens updated with the copy: `apps/desktop/tests/**`, `apps/web/tests/expected/**`,
     `WELCOME_NOTICE_COPY` in `apps/web/tests/scaffold.ts`, the onboarding/plugin/manifest web tests and the client
     package tests that pin it.
