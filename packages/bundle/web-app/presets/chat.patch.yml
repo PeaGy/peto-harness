@@ -37,7 +37,14 @@
             isolate:
               compaction: true
             config:
+              # Peto: the compaction point of the base bundle's row, which this profile disables.
               - id: compaction-basic
                 name: '@deepseek-ai/dsh-compaction-basic'
+                config:
+                  thresholdRatio: 0.8
+                  modelPolicies:
+                    - provider: peto
+                      model: peto
+                      thresholdRatio: 0.61
               - id: command-compact
                 name: '@deepseek-ai/dsh-command-compact'

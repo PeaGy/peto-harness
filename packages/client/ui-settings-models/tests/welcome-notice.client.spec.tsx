@@ -19,7 +19,7 @@ import { WelcomeNotice } from '../src/client/WelcomeNotice.tsx'
 import type { WelcomeNoticeProps } from '../src/client/WelcomeNotice.tsx'
 import { decodeWelcomeSection, WelcomeNoticeStore } from '../src/client/welcome-store.ts'
 import type { WelcomeSection } from '../src/client/welcome-store.ts'
-import { en, zh } from '../src/client/locales.ts'
+import { de, en, es, fr, ja, pt, ru, zh } from '../src/client/locales.ts'
 import {
   WELCOME_NOTICE_ACK_FIELD, WELCOME_NOTICE_SETTINGS_NAMESPACE,
   WELCOME_NOTICE_VERSION,
@@ -107,14 +107,22 @@ function mount(
 }
 
 describe('WelcomeNotice', () => {
-  it('uses the exact owner copy in both GUI locales', () => {
+  it('uses the exact owner copy across shipped GUI locales without a hardcoded version', () => {
     expect(WELCOME_NOTICE_COPY.en).toEqual({
       title: 'Preview Notice',
       body: 'Peto Agent is still in preview, and many parts will keep changing. It is built on DeepSeek Harness, whose product features and plugin APIs are also still evolving quickly. The desktop app is set up for everyday use; advanced developer features can be enabled in Settings.\n\nFeedback and suggestions are welcome.',
       continueLabel: 'Continue',
     })
+    expect(WELCOME_NOTICE_COPY.zh).toEqual({
+      title: '预览版说明',
+      body: 'Peto Agent 目前仍处于预览阶段，许多地方还会继续调整。它基于 DeepSeek Harness 构建，其产品功能和插件 API 也仍在快速迭代。桌面应用面向日常使用，开发者相关的高级功能可在设置中开启。\n\n欢迎提出反馈和建议。',
+      continueLabel: '继续',
+    })
     expect(en.welcomeBody).toBe(WELCOME_NOTICE_COPY.en.body)
     expect(zh.welcomeBody).toBe(WELCOME_NOTICE_COPY.zh.body)
+    for (const locale of [en, zh, ja, es, fr, de, ru, pt]) {
+      expect(locale.welcomeBody).not.toContain('0.2')
+    }
   })
 
   it('renders one blocking modal action and focuses the title', async () => {

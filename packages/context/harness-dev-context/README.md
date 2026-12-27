@@ -84,7 +84,7 @@ Read these pages when the package-level contract is not enough. They cover the s
 
 #### What the model sees
 
-Two system-prompt paragraphs at first-party orders 10000 and 10100, after reusable instructions, and two runtime-context lines at context orders 200 and 210. A Session admitted under an earlier release sees its own earlier paragraphs instead of the two below. An Agent whose only machine is a selected execution host, because `ctx.toolExecHosts` reports that the model cannot switch hosts, receives neither runtime-context line, since both name this machine. A packaged installation gets its own single paragraph and only the Web GUI URL line.
+Two system-prompt paragraphs at first-party orders 10000 and 10100, after reusable instructions, and two runtime-context lines at context orders 200 and 210. A Session admitted under an earlier release sees its own earlier paragraphs instead of the two below. An Agent whose only machine is a selected execution host, because `ctx.execHostPolicy` reports that the model cannot switch hosts, receives neither runtime-context line, since both name this machine. A packaged installation gets its own single paragraph and only the Web GUI URL line.
 
 ##### System-prompt paragraphs
 

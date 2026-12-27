@@ -50,5 +50,31 @@
       "copyright": "Built on DeepSeek Harness",
       "iconPath": "<app icon>"
     }
+  },
+  "linux:zh-CN": {
+    "menu": [
+      { "label": "关于 Peto Agent" },
+      { "type": "separator" }
+    ],
+    "options": {
+      "applicationName": "Peto Agent",
+      "applicationVersion": "1.0.0",
+      "version": "",
+      "copyright": "基于 DeepSeek Harness 构建",
+      "iconPath": "<app icon>"
+    }
+  },
+  "linux:en-US": {
+    "menu": [
+      { "label": "About Peto Agent" },
+      { "type": "separator" }
+    ],
+    "options": {
+      "applicationName": "Peto Agent",
+      "applicationVersion": "1.0.0",
+      "version": "",
+      "copyright": "Built on DeepSeek Harness",
+      "iconPath": "<app icon>"
+    }
   }
 }

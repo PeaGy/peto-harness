@@ -8,10 +8,10 @@ import { randomUUID } from 'node:crypto'
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { z as zod } from 'zod'
-import type { Agent } from '@deepseek-ai/dsh-agent'
+import { emitAgentEvent, type Agent, type AgentPauseId } from '@deepseek-ai/dsh-agent'
 import { createUserMessage, type ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { ContextFormed } from '@deepseek-ai/dsh-llm'
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'user-approval': { kind: 'user-approval' } & ContextFormed
   }
@@ -332,39 +332,50 @@ export class ApprovalService extends Service {
     if (req.sessionGrant !== undefined && this.covers(session, req.sessionGrant)) {
       return { outcome: 'allowed-once', sessionGrant: 'used' }
     }
-    // Enter the promise chain BEFORE dispatching: a listener that throws
-    // SYNCHRONOUSLY (before its first await) must land in the same rejection
-    // path as an async one — `Promise.resolve(call())` would let it escape
-    // the containment into the caller.
-    const answer: Promise<ApprovalAnswer> = Promise.resolve().then(
-      () => this.ctx.waterfall(
-        scopeTarget(req.agent, req.agent), 'approval/request', req,
-        () => Promise.resolve<ApprovalAnswer>('unavailable'),
-      ),
-    ).then(
-      // Normalize a rogue (non-vocabulary) answerer return to the fail-closed
-      // outcome instead of leaking it into callers' closed-union switches.
-      value => ANSWERS.includes(value) ? value : 'unavailable',
-      // A throwing answerer must fail the QUESTION closed, not the caller's
-      // tool call open — the seam contains its callbacks.
-      () => 'unavailable',
-    )
-    if (signal === undefined) return this.settle(await answer, session, req.sessionGrant)
-    // Settling after the race keeps a late `allowed-session` from granting anything once the request was withdrawn.
-    const winner = await new Promise<ApprovalAnswer>((resolve) => {
-      const onAbort = () => {
-        signal.removeEventListener('abort', onAbort)
-        resolve('cancelled')
-      }
-      signal.addEventListener('abort', onAbort, { once: true })
-      void answer.then((value) => {
-        signal.removeEventListener('abort', onAbort)
-        // After an abort won the race this resolve is a settled-promise no-op:
-        // the late answer is discarded by construction.
-        resolve(value)
+    const pauseId = brandString<AgentPauseId>(randomUUID())
+    emitAgentEvent(this.ctx, req.agent, 'agent/paused', { id: pauseId })
+    try {
+      // A listener of `agent/paused` may abort the signal before the waterfall starts.
+      if (signal?.aborted) return { outcome: 'cancelled' }
+      // Enter the promise chain BEFORE dispatching: a listener that throws
+      // SYNCHRONOUSLY (before its first await) must land in the same rejection
+      // path as an async one — `Promise.resolve(call())` would let it escape
+      // the containment into the caller.
+      const answer: Promise<ApprovalAnswer> = Promise.resolve().then(
+        () => this.ctx.waterfall(
+          scopeTarget(req.agent, req.agent), 'approval/request', req,
+          () => Promise.resolve<ApprovalAnswer>('unavailable'),
+        ),
+      ).then(
+        // Normalize a rogue (non-vocabulary) answerer return to the fail-closed
+        // outcome instead of leaking it into callers' closed-union switches.
+        value => ANSWERS.includes(value) ? value : 'unavailable',
+        // A throwing answerer must fail the QUESTION closed, not the caller's
+        // tool call open — the seam contains its callbacks.
+        () => 'unavailable',
+      )
+      if (signal === undefined) return this.settle(await answer, session, req.sessionGrant)
+      // Settling after the race keeps a late `allowed-session` from granting anything once the request was withdrawn.
+      const winner = await new Promise<ApprovalAnswer>((resolve) => {
+        const onAbort = () => {
+          signal.removeEventListener('abort', onAbort)
+          resolve('cancelled')
+        }
+        signal.addEventListener('abort', onAbort, { once: true })
+        void answer.then((value) => {
+          signal.removeEventListener('abort', onAbort)
+          // After an abort won the race this resolve is a settled-promise no-op:
+          // the late answer is discarded by construction.
+          resolve(value)
+        })
       })
-    })
-    return this.settle(winner, session, req.sessionGrant)
+      return this.settle(winner, session, req.sessionGrant)
+    } finally {
+      emitAgentEvent(this.ctx, req.agent, 'agent/resumed', {
+        id: pauseId,
+        ...(signal?.aborted ? { cancelled: true } : {}),
+      })
+    }
   }
 }
 

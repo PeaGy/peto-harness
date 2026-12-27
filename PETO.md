@@ -63,6 +63,29 @@ A build given to anyone must not keep talking to DeepSeek. Each item below is on
 On every merge, list the new plugin rows and the new hosts in product code before building: upstream adds both without
 a conflict. `packages/bundle/web-app/tests/peto-privacy.spec.ts` pins the rows above.
 
+Checking a merge on Windows (learned with 0.4.0-rc.1):
+- Folders of packages upstream removed stay on disk with only `lib` and `node_modules`, and `gen-tool-catalog.spec.ts`
+  counts them as packages. Move them away, or run `pnpm run clean`, which also deletes every build output.
+- Run tests from PowerShell through `pnpm exec vitest`: from Git Bash the packaging tests fail on `tar` paths and on the
+  missing `npm_execpath`. Two `build-exe-for-python-sdk` tests fail while Node is installed in `Program Files`.
+- The browser tests need a build and still fail here without a merge fault wherever they call `bash` or WebKit, compare
+  a whole recorded Session, use DeepSeek's account (`desktop-onboarding`, `bonus-notice`) or wait for the whale's hover
+  animation (`startup-auto-selection`).
+- Then run the built `web` profile with its own `DSH_HOME` against a Peto Web backend in mock mode: sign-in, model list,
+  title, reply, an error inside a reply and a tool call all go through the real gateway code. The default workspace still
+  resolves to the real Documents folder, so do not let a test turn write there.
+
+The DSH 0.4.0-rc.1 merge (2026-12-27) changed two upstream defaults in `packages/bundle/base/cordis.patch.yml`; the same
+test pins them. The app disables the base bundle's compaction row and every preset in `packages/bundle/web-app/presets/`
+mounts its own, so the second one is repeated there:
+- `auxiliary-model`, new upstream, runs session titles and other side tasks on DeepSeek Flash as soon as a DeepSeek key
+  exists. `candidates: []` keeps them on the Session's own model; a user can still pick another in the settings.
+- `compaction-basic` compacts later upstream (0.9 of the window, output cap no longer deducted). Every step resends the
+  whole Session, so Peto keeps its earlier point: 0.8, and 0.61 for `peto/peto`, whose 500,000-token window used to compact
+  at 306,464 tokens. Recalculate 0.61 when the default model's window or output cap changes in Peto Web.
+
+Upstream also turned product analytics on for `dsh web`; both rows stay `disabled: true` in every profile.
+
 ## Peto sign-in
 
 Peto's server lives in the Peto-Web repository (`C:\Users\binhb\Downloads\Peto-Web`, FastAPI; read it for reference,
@@ -254,7 +277,10 @@ feed from Peto Web instead of signing builds.
   `src/undo.ts` and two service methods return finished turns to those copies, and `ui-deliverables` serves them at
   `/api/changes.undo` (GET lists, POST undoes). The `peto` CLI calls it for `/undo`; the app has no button yet. A file the
   user changed since is left alone, shell changes are never touched, and nothing can be undone after the engine restarts.
-  Both features share the persistence record `2026-12-15-approval-session-grant-and-undo-notice`.
+  Both features share the persistence record `2026-12-15-approval-session-grant-and-undo-notice`. When upstream adds a
+  record for the same roots, two records claim one predecessor and the check fails: remove Peto's four files and create
+  the record again with the same id and prose (`scripts/persistence-changes.ts --record`), so it follows upstream's newest
+  (done for 0.4.0-rc.1).
 - Stopping commands under the Microsoft Store `pwsh` (2026-12-22; found with the `peto` CLI, upstream has the same bug).
   Windows starts a packaged program outside its creator's Job and its children leave every Job, so a stopped server kept
   its port. New `packages/subprocess/subprocess-local/src/windows-escaped.ts`, used by `spawn-runner.ts`, ends those
@@ -339,6 +365,8 @@ feed from Peto Web instead of signing builds.
   About credit. Engine-level names stay upstream's: the `dsh` command and its help, the SDKs, package descriptions shown
   on the Plugins page, "DSH plugin" in Creator mode, docs and notes. The data locations do not stay upstream's (see
   "Separate data" below).
+  - `packages/computer-use/cua-animations/src/locales.ts` (new in DSH 0.4.0-rc.1): the text beside a window that Computer Use
+    operates says Peto Agent in all eight languages.
   - `apps/desktop/src/locale.ts`, eight languages: menus, tray, quit dialog, startup failure, update title. New
     `aboutCredit` ("Built on DeepSeek Harness" and translations) under the version in the Windows About dialog
     (`apps/desktop/src/main.ts`), and as the macOS About panel's copyright line; its `applicationName` is the localized
@@ -377,9 +405,11 @@ feed from Peto Web instead of signing builds.
     "Deep diving" / "深度求索中" (the company's Chinese name) are gone in all eight languages.
     - The blank home greets by the computer's clock with the Peto account name: "Good evening, Peargy", "Still up,
       Peargy?" from midnight to 5, no name when signed out or while the profile loads
-      (`packages/client/ui-settings-account/src/client/PetoGreeting.tsx`, copy in `locales/peto.ts`). It fills the new
-      single slot `conversation.hero.headline` (`ui-conversation` `contract/slots.ts`, `apply.ts`, `EmptyHero.tsx`);
-      without an occupant the home shows `hero.headline`, now "What are we working on today?".
+      (`packages/client/ui-settings-account/src/client/PetoGreeting.tsx`, copy in `locales/peto.ts`). Since the DSH
+      0.4.0-rc.1 merge upstream has its own `conversation.hero.headline` slot (Peto's identical one is gone) and its own
+      `account-greeting` layer, `HeroGreeting.tsx`, which greets three times in ten. `ui-settings-account` registers
+      `PetoGreeting` under that id instead, also without a signed-in account; upstream's file and its test stay, unmounted.
+      `hero.headline`, shown without a layer, is "What are we working on today?".
     - The running line reads "Thinking for 12s ···" (`ui-chat` `locale.ts`; keys unchanged) in the neutral secondary
       label color instead of DeepSeek's blue (`ChatView.module.css`).
     - Web e2e tests wait for `HOME_GREETING` from `apps/web/tests/scaffold.ts`, and its ARIA normaliser writes
