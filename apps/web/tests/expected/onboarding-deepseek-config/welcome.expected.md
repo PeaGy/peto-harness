@@ -1,5 +1,5 @@
 - dialog "预览版说明":
   - heading "预览版说明" [level=2]
-  - paragraph: Peto Agent 目前仍处于预览阶段，许多地方还会继续调整。它基于 DeepSeek Harness 0.2 构建，其产品功能和插件 API 也仍在快速迭代。桌面应用面向日常使用，开发者相关的高级功能可在设置中开启。
+  - paragraph: Peto Agent 目前仍处于预览阶段，许多地方还会继续调整。它基于 DeepSeek Harness 构建，其产品功能和插件 API 也仍在快速迭代。桌面应用面向日常使用，开发者相关的高级功能可在设置中开启。
   - paragraph: 欢迎提出反馈和建议。
   - button "继续"

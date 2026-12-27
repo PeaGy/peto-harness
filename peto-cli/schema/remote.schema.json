@@ -1101,6 +1101,99 @@
                  "pending"
                 ]
                },
+               "sessionWorktree": {
+                "description": "The worktree a Session requested and started in, while the Session works in it, else null.",
+                "oneOf": [
+                 {
+                  "type": "null",
+                  "const": null
+                 },
+                 {
+                  "type": "object",
+                  "properties": {
+                   "path": {
+                    "description": "Canonical checkout directory.",
+                    "type": "string"
+                   },
+                   "branch": {
+                    "description": "Branch created for the checkout.",
+                    "type": "string"
+                   },
+                   "from": {
+                    "description": "Requested base: the full name of a local or remote-tracking branch, a short branch name that earlier releases recorded, or null when the checkout started from HEAD of the source checkout.",
+                    "oneOf": [
+                     {
+                      "type": "null",
+                      "const": null
+                     },
+                     {
+                      "type": "string"
+                     }
+                    ]
+                   },
+                   "baseCommit": {
+                    "description": "Commit object name the branch started from.",
+                    "type": "string"
+                   },
+                   "repositoryRoot": {
+                    "description": "Canonical root of the source checkout.",
+                    "type": "string"
+                   }
+                  },
+                  "required": [
+                   "path",
+                   "branch",
+                   "from",
+                   "baseCommit",
+                   "repositoryRoot"
+                  ]
+                 }
+                ]
+               },
+               "worktree": {
+                "description": "Checkouts recorded in the Session's log, in creation order.",
+                "type": "array",
+                "items": {
+                 "type": "object",
+                 "properties": {
+                  "worktree": {
+                   "type": "object",
+                   "properties": {
+                    "path": {
+                     "type": "string",
+                     "description": "Canonical absolute checkout directory in the filesystem provider's execution world."
+                    },
+                    "branch": {
+                     "type": "string",
+                     "description": "Newly created branch name."
+                    },
+                    "baseCommit": {
+                     "type": "string",
+                     "description": "Resolved commit object name; repository-local replacement refs can change its checked-out content."
+                    },
+                    "repositoryRoot": {
+                     "type": "string",
+                     "description": "Canonical root of the source checkout."
+                    }
+                   },
+                   "required": [
+                    "path",
+                    "branch",
+                    "baseCommit",
+                    "repositoryRoot"
+                   ]
+                  },
+                  "owned": {
+                   "description": "False for a creation inside the fork-inherited prefix.",
+                   "type": "boolean"
+                  }
+                 },
+                 "required": [
+                  "worktree",
+                  "owned"
+                 ]
+                }
+               },
                "tokenUsage": {
                 "description": "Provider-reported usage accumulated across the complete durable log.",
                 "type": "object",
@@ -1195,99 +1288,6 @@
                   "url",
                   "origin",
                   "dismissed"
-                 ]
-                }
-               },
-               "forgeWorktree": {
-                "description": "The worktree the panel created for the Session while the Session works in it, else null.",
-                "oneOf": [
-                 {
-                  "type": "null",
-                  "const": null
-                 },
-                 {
-                  "type": "object",
-                  "properties": {
-                   "path": {
-                    "description": "Canonical checkout directory.",
-                    "type": "string"
-                   },
-                   "branch": {
-                    "description": "Branch created for the checkout.",
-                    "type": "string"
-                   },
-                   "from": {
-                    "description": "Requested base: the full name of a local or remote-tracking branch, a short branch name that earlier panels recorded, or null when the checkout started from HEAD of the source checkout.",
-                    "oneOf": [
-                     {
-                      "type": "null",
-                      "const": null
-                     },
-                     {
-                      "type": "string"
-                     }
-                    ]
-                   },
-                   "baseCommit": {
-                    "description": "Commit object name the branch started from.",
-                    "type": "string"
-                   },
-                   "repositoryRoot": {
-                    "description": "Canonical root of the source checkout.",
-                    "type": "string"
-                   }
-                  },
-                  "required": [
-                   "path",
-                   "branch",
-                   "from",
-                   "baseCommit",
-                   "repositoryRoot"
-                  ]
-                 }
-                ]
-               },
-               "worktree": {
-                "description": "Checkouts recorded in the Session's log, in creation order.",
-                "type": "array",
-                "items": {
-                 "type": "object",
-                 "properties": {
-                  "worktree": {
-                   "type": "object",
-                   "properties": {
-                    "path": {
-                     "type": "string",
-                     "description": "Canonical absolute checkout directory in the filesystem provider's execution world."
-                    },
-                    "branch": {
-                     "type": "string",
-                     "description": "Newly created branch name."
-                    },
-                    "baseCommit": {
-                     "type": "string",
-                     "description": "Resolved commit object name; repository-local replacement refs can change its checked-out content."
-                    },
-                    "repositoryRoot": {
-                     "type": "string",
-                     "description": "Canonical root of the source checkout."
-                    }
-                   },
-                   "required": [
-                    "path",
-                    "branch",
-                    "baseCommit",
-                    "repositoryRoot"
-                   ]
-                  },
-                  "owned": {
-                   "description": "False for a creation inside the fork-inherited prefix.",
-                   "type": "boolean"
-                  }
-                 },
-                 "required": [
-                  "worktree",
-                  "owned"
                  ]
                 }
                },
@@ -3344,6 +3344,99 @@
               "pending"
              ]
             },
+            "sessionWorktree": {
+             "description": "The worktree a Session requested and started in, while the Session works in it, else null.",
+             "oneOf": [
+              {
+               "type": "null",
+               "const": null
+              },
+              {
+               "type": "object",
+               "properties": {
+                "path": {
+                 "description": "Canonical checkout directory.",
+                 "type": "string"
+                },
+                "branch": {
+                 "description": "Branch created for the checkout.",
+                 "type": "string"
+                },
+                "from": {
+                 "description": "Requested base: the full name of a local or remote-tracking branch, a short branch name that earlier releases recorded, or null when the checkout started from HEAD of the source checkout.",
+                 "oneOf": [
+                  {
+                   "type": "null",
+                   "const": null
+                  },
+                  {
+                   "type": "string"
+                  }
+                 ]
+                },
+                "baseCommit": {
+                 "description": "Commit object name the branch started from.",
+                 "type": "string"
+                },
+                "repositoryRoot": {
+                 "description": "Canonical root of the source checkout.",
+                 "type": "string"
+                }
+               },
+               "required": [
+                "path",
+                "branch",
+                "from",
+                "baseCommit",
+                "repositoryRoot"
+               ]
+              }
+             ]
+            },
+            "worktree": {
+             "description": "Checkouts recorded in the Session's log, in creation order.",
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "worktree": {
+                "type": "object",
+                "properties": {
+                 "path": {
+                  "type": "string",
+                  "description": "Canonical absolute checkout directory in the filesystem provider's execution world."
+                 },
+                 "branch": {
+                  "type": "string",
+                  "description": "Newly created branch name."
+                 },
+                 "baseCommit": {
+                  "type": "string",
+                  "description": "Resolved commit object name; repository-local replacement refs can change its checked-out content."
+                 },
+                 "repositoryRoot": {
+                  "type": "string",
+                  "description": "Canonical root of the source checkout."
+                 }
+                },
+                "required": [
+                 "path",
+                 "branch",
+                 "baseCommit",
+                 "repositoryRoot"
+                ]
+               },
+               "owned": {
+                "description": "False for a creation inside the fork-inherited prefix.",
+                "type": "boolean"
+               }
+              },
+              "required": [
+               "worktree",
+               "owned"
+              ]
+             }
+            },
             "tokenUsage": {
              "description": "Provider-reported usage accumulated across the complete durable log.",
              "type": "object",
@@ -3438,99 +3531,6 @@
                "url",
                "origin",
                "dismissed"
-              ]
-             }
-            },
-            "forgeWorktree": {
-             "description": "The worktree the panel created for the Session while the Session works in it, else null.",
-             "oneOf": [
-              {
-               "type": "null",
-               "const": null
-              },
-              {
-               "type": "object",
-               "properties": {
-                "path": {
-                 "description": "Canonical checkout directory.",
-                 "type": "string"
-                },
-                "branch": {
-                 "description": "Branch created for the checkout.",
-                 "type": "string"
-                },
-                "from": {
-                 "description": "Requested base: the full name of a local or remote-tracking branch, a short branch name that earlier panels recorded, or null when the checkout started from HEAD of the source checkout.",
-                 "oneOf": [
-                  {
-                   "type": "null",
-                   "const": null
-                  },
-                  {
-                   "type": "string"
-                  }
-                 ]
-                },
-                "baseCommit": {
-                 "description": "Commit object name the branch started from.",
-                 "type": "string"
-                },
-                "repositoryRoot": {
-                 "description": "Canonical root of the source checkout.",
-                 "type": "string"
-                }
-               },
-               "required": [
-                "path",
-                "branch",
-                "from",
-                "baseCommit",
-                "repositoryRoot"
-               ]
-              }
-             ]
-            },
-            "worktree": {
-             "description": "Checkouts recorded in the Session's log, in creation order.",
-             "type": "array",
-             "items": {
-              "type": "object",
-              "properties": {
-               "worktree": {
-                "type": "object",
-                "properties": {
-                 "path": {
-                  "type": "string",
-                  "description": "Canonical absolute checkout directory in the filesystem provider's execution world."
-                 },
-                 "branch": {
-                  "type": "string",
-                  "description": "Newly created branch name."
-                 },
-                 "baseCommit": {
-                  "type": "string",
-                  "description": "Resolved commit object name; repository-local replacement refs can change its checked-out content."
-                 },
-                 "repositoryRoot": {
-                  "type": "string",
-                  "description": "Canonical root of the source checkout."
-                 }
-                },
-                "required": [
-                 "path",
-                 "branch",
-                 "baseCommit",
-                 "repositoryRoot"
-                ]
-               },
-               "owned": {
-                "description": "False for a creation inside the fork-inherited prefix.",
-                "type": "boolean"
-               }
-              },
-              "required": [
-               "worktree",
-               "owned"
               ]
              }
             },
@@ -5321,64 +5321,8 @@
              "pending"
             ]
            },
-           "tokenUsage": {
-            "description": "Provider-reported usage accumulated across the complete durable log.",
-            "type": "object",
-            "properties": {
-             "uncachedInputTokens": {
-              "type": "number"
-             },
-             "outputTokens": {
-              "type": "number"
-             },
-             "cacheReadTokens": {
-              "type": "number"
-             },
-             "cacheWriteTokens": {
-              "type": "number"
-             }
-            },
-            "required": [
-             "uncachedInputTokens",
-             "outputTokens",
-             "cacheReadTokens",
-             "cacheWriteTokens"
-            ]
-           },
-           "forgeChangeRequests": {
-            "description": "Every change request bound to the Session, hidden ones included, in binding order.",
-            "type": "array",
-            "items": {
-             "type": "object",
-             "properties": {
-              "url": {
-               "description": "Web URL as first recorded.",
-               "type": "string"
-              },
-              "origin": {
-               "description": "How the change request became bound.",
-               "type": "string",
-               "enum": [
-                "created",
-                "referenced",
-                "discovered",
-                "tracked"
-               ]
-              },
-              "dismissed": {
-               "description": "Whether a dismissal hides the binding.",
-               "type": "boolean"
-              }
-             },
-             "required": [
-              "url",
-              "origin",
-              "dismissed"
-             ]
-            }
-           },
-           "forgeWorktree": {
-            "description": "The worktree the panel created for the Session while the Session works in it, else null.",
+           "sessionWorktree": {
+            "description": "The worktree a Session requested and started in, while the Session works in it, else null.",
             "oneOf": [
              {
               "type": "null",
@@ -5396,7 +5340,7 @@
                 "type": "string"
                },
                "from": {
-                "description": "Requested base: the full name of a local or remote-tracking branch, a short branch name that earlier panels recorded, or null when the checkout started from HEAD of the source checkout.",
+                "description": "Requested base: the full name of a local or remote-tracking branch, a short branch name that earlier releases recorded, or null when the checkout started from HEAD of the source checkout.",
                 "oneOf": [
                  {
                   "type": "null",
@@ -5467,6 +5411,62 @@
              "required": [
               "worktree",
               "owned"
+             ]
+            }
+           },
+           "tokenUsage": {
+            "description": "Provider-reported usage accumulated across the complete durable log.",
+            "type": "object",
+            "properties": {
+             "uncachedInputTokens": {
+              "type": "number"
+             },
+             "outputTokens": {
+              "type": "number"
+             },
+             "cacheReadTokens": {
+              "type": "number"
+             },
+             "cacheWriteTokens": {
+              "type": "number"
+             }
+            },
+            "required": [
+             "uncachedInputTokens",
+             "outputTokens",
+             "cacheReadTokens",
+             "cacheWriteTokens"
+            ]
+           },
+           "forgeChangeRequests": {
+            "description": "Every change request bound to the Session, hidden ones included, in binding order.",
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "url": {
+               "description": "Web URL as first recorded.",
+               "type": "string"
+              },
+              "origin": {
+               "description": "How the change request became bound.",
+               "type": "string",
+               "enum": [
+                "created",
+                "referenced",
+                "discovered",
+                "tracked"
+               ]
+              },
+              "dismissed": {
+               "description": "Whether a dismissal hides the binding.",
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "url",
+              "origin",
+              "dismissed"
              ]
             }
            },
@@ -6467,6 +6467,117 @@
      "required": [
       "provider",
       "model"
+     ]
+    },
+    "auxiliarySlots": {
+     "description": "Tasks that offer model selection in this profile. Absent without the auxiliary service.",
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "rowId": {
+        "description": "The Loader row of the declaring plugin. Omission selects a built-in page.",
+        "type": "string"
+       },
+       "settingsNs": {
+        "description": "The independent auxiliary-model-<id> preference row.",
+        "type": "string"
+       },
+       "notice": {
+        "description": "Select existing locale-owned copy for requests with special data or permission requirements.",
+        "type": "string",
+        "enum": [
+         "history",
+         "fullAccess",
+         "sessionLog"
+        ]
+       },
+       "id": {
+        "type": "string"
+       },
+       "label": {
+        "oneOf": [
+         {
+          "type": "string"
+         },
+         {
+          "allOf": [
+           {
+            "type": "object",
+            "properties": {
+             "en": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "en"
+            ]
+           },
+           {
+            "type": "object",
+            "additionalProperties": {
+             "type": "string"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "defaultModel": {
+        "description": "'primary' follows the current conversation's provider and model. 'auxiliary' follows the shared default.",
+        "type": "string",
+        "enum": [
+         "primary",
+         "auxiliary"
+        ]
+       },
+       "defaultEffort": {
+        "description": "Lowest uses the least effort the selected model supports. Inherit permits the shared auxiliary effort.",
+        "type": "string",
+        "enum": [
+         "lowest",
+         "inherit"
+        ]
+       }
+      },
+      "required": [
+       "settingsNs",
+       "id",
+       "label",
+       "defaultModel",
+       "defaultEffort"
+      ]
+     }
+    },
+    "auxiliaryAutomatic": {
+     "description": "Automatic selection for these listings, 'primary' for fallback, or null when discovery failed.",
+     "oneOf": [
+      {
+       "type": "null",
+       "const": null
+      },
+      {
+       "type": "object",
+       "properties": {
+        "provider": {
+         "type": "string"
+        },
+        "model": {
+         "type": "string"
+        },
+        "reasoningEffort": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "provider",
+        "model"
+       ]
+      },
+      {
+       "type": "string",
+       "const": "primary"
+      }
      ]
     },
     "routableProviders": {

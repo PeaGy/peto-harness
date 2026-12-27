@@ -54,7 +54,7 @@ async function harness(options: { answer?: ApprovalOutcome; config?: SecretFileG
 /** Drive one model-requested call through a whole turn and return the tool result text. */
 async function call(ctx: Context, tool: string, args: object, before?: (agent: Agent) => void): Promise<string> {
   ctx.llm.registerAdapter(['mock'], new MockAdapter([toolCallResponse('c1', tool, args), textResponse('done')]))
-  const agent = await ctx.agentLoop.create(SessionId('s1'), { provider: 'mock', model: 'mock' })
+  const { agent } = await ctx.agents.create({ sessionId: SessionId('s1'), agentOptions: { provider: 'mock', model: 'mock' } })
   before?.(agent)
   const idle = new Promise<void>((resolve) => {
     const stop = ctx.on('agent/status', ({ agent: source, status }) => {
@@ -134,7 +134,7 @@ describe('secret-file guard', () => {
 
   it('lets malformed arguments reach the tool’s own validation', async () => {
     const { ctx, asked } = await harness()
-    const agent = await ctx.agentLoop.create(SessionId('s2'), { provider: 'mock', model: 'mock' })
+    const { agent } = await ctx.agents.create({ sessionId: SessionId('s2'), agentOptions: { provider: 'mock', model: 'mock' } })
     const signal = new AbortController().signal
     for (const args of [null, 'cat .env']) {
       await executeToolFixture(ctx, { callId: ToolCallId('raw'), name: 'read', arguments: args, agent, signal })

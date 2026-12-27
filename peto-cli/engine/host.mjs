@@ -107,6 +107,25 @@ createInterface({ input: process.stdin }).on('line', line => {
   open = next
 }).on('close', stop)
 
+// `session/fork` cannot mark a copy as a side conversation, and the engine carries no plugin for them. Without the mark,
+// every /btw question would be listed as a session of its own, here and in the app.
+ctx.connection.fetch.register({
+  path: '/api/peto.side',
+  methods: ['POST'],
+  requestBody: 'buffered',
+  fetch: async request => {
+    const source = new URL(request.url).searchParams.get('sessionId') ?? ''
+    try {
+      return Response.json(await ctx.sessionController.forkSession(source, ({ header }) => {
+        if (header.origin === 'subagent' || header.origin === 'side') throw new Error('a side question needs a main session')
+        return { cut: { kind: 'latest-completed-turn' }, meta: { origin: 'side', parentSession: source } }
+      }))
+    } catch (error) {
+      return Response.json({ code: error?.code ?? '', message: error?.message ?? String(error) }, { status: 409 })
+    }
+  },
+})
+
 // The token provider adds its launch token to the entry URLs the web server collects, as for the browser window.
 const entries = []
 ctx.emit(ctx.webServer, 'webserver/entry-url', `${ctx.webServer.protocol}//127.0.0.1:${String(ctx.webServer.port)}`, entries)

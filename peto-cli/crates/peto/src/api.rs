@@ -2375,6 +2375,22 @@ for FileReferencesListResultItemKind {
 }
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct ModelsCatalogResult {
+    ///Automatic selection for these listings, 'primary' for fallback, or null when discovery failed.
+    #[serde(
+        rename = "auxiliaryAutomatic",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub auxiliary_automatic: ::std::option::Option<
+        ModelsCatalogResultAuxiliaryAutomatic,
+    >,
+    ///Tasks that offer model selection in this profile. Absent without the auxiliary service.
+    #[serde(
+        rename = "auxiliarySlots",
+        default,
+        skip_serializing_if = "::std::vec::Vec::is_empty"
+    )]
+    pub auxiliary_slots: ::std::vec::Vec<ModelsCatalogResultAuxiliarySlotsItem>,
     pub default: ModelsCatalogResultDefault,
     pub failures: ::std::vec::Vec<ModelsCatalogResultFailuresItem>,
     pub groups: ::std::vec::Vec<ModelsCatalogResultGroupsItem>,
@@ -2385,6 +2401,285 @@ pub struct ModelsCatalogResult {
 impl ::std::convert::From<&ModelsCatalogResult> for ModelsCatalogResult {
     fn from(value: &ModelsCatalogResult) -> Self {
         value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum ModelsCatalogResultAuxiliaryAutomatic {
+    Variant0,
+    Variant1 {
+        model: ::std::string::String,
+        provider: ::std::string::String,
+        #[serde(
+            rename = "reasoningEffort",
+            default,
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        reasoning_effort: ::std::option::Option<::std::string::String>,
+    },
+    Variant2(::std::string::String),
+}
+impl ::std::convert::From<&Self> for ModelsCatalogResultAuxiliaryAutomatic {
+    fn from(value: &ModelsCatalogResultAuxiliaryAutomatic) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ModelsCatalogResultAuxiliarySlotsItem {
+    ///Lowest uses the least effort the selected model supports. Inherit permits the shared auxiliary effort.
+    #[serde(rename = "defaultEffort")]
+    pub default_effort: ModelsCatalogResultAuxiliarySlotsItemDefaultEffort,
+    ///'primary' follows the current conversation's provider and model. 'auxiliary' follows the shared default.
+    #[serde(rename = "defaultModel")]
+    pub default_model: ModelsCatalogResultAuxiliarySlotsItemDefaultModel,
+    pub id: ::std::string::String,
+    pub label: ModelsCatalogResultAuxiliarySlotsItemLabel,
+    ///Select existing locale-owned copy for requests with special data or permission requirements.
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub notice: ::std::option::Option<ModelsCatalogResultAuxiliarySlotsItemNotice>,
+    ///The Loader row of the declaring plugin. Omission selects a built-in page.
+    #[serde(
+        rename = "rowId",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub row_id: ::std::option::Option<::std::string::String>,
+    ///The independent auxiliary-model-<id> preference row.
+    #[serde(rename = "settingsNs")]
+    pub settings_ns: ::std::string::String,
+}
+impl ::std::convert::From<&ModelsCatalogResultAuxiliarySlotsItem>
+for ModelsCatalogResultAuxiliarySlotsItem {
+    fn from(value: &ModelsCatalogResultAuxiliarySlotsItem) -> Self {
+        value.clone()
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum ModelsCatalogResultAuxiliarySlotsItemDefaultEffort {
+    #[serde(rename = "lowest")]
+    Lowest,
+    #[serde(rename = "inherit")]
+    Inherit,
+}
+impl ::std::convert::From<&Self> for ModelsCatalogResultAuxiliarySlotsItemDefaultEffort {
+    fn from(value: &ModelsCatalogResultAuxiliarySlotsItemDefaultEffort) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display for ModelsCatalogResultAuxiliarySlotsItemDefaultEffort {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Lowest => f.write_str("lowest"),
+            Self::Inherit => f.write_str("inherit"),
+        }
+    }
+}
+impl ::std::str::FromStr for ModelsCatalogResultAuxiliarySlotsItemDefaultEffort {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "lowest" => Ok(Self::Lowest),
+            "inherit" => Ok(Self::Inherit),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for ModelsCatalogResultAuxiliarySlotsItemDefaultEffort {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for ModelsCatalogResultAuxiliarySlotsItemDefaultEffort {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for ModelsCatalogResultAuxiliarySlotsItemDefaultEffort {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum ModelsCatalogResultAuxiliarySlotsItemDefaultModel {
+    #[serde(rename = "primary")]
+    Primary,
+    #[serde(rename = "auxiliary")]
+    Auxiliary,
+}
+impl ::std::convert::From<&Self> for ModelsCatalogResultAuxiliarySlotsItemDefaultModel {
+    fn from(value: &ModelsCatalogResultAuxiliarySlotsItemDefaultModel) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display for ModelsCatalogResultAuxiliarySlotsItemDefaultModel {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Primary => f.write_str("primary"),
+            Self::Auxiliary => f.write_str("auxiliary"),
+        }
+    }
+}
+impl ::std::str::FromStr for ModelsCatalogResultAuxiliarySlotsItemDefaultModel {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "primary" => Ok(Self::Primary),
+            "auxiliary" => Ok(Self::Auxiliary),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str>
+for ModelsCatalogResultAuxiliarySlotsItemDefaultModel {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for ModelsCatalogResultAuxiliarySlotsItemDefaultModel {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for ModelsCatalogResultAuxiliarySlotsItemDefaultModel {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum ModelsCatalogResultAuxiliarySlotsItemLabel {
+    Variant0(::std::string::String),
+    Variant1 {
+        en: ::std::string::String,
+        #[serde(flatten)]
+        extra: ::std::collections::HashMap<::std::string::String, ::std::string::String>,
+    },
+}
+impl ::std::convert::From<&Self> for ModelsCatalogResultAuxiliarySlotsItemLabel {
+    fn from(value: &ModelsCatalogResultAuxiliarySlotsItemLabel) -> Self {
+        value.clone()
+    }
+}
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum ModelsCatalogResultAuxiliarySlotsItemNotice {
+    #[serde(rename = "history")]
+    History,
+    #[serde(rename = "fullAccess")]
+    FullAccess,
+    #[serde(rename = "sessionLog")]
+    SessionLog,
+}
+impl ::std::convert::From<&Self> for ModelsCatalogResultAuxiliarySlotsItemNotice {
+    fn from(value: &ModelsCatalogResultAuxiliarySlotsItemNotice) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display for ModelsCatalogResultAuxiliarySlotsItemNotice {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::History => f.write_str("history"),
+            Self::FullAccess => f.write_str("fullAccess"),
+            Self::SessionLog => f.write_str("sessionLog"),
+        }
+    }
+}
+impl ::std::str::FromStr for ModelsCatalogResultAuxiliarySlotsItemNotice {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "history" => Ok(Self::History),
+            "fullAccess" => Ok(Self::FullAccess),
+            "sessionLog" => Ok(Self::SessionLog),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for ModelsCatalogResultAuxiliarySlotsItemNotice {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for ModelsCatalogResultAuxiliarySlotsItemNotice {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for ModelsCatalogResultAuxiliarySlotsItemNotice {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
     }
 }
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
@@ -2797,14 +3092,6 @@ pub struct SessionControlResultValueProjectionsValueValues {
         SessionControlResultValueProjectionsValueValuesForgeChangeRequestsItem,
     >,
     #[serde(
-        rename = "forgeWorktree",
-        default,
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
-    pub forge_worktree: ::std::option::Option<
-        SessionControlResultValueProjectionsValueValuesForgeWorktree,
-    >,
-    #[serde(
         rename = "forkLineage",
         default,
         skip_serializing_if = "::std::option::Option::is_none"
@@ -2847,6 +3134,14 @@ pub struct SessionControlResultValueProjectionsValueValues {
     )]
     pub session_list_metadata: ::std::option::Option<
         SessionControlResultValueProjectionsValueValuesSessionListMetadata,
+    >,
+    #[serde(
+        rename = "sessionWorktree",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub session_worktree: ::std::option::Option<
+        SessionControlResultValueProjectionsValueValuesSessionWorktree,
     >,
     #[serde(
         rename = "sideConversations",
@@ -3466,91 +3761,6 @@ for SessionControlResultValueProjectionsValueValuesForgeChangeRequestsItemOrigin
     }
 }
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(untagged)]
-pub enum SessionControlResultValueProjectionsValueValuesForgeWorktree {
-    Variant0(SessionControlResultValueProjectionsValueValuesForgeWorktreeVariant0),
-    Variant1 {
-        ///Commit object name the branch started from.
-        #[serde(rename = "baseCommit")]
-        base_commit: ::std::string::String,
-        ///Branch created for the checkout.
-        branch: ::std::string::String,
-        ///Requested base: the full name of a local or remote-tracking branch, a short branch name that earlier panels recorded, or null when the checkout started from HEAD of the source checkout.
-        from: ::std::option::Option<::std::string::String>,
-        ///Canonical checkout directory.
-        path: ::std::string::String,
-        ///Canonical root of the source checkout.
-        #[serde(rename = "repositoryRoot")]
-        repository_root: ::std::string::String,
-    },
-}
-impl ::std::convert::From<&Self>
-for SessionControlResultValueProjectionsValueValuesForgeWorktree {
-    fn from(
-        value: &SessionControlResultValueProjectionsValueValuesForgeWorktree,
-    ) -> Self {
-        value.clone()
-    }
-}
-impl ::std::convert::From<
-    SessionControlResultValueProjectionsValueValuesForgeWorktreeVariant0,
-> for SessionControlResultValueProjectionsValueValuesForgeWorktree {
-    fn from(
-        value: SessionControlResultValueProjectionsValueValuesForgeWorktreeVariant0,
-    ) -> Self {
-        Self::Variant0(value)
-    }
-}
-#[derive(::serde::Serialize, Clone, Debug)]
-#[serde(transparent)]
-pub struct SessionControlResultValueProjectionsValueValuesForgeWorktreeVariant0(());
-impl ::std::ops::Deref
-for SessionControlResultValueProjectionsValueValuesForgeWorktreeVariant0 {
-    type Target = ();
-    fn deref(&self) -> &() {
-        &self.0
-    }
-}
-impl ::std::convert::From<
-    SessionControlResultValueProjectionsValueValuesForgeWorktreeVariant0,
-> for () {
-    fn from(
-        value: SessionControlResultValueProjectionsValueValuesForgeWorktreeVariant0,
-    ) -> Self {
-        value.0
-    }
-}
-impl ::std::convert::From<
-    &SessionControlResultValueProjectionsValueValuesForgeWorktreeVariant0,
-> for SessionControlResultValueProjectionsValueValuesForgeWorktreeVariant0 {
-    fn from(
-        value: &SessionControlResultValueProjectionsValueValuesForgeWorktreeVariant0,
-    ) -> Self {
-        value.clone()
-    }
-}
-impl ::std::convert::TryFrom<()>
-for SessionControlResultValueProjectionsValueValuesForgeWorktreeVariant0 {
-    type Error = self::error::ConversionError;
-    fn try_from(value: ()) -> ::std::result::Result<Self, self::error::ConversionError> {
-        if ![()].contains(&value) {
-            Err("invalid value".into())
-        } else {
-            Ok(Self(value))
-        }
-    }
-}
-impl<'de> ::serde::Deserialize<'de>
-for SessionControlResultValueProjectionsValueValuesForgeWorktreeVariant0 {
-    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
-    where
-        D: ::serde::Deserializer<'de>,
-    {
-        Self::try_from(<()>::deserialize(deserializer)?)
-            .map_err(|e| { <D::Error as ::serde::de::Error>::custom(e.to_string()) })
-    }
-}
-#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct SessionControlResultValueProjectionsValueValuesForkLineage {
     ///True when the reader created the branch it is reading.
     #[serde(rename = "authoredByViewer")]
@@ -3991,6 +4201,91 @@ impl ::std::convert::From<
         value: &SessionControlResultValueProjectionsValueValuesSessionListMetadata,
     ) -> Self {
         value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionControlResultValueProjectionsValueValuesSessionWorktree {
+    Variant0(SessionControlResultValueProjectionsValueValuesSessionWorktreeVariant0),
+    Variant1 {
+        ///Commit object name the branch started from.
+        #[serde(rename = "baseCommit")]
+        base_commit: ::std::string::String,
+        ///Branch created for the checkout.
+        branch: ::std::string::String,
+        ///Requested base: the full name of a local or remote-tracking branch, a short branch name that earlier releases recorded, or null when the checkout started from HEAD of the source checkout.
+        from: ::std::option::Option<::std::string::String>,
+        ///Canonical checkout directory.
+        path: ::std::string::String,
+        ///Canonical root of the source checkout.
+        #[serde(rename = "repositoryRoot")]
+        repository_root: ::std::string::String,
+    },
+}
+impl ::std::convert::From<&Self>
+for SessionControlResultValueProjectionsValueValuesSessionWorktree {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesSessionWorktree,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::From<
+    SessionControlResultValueProjectionsValueValuesSessionWorktreeVariant0,
+> for SessionControlResultValueProjectionsValueValuesSessionWorktree {
+    fn from(
+        value: SessionControlResultValueProjectionsValueValuesSessionWorktreeVariant0,
+    ) -> Self {
+        Self::Variant0(value)
+    }
+}
+#[derive(::serde::Serialize, Clone, Debug)]
+#[serde(transparent)]
+pub struct SessionControlResultValueProjectionsValueValuesSessionWorktreeVariant0(());
+impl ::std::ops::Deref
+for SessionControlResultValueProjectionsValueValuesSessionWorktreeVariant0 {
+    type Target = ();
+    fn deref(&self) -> &() {
+        &self.0
+    }
+}
+impl ::std::convert::From<
+    SessionControlResultValueProjectionsValueValuesSessionWorktreeVariant0,
+> for () {
+    fn from(
+        value: SessionControlResultValueProjectionsValueValuesSessionWorktreeVariant0,
+    ) -> Self {
+        value.0
+    }
+}
+impl ::std::convert::From<
+    &SessionControlResultValueProjectionsValueValuesSessionWorktreeVariant0,
+> for SessionControlResultValueProjectionsValueValuesSessionWorktreeVariant0 {
+    fn from(
+        value: &SessionControlResultValueProjectionsValueValuesSessionWorktreeVariant0,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::TryFrom<()>
+for SessionControlResultValueProjectionsValueValuesSessionWorktreeVariant0 {
+    type Error = self::error::ConversionError;
+    fn try_from(value: ()) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if ![()].contains(&value) {
+            Err("invalid value".into())
+        } else {
+            Ok(Self(value))
+        }
+    }
+}
+impl<'de> ::serde::Deserialize<'de>
+for SessionControlResultValueProjectionsValueValuesSessionWorktreeVariant0 {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        Self::try_from(<()>::deserialize(deserializer)?)
+            .map_err(|e| { <D::Error as ::serde::de::Error>::custom(e.to_string()) })
     }
 }
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
@@ -6544,14 +6839,6 @@ pub struct SessionFollowResultProjectionsValues {
         SessionFollowResultProjectionsValuesForgeChangeRequestsItem,
     >,
     #[serde(
-        rename = "forgeWorktree",
-        default,
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
-    pub forge_worktree: ::std::option::Option<
-        SessionFollowResultProjectionsValuesForgeWorktree,
-    >,
-    #[serde(
         rename = "forkLineage",
         default,
         skip_serializing_if = "::std::option::Option::is_none"
@@ -6592,6 +6879,14 @@ pub struct SessionFollowResultProjectionsValues {
     )]
     pub session_list_metadata: ::std::option::Option<
         SessionFollowResultProjectionsValuesSessionListMetadata,
+    >,
+    #[serde(
+        rename = "sessionWorktree",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub session_worktree: ::std::option::Option<
+        SessionFollowResultProjectionsValuesSessionWorktree,
     >,
     #[serde(
         rename = "sideConversations",
@@ -7171,78 +7466,6 @@ for SessionFollowResultProjectionsValuesForgeChangeRequestsItemOrigin {
     }
 }
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(untagged)]
-pub enum SessionFollowResultProjectionsValuesForgeWorktree {
-    Variant0(SessionFollowResultProjectionsValuesForgeWorktreeVariant0),
-    Variant1 {
-        ///Commit object name the branch started from.
-        #[serde(rename = "baseCommit")]
-        base_commit: ::std::string::String,
-        ///Branch created for the checkout.
-        branch: ::std::string::String,
-        ///Requested base: the full name of a local or remote-tracking branch, a short branch name that earlier panels recorded, or null when the checkout started from HEAD of the source checkout.
-        from: ::std::option::Option<::std::string::String>,
-        ///Canonical checkout directory.
-        path: ::std::string::String,
-        ///Canonical root of the source checkout.
-        #[serde(rename = "repositoryRoot")]
-        repository_root: ::std::string::String,
-    },
-}
-impl ::std::convert::From<&Self> for SessionFollowResultProjectionsValuesForgeWorktree {
-    fn from(value: &SessionFollowResultProjectionsValuesForgeWorktree) -> Self {
-        value.clone()
-    }
-}
-impl ::std::convert::From<SessionFollowResultProjectionsValuesForgeWorktreeVariant0>
-for SessionFollowResultProjectionsValuesForgeWorktree {
-    fn from(value: SessionFollowResultProjectionsValuesForgeWorktreeVariant0) -> Self {
-        Self::Variant0(value)
-    }
-}
-#[derive(::serde::Serialize, Clone, Debug)]
-#[serde(transparent)]
-pub struct SessionFollowResultProjectionsValuesForgeWorktreeVariant0(());
-impl ::std::ops::Deref for SessionFollowResultProjectionsValuesForgeWorktreeVariant0 {
-    type Target = ();
-    fn deref(&self) -> &() {
-        &self.0
-    }
-}
-impl ::std::convert::From<SessionFollowResultProjectionsValuesForgeWorktreeVariant0>
-for () {
-    fn from(value: SessionFollowResultProjectionsValuesForgeWorktreeVariant0) -> Self {
-        value.0
-    }
-}
-impl ::std::convert::From<&SessionFollowResultProjectionsValuesForgeWorktreeVariant0>
-for SessionFollowResultProjectionsValuesForgeWorktreeVariant0 {
-    fn from(value: &SessionFollowResultProjectionsValuesForgeWorktreeVariant0) -> Self {
-        value.clone()
-    }
-}
-impl ::std::convert::TryFrom<()>
-for SessionFollowResultProjectionsValuesForgeWorktreeVariant0 {
-    type Error = self::error::ConversionError;
-    fn try_from(value: ()) -> ::std::result::Result<Self, self::error::ConversionError> {
-        if ![()].contains(&value) {
-            Err("invalid value".into())
-        } else {
-            Ok(Self(value))
-        }
-    }
-}
-impl<'de> ::serde::Deserialize<'de>
-for SessionFollowResultProjectionsValuesForgeWorktreeVariant0 {
-    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
-    where
-        D: ::serde::Deserializer<'de>,
-    {
-        Self::try_from(<()>::deserialize(deserializer)?)
-            .map_err(|e| { <D::Error as ::serde::de::Error>::custom(e.to_string()) })
-    }
-}
-#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct SessionFollowResultProjectionsValuesForkLineage {
     ///True when the reader created the branch it is reading.
     #[serde(rename = "authoredByViewer")]
@@ -7660,6 +7883,81 @@ impl ::std::convert::From<&SessionFollowResultProjectionsValuesSessionListMetada
 for SessionFollowResultProjectionsValuesSessionListMetadata {
     fn from(value: &SessionFollowResultProjectionsValuesSessionListMetadata) -> Self {
         value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum SessionFollowResultProjectionsValuesSessionWorktree {
+    Variant0(SessionFollowResultProjectionsValuesSessionWorktreeVariant0),
+    Variant1 {
+        ///Commit object name the branch started from.
+        #[serde(rename = "baseCommit")]
+        base_commit: ::std::string::String,
+        ///Branch created for the checkout.
+        branch: ::std::string::String,
+        ///Requested base: the full name of a local or remote-tracking branch, a short branch name that earlier releases recorded, or null when the checkout started from HEAD of the source checkout.
+        from: ::std::option::Option<::std::string::String>,
+        ///Canonical checkout directory.
+        path: ::std::string::String,
+        ///Canonical root of the source checkout.
+        #[serde(rename = "repositoryRoot")]
+        repository_root: ::std::string::String,
+    },
+}
+impl ::std::convert::From<&Self>
+for SessionFollowResultProjectionsValuesSessionWorktree {
+    fn from(value: &SessionFollowResultProjectionsValuesSessionWorktree) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::From<SessionFollowResultProjectionsValuesSessionWorktreeVariant0>
+for SessionFollowResultProjectionsValuesSessionWorktree {
+    fn from(value: SessionFollowResultProjectionsValuesSessionWorktreeVariant0) -> Self {
+        Self::Variant0(value)
+    }
+}
+#[derive(::serde::Serialize, Clone, Debug)]
+#[serde(transparent)]
+pub struct SessionFollowResultProjectionsValuesSessionWorktreeVariant0(());
+impl ::std::ops::Deref for SessionFollowResultProjectionsValuesSessionWorktreeVariant0 {
+    type Target = ();
+    fn deref(&self) -> &() {
+        &self.0
+    }
+}
+impl ::std::convert::From<SessionFollowResultProjectionsValuesSessionWorktreeVariant0>
+for () {
+    fn from(value: SessionFollowResultProjectionsValuesSessionWorktreeVariant0) -> Self {
+        value.0
+    }
+}
+impl ::std::convert::From<&SessionFollowResultProjectionsValuesSessionWorktreeVariant0>
+for SessionFollowResultProjectionsValuesSessionWorktreeVariant0 {
+    fn from(
+        value: &SessionFollowResultProjectionsValuesSessionWorktreeVariant0,
+    ) -> Self {
+        value.clone()
+    }
+}
+impl ::std::convert::TryFrom<()>
+for SessionFollowResultProjectionsValuesSessionWorktreeVariant0 {
+    type Error = self::error::ConversionError;
+    fn try_from(value: ()) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if ![()].contains(&value) {
+            Err("invalid value".into())
+        } else {
+            Ok(Self(value))
+        }
+    }
+}
+impl<'de> ::serde::Deserialize<'de>
+for SessionFollowResultProjectionsValuesSessionWorktreeVariant0 {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        Self::try_from(<()>::deserialize(deserializer)?)
+            .map_err(|e| { <D::Error as ::serde::de::Error>::custom(e.to_string()) })
     }
 }
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
@@ -9907,15 +10205,6 @@ pub struct SessionListResultItemsItemProjectionsValues {
     pub forge_change_requests: ::std::vec::Vec<
         SessionListResultItemsItemProjectionsValuesForgeChangeRequestsItem,
     >,
-    ///The worktree the panel created for the Session while the Session works in it, else null.
-    #[serde(
-        rename = "forgeWorktree",
-        default,
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
-    pub forge_worktree: ::std::option::Option<
-        SessionListResultItemsItemProjectionsValuesForgeWorktree,
-    >,
     #[serde(
         rename = "forkLineage",
         default,
@@ -9950,6 +10239,15 @@ pub struct SessionListResultItemsItemProjectionsValues {
     )]
     pub session_list_metadata: ::std::option::Option<
         SessionListResultItemsItemProjectionsValuesSessionListMetadata,
+    >,
+    ///The worktree a Session requested and started in, while the Session works in it, else null.
+    #[serde(
+        rename = "sessionWorktree",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub session_worktree: ::std::option::Option<
+        SessionListResultItemsItemProjectionsValuesSessionWorktree,
     >,
     ///The Session's own used side conversations in first-use order, excluding fork-inherited records.
     #[serde(
@@ -10030,7 +10328,6 @@ impl ::std::default::Default for SessionListResultItemsItemProjectionsValues {
             agent_team: Default::default(),
             conversation_continuation: Default::default(),
             forge_change_requests: Default::default(),
-            forge_worktree: Default::default(),
             fork_lineage: Default::default(),
             goal: Default::default(),
             inbox: Default::default(),
@@ -10038,6 +10335,7 @@ impl ::std::default::Default for SessionListResultItemsItemProjectionsValues {
             permissions: Default::default(),
             plan: Default::default(),
             session_list_metadata: Default::default(),
+            session_worktree: Default::default(),
             side_conversations: Default::default(),
             subagent: Default::default(),
             subagent_catalog: Default::default(),
@@ -10284,27 +10582,6 @@ for SessionListResultItemsItemProjectionsValuesForgeChangeRequestsItemOrigin {
         value: ::std::string::String,
     ) -> ::std::result::Result<Self, self::error::ConversionError> {
         value.parse()
-    }
-}
-#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-pub struct SessionListResultItemsItemProjectionsValuesForgeWorktree {
-    ///Commit object name the branch started from.
-    #[serde(rename = "baseCommit")]
-    pub base_commit: ::std::string::String,
-    ///Branch created for the checkout.
-    pub branch: ::std::string::String,
-    ///Requested base: the full name of a local or remote-tracking branch, a short branch name that earlier panels recorded, or null when the checkout started from HEAD of the source checkout.
-    pub from: ::std::option::Option<::std::string::String>,
-    ///Canonical checkout directory.
-    pub path: ::std::string::String,
-    ///Canonical root of the source checkout.
-    #[serde(rename = "repositoryRoot")]
-    pub repository_root: ::std::string::String,
-}
-impl ::std::convert::From<&SessionListResultItemsItemProjectionsValuesForgeWorktree>
-for SessionListResultItemsItemProjectionsValuesForgeWorktree {
-    fn from(value: &SessionListResultItemsItemProjectionsValuesForgeWorktree) -> Self {
-        value.clone()
     }
 }
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
@@ -10577,6 +10854,27 @@ impl ::std::convert::From<
     fn from(
         value: &SessionListResultItemsItemProjectionsValuesSessionListMetadata,
     ) -> Self {
+        value.clone()
+    }
+}
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SessionListResultItemsItemProjectionsValuesSessionWorktree {
+    ///Commit object name the branch started from.
+    #[serde(rename = "baseCommit")]
+    pub base_commit: ::std::string::String,
+    ///Branch created for the checkout.
+    pub branch: ::std::string::String,
+    ///Requested base: the full name of a local or remote-tracking branch, a short branch name that earlier releases recorded, or null when the checkout started from HEAD of the source checkout.
+    pub from: ::std::option::Option<::std::string::String>,
+    ///Canonical checkout directory.
+    pub path: ::std::string::String,
+    ///Canonical root of the source checkout.
+    #[serde(rename = "repositoryRoot")]
+    pub repository_root: ::std::string::String,
+}
+impl ::std::convert::From<&SessionListResultItemsItemProjectionsValuesSessionWorktree>
+for SessionListResultItemsItemProjectionsValuesSessionWorktree {
+    fn from(value: &SessionListResultItemsItemProjectionsValuesSessionWorktree) -> Self {
         value.clone()
     }
 }

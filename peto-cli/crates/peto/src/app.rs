@@ -1819,16 +1819,12 @@ impl App {
         self.overlay = Some(Overlay::Side);
         let source = self.session.id.clone();
         self.spawn(async move {
-            // The app's side conversations, when the engine has them: they branch even mid-turn and are told to only
-            // read. A plain fork from the last finished turn otherwise.
-            let request = json!({ "sessionId": source, "titlePrefix": tr("Hỏi bên lề", "Side question") });
-            let made: Value = match remote.call("sidechat/fork", json!({ "request": request })).await {
-                Ok(made) => made,
-                Err(_) => {
-                    let request = json!({ "sessionId": source, "origin": "side" });
-                    remote.call("session/fork", json!({ "request": request })).await?
-                }
-            };
+            // `host.mjs` serves this: a copy up to the last finished turn that no session list shows.
+            let (status, made) = remote.route(true, &format!("/api/peto.side?sessionId={source}")).await?;
+            if status != 200 {
+                let text = |key: &str| made[key].as_str().unwrap_or_default().to_string();
+                return Err(CallError { code: text("code"), message: text("message") }.into());
+            }
             let id = made["sessionId"].as_str().unwrap_or_default().to_string();
             let line = json!({ "agentId": id, "line": "/permission read-only", "submittedAttachments": [] });
             remote.call::<Value>("commands/execute", line).await?;
